@@ -1,0 +1,695 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  MessageSquare,
+  Users,
+  Paperclip,
+  Download,
+  Trash2,
+  Upload,
+  Calendar,
+  BarChart2,
+  UserPlus,
+  Handshake,
+  Settings2,
+} from 'lucide-react';
+import { projectsApi, specialistsApi } from '../../services/endpoints';
+import { extractApiError } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../../hooks/useToast';
+import { INTERNAL_ROLES, ROLES } from '../../utils/constants';
+import { formatDate, formatDateTime } from '../../utils/formatters';
+import { isSafeDownloadUrl, isSafeHttpUrl, sanitizeText, validateUploadFile } from '../../utils/security';
+import {
+  Button,
+  Card,
+  CodeBadge,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Skeleton,
+  StatusBadge,
+  Textarea,
+} from '../../components/ui/Primitives';
+
+export function ProjectDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const toast = useToast();
+  const [project, setProject] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [updateText, setUpdateText] = useState('');
+  const [specialists, setSpecialists] = useState([]);
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ status: 'in_progress', health: 'on_track', supportTerms: '' });
+
+  const [teamOpen, setTeamOpen] = useState(false);
+  const [teamForm, setTeamForm] = useState({ userId: '', specialistId: '', roleOnProject: '' });
+
+  const [handoverNotes, setHandoverNotes] = useState('');
+  const [handoverOpen, setHandoverOpen] = useState(false);
+
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackForm, setFeedbackForm] = useState({ rating: 5, comment: '', acceptHandover: true });
+
+  const [calendarItems, setCalendarItems] = useState([]);
+  const [calendarForm, setCalendarForm] = useState({
+    title: '',
+    platform: 'LinkedIn',
+    contentType: 'post',
+    scheduledFor: '',
+    captionOrBrief: '',
+  });
+
+  const [opsReports, setOpsReports] = useState([]);
+  const [opsForm, setOpsForm] = useState({
+    category: 'marketing_campaign',
+    periodLabel: '',
+    summaryText: '',
+    metricKey: 'leads',
+    metricVal: '',
+  });
+
+  const isClient = user?.role === ROLES.CLIENT;
+  const isInternal = INTERNAL_ROLES.includes(user?.role);
+  const isAdmin = user?.role === ROLES.ADMIN;
+
+  const load = () => {
+    setLoading(true);
+    projectsApi
+      .get(id)
+      .then((res) => {
+        const p = res.data?.project || res.data;
+        setProject(p);
+        setEditForm({ status: p.status || 'in_progress', health: p.health || 'on_track', supportTerms: p.supportTerms || '' });
+      })
+      .catch((err) => toast.error('Failed to load project', extractApiError(err)))
+      .finally(() => setLoading(false));
+  };
+
+  const loadCalendar = () => {
+    projectsApi
+      .getContentCalendar(id)
+      .then((res) => setCalendarItems(res.data?.items || []))
+      .catch(() => {});
+  };
+
+  const loadOpsReports = () => {
+    projectsApi
+      .getOpsReports(id)
+      .then((res) => setOpsReports(res.data?.reports || []))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    load();
+    loadCalendar();
+    loadOpsReports();
+    if (isInternal) {
+      specialistsApi.list({ limit: 50 }).then((res) => setSpecialists(res.data?.specialists || [])).catch(() => {});
+    }
+  }, [id]);
+
+  const handleMilestone = async (milestoneId, status) => {
+    try {
+      await projectsApi.updateMilestone(id, milestoneId, { status });
+      toast.success('Milestone updated');
+      load();
+    } catch (err) {
+      toast.error('Update failed', extractApiError(err));
+    }
+  };
+
+  const handlePostUpdate = async (e) => {
+    e.preventDefault();
+    const cleanText = sanitizeText(updateText, 3000);
+    if (cleanText.length < 2) {
+      toast.error('Invalid update', 'Update text must be at least 2 characters.');
+      return;
+    }
+    try {
+      await projectsApi.addUpdate(id, { text: cleanText, visibleToClient: true });
+      setUpdateText('');
+      toast.success('Update posted');
+      load();
+    } catch (err) {
+      toast.error('Failed to post', extractApiError(err));
+    }
+  };
+
+  const handleUpdateProject = async (e) => {
+    e.preventDefault();
+    try {
+      await projectsApi.update(id, editForm);
+      toast.success('Project metadata updated');
+      setEditOpen(false);
+      load();
+    } catch (err) {
+      toast.error('Update failed', extractApiError(err));
+    }
+  };
+
+  const handleArchiveProject = async () => {
+    try {
+      await projectsApi.remove(id);
+      toast.success('Project archived');
+      navigate('/app/projects');
+    } catch (err) {
+      toast.error('Archive failed', extractApiError(err));
+    }
+  };
+
+  const handleAssignTeam = async (e) => {
+    e.preventDefault();
+    try {
+      await projectsApi.assignTeam(id, {
+        userId: teamForm.userId,
+        specialistId: teamForm.specialistId || null,
+        roleOnProject: teamForm.roleOnProject,
+      });
+      toast.success('Team member assigned');
+      setTeamOpen(false);
+      setTeamForm({ userId: '', specialistId: '', roleOnProject: '' });
+      load();
+    } catch (err) {
+      toast.error('Assignment failed', extractApiError(err));
+    }
+  };
+
+  const handleHandover = async (e) => {
+    e.preventDefault();
+    try {
+      await projectsApi.handover(id, handoverNotes);
+      toast.success('Project handover initiated');
+      setHandoverOpen(false);
+      setHandoverNotes('');
+      load();
+    } catch (err) {
+      toast.error('Handover failed', extractApiError(err));
+    }
+  };
+
+  const handleFeedback = async (e) => {
+    e.preventDefault();
+    try {
+      await projectsApi.submitFeedback(id, {
+        rating: Number(feedbackForm.rating),
+        comment: feedbackForm.comment || undefined,
+        acceptHandover: Boolean(feedbackForm.acceptHandover),
+      });
+      toast.success('Feedback recorded & handover accepted');
+      setFeedbackOpen(false);
+      load();
+    } catch (err) {
+      toast.error('Submission failed', extractApiError(err));
+    }
+  };
+
+  const handleUploadAttachment = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const check = await validateUploadFile(file, 'attachment');
+    if (!check.valid) {
+      toast.error('Invalid file', check.error);
+      return;
+    }
+    try {
+      await projectsApi.uploadAttachment(id, file, sanitizeText(file.name, 150));
+      toast.success('File uploaded');
+      load();
+    } catch (err) {
+      toast.error('Upload failed', extractApiError(err));
+    }
+  };
+
+  const handleDownloadAttachment = async (attId) => {
+    try {
+      const res = await projectsApi.getAttachmentDownload(id, attId);
+      const url = res.data?.downloadUrl;
+      if (url && isSafeDownloadUrl(url)) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } else {
+        toast.error('Blocked unsafe redirect', 'Download URL invalid or unavailable.');
+      }
+    } catch (err) {
+      toast.error('Download failed', extractApiError(err));
+    }
+  };
+
+  const handleDeleteAttachment = async (attId) => {
+    try {
+      await projectsApi.deleteAttachment(id, attId);
+      toast.success('Attachment removed');
+      load();
+    } catch (err) {
+      toast.error('Delete failed', extractApiError(err));
+    }
+  };
+
+  const handleAddCalendarItem = async (e) => {
+    e.preventDefault();
+    try {
+      await projectsApi.addContentCalendar(id, {
+        ...calendarForm,
+        scheduledFor: new Date(calendarForm.scheduledFor).toISOString(),
+      });
+      toast.success('Content calendar item added');
+      setCalendarForm({ title: '', platform: 'LinkedIn', contentType: 'post', scheduledFor: '', captionOrBrief: '' });
+      loadCalendar();
+    } catch (err) {
+      toast.error('Create failed', extractApiError(err));
+    }
+  };
+
+  const handleCalendarStatus = async (itemId, status) => {
+    try {
+      await projectsApi.updateContentCalendar(id, itemId, { status });
+      toast.success('Calendar item updated');
+      loadCalendar();
+    } catch (err) {
+      toast.error('Update failed', extractApiError(err));
+    }
+  };
+
+  const handleCalendarCreative = async (itemId, file) => {
+    if (!file) return;
+    const check = await validateUploadFile(file, 'image');
+    if (!check.valid) {
+      toast.error('Invalid image', check.error);
+      return;
+    }
+    try {
+      await projectsApi.uploadContentCreative(id, itemId, file);
+      toast.success('Creative uploaded');
+      loadCalendar();
+    } catch (err) {
+      toast.error('Creative upload failed', extractApiError(err));
+    }
+  };
+
+  const handleDeleteCalendar = async (itemId) => {
+    try {
+      await projectsApi.deleteContentCalendar(id, itemId);
+      toast.success('Calendar item deleted');
+      loadCalendar();
+    } catch (err) {
+      toast.error('Delete failed', extractApiError(err));
+    }
+  };
+
+  const handleAddOpsReport = async (e) => {
+    e.preventDefault();
+    try {
+      const metrics = opsForm.metricKey && opsForm.metricVal !== '' ? { [opsForm.metricKey]: opsForm.metricVal } : {};
+      await projectsApi.addOpsReport(id, {
+        category: opsForm.category,
+        periodLabel: opsForm.periodLabel,
+        summaryText: opsForm.summaryText,
+        metrics,
+        visibleToClient: true,
+      });
+      toast.success('Operational summary recorded');
+      setOpsForm({ category: 'marketing_campaign', periodLabel: '', summaryText: '', metricKey: 'leads', metricVal: '' });
+      loadOpsReports();
+    } catch (err) {
+      toast.error('Report creation failed', extractApiError(err));
+    }
+  };
+
+  if (loading) return <Skeleton className="h-64 w-full" />;
+  if (!project) return <p className="text-sm text-slate-500">Project not found.</p>;
+
+  return (
+    <div>
+      <Link to="/app/projects" className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-obsidian-900 dark:hover:text-white">
+        <ArrowLeft className="h-3.5 w-3.5" /> Back to Projects
+      </Link>
+
+      <PageHeader
+        badge={project.code}
+        title={project.title}
+        description={project.description}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={project.health} />
+            <StatusBadge status={project.status} />
+            {isInternal && (
+              <>
+                <Button size="sm" variant="secondary" onClick={() => setEditOpen(true)}>
+                  <Settings2 className="h-3.5 w-3.5" /> Manage
+                </Button>
+                <Button size="sm" variant="primary" onClick={() => setHandoverOpen(true)}>
+                  <Handshake className="h-3.5 w-3.5" /> Handover
+                </Button>
+              </>
+            )}
+            {isClient && project.handover?.completedAt && !project.handover?.acceptedByClient && (
+              <Button size="sm" variant="primary" onClick={() => setFeedbackOpen(true)}>
+                <CheckCircle2 className="h-3.5 w-3.5" /> Accept Handover & Rate
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      <div className="mb-6 flex flex-wrap gap-2 border-b border-surface-border pb-3 dark:border-white/10">
+        {[
+          { key: 'overview', label: 'Milestones, Team & Feed' },
+          { key: 'calendar', label: `Content Calendar (${calendarItems.length})`, icon: Calendar },
+          { key: 'ops', label: `Operational Reports (${opsReports.length})`, icon: BarChart2 },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveTab(tab.key)}
+            className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              activeTab === tab.key
+                ? 'bg-brand-navy text-white dark:bg-brand-cyan'
+                : 'bg-white border border-surface-border text-slate-600 dark:bg-obsidian-900 dark:border-white/10 dark:text-slate-300'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'overview' && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2 space-y-6">
+            <Card className="p-6">
+              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white mb-4">Project Milestones</h2>
+              <div className="divide-y divide-surface-border dark:divide-white/10">
+                {(project.milestones || []).map((ms) => (
+                  <div key={ms._id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-obsidian-900 dark:text-white">{ms.title}</p>
+                      <p className="text-xs text-slate-500">Due: {formatDate(ms.dueDate)}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={ms.status} />
+                      {isClient && ms.status === 'submitted' && (
+                        <Button size="sm" variant="primary" onClick={() => handleMilestone(ms._id, 'approved')}>
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                        </Button>
+                      )}
+                      {!isClient && ms.status === 'pending' && (
+                        <Button size="sm" variant="secondary" onClick={() => handleMilestone(ms._id, 'submitted')}>
+                          Submit for Review
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card className="p-6">
+              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white mb-4 flex items-center gap-2">
+                <MessageSquare className="h-4 w-4 text-brand-cyan" /> Delivery Updates
+              </h2>
+              <form onSubmit={handlePostUpdate} className="mb-5 space-y-2.5">
+                <Textarea
+                  rows={2}
+                  placeholder="Share a progress update..."
+                  value={updateText}
+                  onChange={(e) => setUpdateText(e.target.value)}
+                />
+                <Button type="submit" size="sm" variant="primary">Post Update</Button>
+              </form>
+              <div className="space-y-3">
+                {(project.updates || []).map((u) => (
+                  <div key={u._id} className="rounded-xl bg-surface-canvas dark:bg-obsidian-950 p-3.5 border border-surface-border dark:border-white/10">
+                    <p className="text-sm text-obsidian-800 dark:text-slate-200">{u.text}</p>
+                    <p className="mt-1 font-mono text-[10px] text-slate-400">{formatDateTime(u.at || u.createdAt)}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+
+          <div className="space-y-6">
+            <Card className="p-6 h-fit">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white flex items-center gap-2">
+                  <Users className="h-4 w-4 text-brand-cyan" /> Assigned Team
+                </h2>
+                {isInternal && (
+                  <Button size="sm" variant="secondary" onClick={() => setTeamOpen(true)}>
+                    <UserPlus className="h-3.5 w-3.5" /> Assign
+                  </Button>
+                )}
+              </div>
+              <div className="space-y-3">
+                {(project.team || []).map((member, idx) => (
+                  <div key={idx} className="flex items-center justify-between rounded-xl border border-surface-border dark:border-white/10 p-3">
+                    <div>
+                      <p className="text-sm font-semibold text-obsidian-900 dark:text-white">{member.userId?.name || 'Specialist'}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{member.roleOnProject}</p>
+                    </div>
+                    <CodeBadge code="VERIFIED" />
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card className="p-6 h-fit">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white flex items-center gap-2">
+                  <Paperclip className="h-4 w-4 text-brand-cyan" /> Project Files
+                </h2>
+                <label className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-brand-cyan/10 px-2.5 py-1.5 text-xs font-semibold text-brand-azure dark:text-brand-sky hover:bg-brand-cyan/20 transition">
+                  <Upload className="h-3.5 w-3.5" /> Upload
+                  <input type="file" className="hidden" onChange={handleUploadAttachment} />
+                </label>
+              </div>
+              {(project.attachments || []).length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400">No files uploaded yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {project.attachments.map((att) => (
+                    <div key={att._id} className="flex items-center justify-between rounded-xl border border-surface-border dark:border-white/10 p-2.5 text-xs">
+                      <span className="truncate font-medium text-obsidian-800 dark:text-slate-200">{att.label || att.originalName || 'Attachment'}</span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button type="button" onClick={() => handleDownloadAttachment(att._id)} className="p-1 text-brand-cyan hover:opacity-80" aria-label="Download">
+                          <Download className="h-3.5 w-3.5" />
+                        </button>
+                        <button type="button" onClick={() => handleDeleteAttachment(att._id)} className="p-1 text-rose-500 hover:opacity-80" aria-label="Delete">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'calendar' && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          {!isClient && (
+            <Card className="p-6 h-fit">
+              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white mb-4">Add Scheduled Content</h2>
+              <form onSubmit={handleAddCalendarItem} className="space-y-3">
+                <Input label="Title *" required value={calendarForm.title} onChange={(e) => setCalendarForm({ ...calendarForm, title: e.target.value })} />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input label="Platform *" required value={calendarForm.platform} onChange={(e) => setCalendarForm({ ...calendarForm, platform: e.target.value })} />
+                  <Select label="Type" value={calendarForm.contentType} onChange={(e) => setCalendarForm({ ...calendarForm, contentType: e.target.value })}>
+                    <option value="post">Post</option>
+                    <option value="reel">Reel</option>
+                    <option value="article">Article</option>
+                    <option value="ad">Ad</option>
+                    <option value="email">Email</option>
+                  </Select>
+                </div>
+                <Input label="Scheduled Date *" type="datetime-local" required value={calendarForm.scheduledFor} onChange={(e) => setCalendarForm({ ...calendarForm, scheduledFor: e.target.value })} />
+                <Textarea label="Caption / Brief" value={calendarForm.captionOrBrief} onChange={(e) => setCalendarForm({ ...calendarForm, captionOrBrief: e.target.value })} />
+                <Button type="submit" variant="primary" className="w-full">Add Calendar Item</Button>
+              </form>
+            </Card>
+          )}
+          <div className={!isClient ? 'lg:col-span-2 space-y-3' : 'lg:col-span-3 space-y-3'}>
+            {calendarItems.length === 0 ? (
+              <Card className="p-6 text-xs text-slate-500">No content calendar items scheduled.</Card>
+            ) : (
+              calendarItems.map((item) => (
+                <Card key={item._id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] uppercase text-brand-cyan">{item.platform} • {item.contentType}</span>
+                      <StatusBadge status={item.status} />
+                    </div>
+                    <h3 className="font-display font-bold text-obsidian-900 dark:text-white">{item.title}</h3>
+                    <p className="text-xs text-slate-500">Scheduled: {formatDateTime(item.scheduledFor)}</p>
+                    {item.captionOrBrief && <p className="text-xs text-slate-600 dark:text-slate-300">{item.captionOrBrief}</p>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {item.creativeUrl && isSafeHttpUrl(item.creativeUrl) && (
+                      <a href={item.creativeUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand-cyan underline">Creative</a>
+                    )}
+                    {isClient && item.status !== 'approved' && (
+                      <>
+                        <Button size="sm" variant="primary" onClick={() => handleCalendarStatus(item._id, 'approved')}>Approve</Button>
+                        <Button size="sm" variant="secondary" onClick={() => handleCalendarStatus(item._id, 'changes_requested')}>Changes</Button>
+                      </>
+                    )}
+                    {!isClient && (
+                      <>
+                        <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold dark:border-white/15 dark:text-white">
+                          Upload Creative
+                          <input type="file" className="hidden" accept="image/*" onChange={(e) => handleCalendarCreative(item._id, e.target.files?.[0])} />
+                        </label>
+                        {isInternal && (
+                          <Button size="sm" variant="danger" onClick={() => handleDeleteCalendar(item._id)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </Card>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'ops' && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          {!isClient && (
+            <Card className="p-6 h-fit">
+              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white mb-4">Add Operational Summary</h2>
+              <form onSubmit={handleAddOpsReport} className="space-y-3">
+                <Select label="Category" value={opsForm.category} onChange={(e) => setOpsForm({ ...opsForm, category: e.target.value })}>
+                  <option value="marketing_campaign">Marketing Campaign</option>
+                  <option value="ecommerce_catalogue">E-Commerce Catalogue</option>
+                  <option value="ecommerce_orders">E-Commerce Orders</option>
+                  <option value="hr_pipeline">HR Pipeline</option>
+                </Select>
+                <Input label="Period Label *" required placeholder="Nov Week 4" value={opsForm.periodLabel} onChange={(e) => setOpsForm({ ...opsForm, periodLabel: e.target.value })} />
+                <div className="grid gap-2 grid-cols-2">
+                  <Input label="Metric Name" value={opsForm.metricKey} onChange={(e) => setOpsForm({ ...opsForm, metricKey: e.target.value })} />
+                  <Input label="Metric Value" value={opsForm.metricVal} onChange={(e) => setOpsForm({ ...opsForm, metricVal: e.target.value })} />
+                </div>
+                <Textarea label="Executive Summary *" required value={opsForm.summaryText} onChange={(e) => setOpsForm({ ...opsForm, summaryText: e.target.value })} />
+                <Button type="submit" variant="primary" className="w-full">Publish Summary</Button>
+              </form>
+            </Card>
+          )}
+          <div className={!isClient ? 'lg:col-span-2 space-y-3' : 'lg:col-span-3 space-y-3'}>
+            {opsReports.length === 0 ? (
+              <Card className="p-6 text-xs text-slate-500">No operational summaries published yet.</Card>
+            ) : (
+              opsReports.map((rep) => (
+                <Card key={rep._id} className="p-5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[11px] uppercase text-brand-cyan">{rep.category.replace('_', ' ')}</span>
+                    <span className="font-mono text-xs text-slate-400">{rep.periodLabel}</span>
+                  </div>
+                  <p className="text-sm text-obsidian-800 dark:text-slate-200">{rep.summaryText}</p>
+                  {rep.metrics && Object.keys(rep.metrics).length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {Object.entries(rep.metrics).map(([k, v]) => (
+                        <span key={k} className="rounded bg-surface-muted px-2.5 py-1 font-mono text-xs dark:bg-obsidian-800">
+                          {k}: <strong>{String(v)}</strong>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Update Project Status & Health">
+        <form onSubmit={handleUpdateProject} className="space-y-4">
+          <Select label="Status" value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
+            <option value="planning">Planning</option>
+            <option value="in_progress">In Progress</option>
+            <option value="in_review">In Review</option>
+            <option value="on_hold">On Hold</option>
+            <option value="completed">Completed</option>
+          </Select>
+          <Select label="Health" value={editForm.health} onChange={(e) => setEditForm({ ...editForm, health: e.target.value })}>
+            <option value="on_track">On Track</option>
+            <option value="at_risk">At Risk</option>
+            <option value="delayed">Delayed</option>
+          </Select>
+          <Textarea label="Support Terms" value={editForm.supportTerms} onChange={(e) => setEditForm({ ...editForm, supportTerms: e.target.value })} />
+          <div className="flex justify-between gap-2">
+            {isAdmin && (
+              <Button type="button" variant="danger" size="sm" onClick={handleArchiveProject}>Archive Project</Button>
+            )}
+            <Button type="submit" variant="primary" size="sm">Save Changes</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={teamOpen} onClose={() => setTeamOpen(false)} title="Assign Verified Team Member">
+        <form onSubmit={handleAssignTeam} className="space-y-3.5">
+          <Select
+            label="Select Specialist (links User & Specialist ID)"
+            value={teamForm.specialistId}
+            onChange={(e) => {
+              const sp = specialists.find((item) => item._id === e.target.value);
+              setTeamForm({
+                ...teamForm,
+                specialistId: e.target.value,
+                userId: sp?.userId?._id || sp?.userId || teamForm.userId,
+              });
+            }}
+          >
+            <option value="">Manual User ID entry</option>
+            {specialists.map((sp) => (
+              <option key={sp._id} value={sp._id}>{sp.name} ({sp.verificationStatus})</option>
+            ))}
+          </Select>
+          <Input label="User ID *" required value={teamForm.userId} onChange={(e) => setTeamForm({ ...teamForm, userId: e.target.value })} />
+          <Input label="Role on Project *" required placeholder="Lead Developer" value={teamForm.roleOnProject} onChange={(e) => setTeamForm({ ...teamForm, roleOnProject: e.target.value })} />
+          <Button type="submit" variant="primary" className="w-full">Assign Member</Button>
+        </form>
+      </Modal>
+
+      <Modal open={handoverOpen} onClose={() => setHandoverOpen(false)} title="Complete Project Handover">
+        <form onSubmit={handleHandover} className="space-y-4">
+          <Textarea
+            label="Handover Notes *"
+            required
+            placeholder="All repositories, credentials, and runbooks delivered."
+            value={handoverNotes}
+            onChange={(e) => setHandoverNotes(e.target.value)}
+          />
+          <Button type="submit" variant="primary" className="w-full">Confirm Handover</Button>
+        </form>
+      </Modal>
+
+      <Modal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} title="Client Feedback & Handover Acceptance">
+        <form onSubmit={handleFeedback} className="space-y-4">
+          <Select label="Engagement Rating *" value={feedbackForm.rating} onChange={(e) => setFeedbackForm({ ...feedbackForm, rating: Number(e.target.value) })}>
+            {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} / 5 Stars</option>)}
+          </Select>
+          <Textarea label="Feedback Comment" value={feedbackForm.comment} onChange={(e) => setFeedbackForm({ ...feedbackForm, comment: e.target.value })} />
+          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={feedbackForm.acceptHandover}
+              onChange={(e) => setFeedbackForm({ ...feedbackForm, acceptHandover: e.target.checked })}
+            />
+            Accept final project handover and close engagement
+          </label>
+          <Button type="submit" variant="primary" className="w-full">Submit Feedback</Button>
+        </form>
+      </Modal>
+    </div>
+  );
+}

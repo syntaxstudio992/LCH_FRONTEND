@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react';
+import { Card } from '../../components/ui/Primitives';
+import { Shield, Target, Compass, Check } from 'lucide-react';
+import { publicApi } from '../../services/endpoints';
+import { FadeInUp } from '../../components/motion/MotionPrimitives';
+
+const PRINCIPLES = [
+  { num: '01', title: 'Client-first understanding', desc: 'We begin by listening carefully and documenting what the client actually needs.' },
+  { num: '02', title: 'Skilled execution', desc: 'Work is assigned to people with relevant skills, experience and demonstrated capability.' },
+  { num: '03', title: 'Clear communication', desc: 'Scope, timelines, responsibilities and updates are discussed openly.' },
+  { num: '04', title: 'Responsible commitments', desc: 'We aim to promise only what can be delivered with available resources.' },
+  { num: '05', title: 'Quality checks', desc: 'Deliverables are reviewed against agreed requirements before handover.' },
+  { num: '06', title: 'Continuous improvement', desc: 'Feedback and project learnings are used to improve processes and service quality.' },
+];
+
+export function AboutPage() {
+  const [content, setContent] = useState(null);
+  const [company, setCompany] = useState(null);
+
+  useEffect(() => {
+    Promise.all([
+      publicApi.getOverview().catch(() => null),
+      publicApi.getContent().catch(() => null),
+    ]).then(([ovRes, contentRes]) => {
+      setCompany(ovRes?.data?.company || null);
+      setContent(contentRes?.data?.websiteContent || ovRes?.data?.websiteContent || null);
+    });
+  }, []);
+
+  const about = content?.about;
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 space-y-16">
+      <FadeInUp className="max-w-3xl border-b border-surface-border pb-8 dark:border-white/10">
+        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
+          01 & 02 | ABOUT LCH & DIRECTION
+        </span>
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold text-obsidian-900 dark:text-white">
+          A practical partner for growing organisations
+        </h1>
+        <p className="mt-4 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+          {company?.name || 'LCH – Lakshya Corporate Hub'} is a corporate-solutions venture founded by{' '}
+          <strong className="text-obsidian-900 dark:text-white">{company?.founderName || 'Lakshya Sharma'}</strong>{' '}
+          in {company?.operatingRegion || 'Greater Noida / Noida, Uttar Pradesh'}. Designed around one coordinated point of contact across HR, IT, Digital Marketing, and E-Commerce, LCH expands through verified specialists and client-led requirements.
+        </p>
+      </FadeInUp>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <div className="rounded-xl bg-brand-navy p-8 text-white dark:bg-obsidian-900 dark:border dark:border-white/10">
+          <div className="flex items-center gap-2 text-sky-300 font-mono text-xs font-semibold uppercase">
+            <Compass className="h-4 w-4" /> Vision
+          </div>
+          <p className="mt-4 font-display text-xl font-bold leading-snug">
+            {about?.vision ||
+              'To grow into a trusted corporate-solutions company that helps organisations work smarter, build stronger teams and adapt to a digital-first business environment.'}
+          </p>
+        </div>
+        <Card className="p-8">
+          <div className="flex items-center gap-2 text-brand-cyan font-mono text-xs font-semibold uppercase">
+            <Target className="h-4 w-4" /> Mission
+          </div>
+          <p className="mt-4 text-base text-obsidian-800 dark:text-slate-200 leading-relaxed font-medium">
+            {about?.mission ||
+              'To understand each client’s needs and deliver practical HR, technology and digital services through skilled people, transparent communication and accountable execution.'}
+          </p>
+        </Card>
+      </div>
+
+      {about?.objectives?.length > 0 && (
+        <Card className="p-6 sm:p-8">
+          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
+            STRATEGIC OBJECTIVES
+          </span>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {about.objectives.map((obj, idx) => (
+              <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                <Check className="h-4 w-4 shrink-0 text-brand-cyan mt-0.5" />
+                <span>{obj}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <div>
+        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
+          09 | WORKING PRINCIPLES
+        </span>
+        <h2 className="mt-2 font-display text-2xl font-bold text-obsidian-900 dark:text-white">
+          What LCH stands for
+        </h2>
+        <div className="mt-6 grid divide-y divide-surface-border rounded-xl border border-surface-border bg-white sm:grid-cols-2 sm:divide-x lg:grid-cols-3 dark:divide-white/10 dark:border-white/10 dark:bg-obsidian-900">
+          {PRINCIPLES.map((p) => (
+            <div key={p.title} className="p-6">
+              <span className="font-mono text-xs font-semibold text-brand-cyan">{p.num}</span>
+              <h3 className="mt-2 font-display text-sm font-bold text-obsidian-900 dark:text-white">
+                {p.title}
+              </h3>
+              <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{p.desc}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <Card className="p-6 sm:p-8 bg-surface-muted/60 dark:bg-obsidian-900">
+        <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase text-brand-cyan">
+          <Shield className="h-4 w-4" /> 10 | CAPABILITY-LED TEAM MODEL
+        </div>
+        <h2 className="mt-2 font-display text-xl font-bold text-obsidian-900 dark:text-white">
+          Equal Partner & Verified Specialist Governance
+        </h2>
+        <div className="mt-5 grid gap-6 md:grid-cols-2 text-sm">
+          <div className="rounded-xl bg-white p-6 border border-surface-border dark:bg-obsidian-950 dark:border-white/10">
+            <h3 className="font-display font-bold text-obsidian-900 dark:text-white">Business & Client Operations</h3>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              Founder-led focus: client acquisition, HR and recruitment coordination, operations, administration and business development.
+            </p>
+          </div>
+          <div className="rounded-xl bg-white p-6 border border-surface-border dark:bg-obsidian-950 dark:border-white/10">
+            <h3 className="font-display font-bold text-obsidian-900 dark:text-white">Technology & Delivery</h3>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              Technology partner focus: IT requirements, coding, website/software delivery, trial evaluations, and technical coordination.
+            </p>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}

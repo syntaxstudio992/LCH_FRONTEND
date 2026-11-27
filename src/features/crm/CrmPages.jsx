@@ -1,0 +1,708 @@
+import { useEffect, useState } from 'react';
+import {
+  Inbox,
+  Building2,
+  UserPlus,
+  ArrowRightLeft,
+  Eye,
+  Archive,
+  Plus,
+  Upload,
+  Trash2,
+  Search,
+  Send,
+} from 'lucide-react';
+import { clientsApi, inquiriesApi, publicApi } from '../../services/endpoints';
+import { extractApiError } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../../hooks/useToast';
+import { BUDGET_RANGES, ROLES, SEGMENTS } from '../../utils/constants';
+import { formatDate } from '../../utils/formatters';
+import { isSafeHttpUrl, validateUploadFile } from '../../utils/security';
+import {
+  Button,
+  Card,
+  CodeBadge,
+  EmptyState,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatusBadge,
+  TableSkeleton,
+  Textarea,
+} from '../../components/ui/Primitives';
+
+const INQUIRY_STATUSES = ['new', 'contacted', 'discovery', 'proposal_sent', 'won', 'lost', 'on_hold'];
+
+export function InquiriesPage() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [items, setItems] = useState([]);
+  const [servicesList, setServicesList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [noteText, setNoteText] = useState('');
+  const [editStatus, setEditStatus] = useState('');
+  const [lostReason, setLostReason] = useState('');
+  const [followUpAt, setFollowUpAt] = useState('');
+  const [createForm, setCreateForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    companyName: '',
+    segment: 'other',
+    services: [],
+    budgetRange: 'undecided',
+    expectedTimeline: '',
+    location: 'Noida / Greater Noida',
+    source: 'referral',
+    message: '',
+  });
+  const isAdmin = user?.role === ROLES.ADMIN;
+
+  const load = () => {
+    setLoading(true);
+    const params = {};
+    if (statusFilter) params.status = statusFilter;
+    if (search.trim()) params.search = search.trim();
+    inquiriesApi
+      .list(params)
+      .then((res) => setItems(res.data?.inquiries || res.data || []))
+      .catch((err) => toast.error('Failed to load inquiries', extractApiError(err)))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    load();
+    publicApi
+      .getServices()
+      .then((res) => setServicesList(res.data?.services || []))
+      .catch(() => {});
+  }, [statusFilter]);
+
+  const openDetail = async (id) => {
+    try {
+      const res = await inquiriesApi.get(id);
+      const inq = res.data?.inquiry || res.data;
+      setDetail(inq);
+      setEditStatus(inq.status || 'new');
+      setLostReason(inq.lostReason || '');
+      setFollowUpAt(inq.followUpAt ? String(inq.followUpAt).slice(0, 10) : '');
+    } catch (err) {
+      toast.error('Unable to load inquiry', extractApiError(err));
+    }
+  };
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    if (!createForm.services.length) {
+      toast.error('Select service', 'Choose at least one service vertical.');
+      return;
+    }
+    try {
+      await inquiriesApi.create(createForm);
+      toast.success('Internal lead created');
+      setCreateOpen(false);
+      setCreateForm({
+        name: '',
+        email: '',
+        phone: '',
+        companyName: '',
+        segment: 'other',
+        services: [],
+        budgetRange: 'undecided',
+        expectedTimeline: '',
+        location: 'Noida / Greater Noida',
+        source: 'referral',
+        message: '',
+      });
+      load();
+    } catch (err) {
+      toast.error('Lead creation failed', extractApiError(err));
+    }
+  };
+
+  const handleUpdateStatus = async (e) => {
+    e.preventDefault();
+    if (editStatus === 'lost' && !lostReason.trim()) {
+      toast.error('Lost reason required', 'Provide a brief reason when marking an inquiry lost.');
+      return;
+    }
+    try {
+      const res = await inquiriesApi.update(detail._id, {
+        status: editStatus,
+        lostReason: editStatus === 'lost' ? lostReason.trim() : undefined,
+        followUpAt: followUpAt ? new Date(followUpAt).toISOString() : null,
+      });
+      setDetail(res.data?.inquiry || detail);
+      toast.success('Inquiry updated');
+      load();
+    } catch (err) {
+      toast.error('Update failed', extractApiError(err));
+    }
+  };
+
+  const handleAddNote = async (e) => {
+    e.preventDefault();
+    if (!noteText.trim()) return;
+    try {
+      const res = await inquiriesApi.addNote(detail._id, noteText.trim());
+      setDetail(res.data?.inquiry || detail);
+      setNoteText('');
+      toast.success('Internal note appended');
+    } catch (err) {
+      toast.error('Note failed', extractApiError(err));
+    }
+  };
+
+  const handleConvert = async (inq) => {
+    try {
+      await inquiriesApi.convert(inq._id, {
+        companyName: inq.companyName || inq.name,
+        segment: inq.segment || 'other',
+      });
+      toast.success('Converted to Client', 'A new Client organisation record has been created.');
+      setDetail(null);
+      load();
+    } catch (err) {
+      toast.error('Conversion failed', extractApiError(err));
+    }
+  };
+
+  const handleArchive = async (id) => {
+    try {
+      await inquiriesApi.archive(id);
+      toast.success('Inquiry archived');
+      setDetail(null);
+      load();
+    } catch (err) {
+      toast.error('Archive failed', extractApiError(err));
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        badge="LEAD PIPELINE"
+        title="Inquiries CRM"
+        description="Track inbound website & referral leads, internal notes, and convert qualified briefs into client accounts."
+        actions={
+          isAdmin && (
+            <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" /> New Lead
+            </Button>
+          )
+        }
+      />
+
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px] max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && load()}
+            placeholder="Search name, company, code..."
+            className="w-full rounded-lg border border-surface-border bg-white pl-9 pr-3 py-2 text-sm dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+        >
+          <option value="">All Statuses</option>
+          {INQUIRY_STATUSES.map((st) => (
+            <option key={st} value={st}>{st.replace('_', ' ')}</option>
+          ))}
+        </select>
+        <Button size="sm" variant="secondary" onClick={load}>Apply</Button>
+      </div>
+
+      {loading ? (
+        <Card><TableSkeleton /></Card>
+      ) : items.length === 0 ? (
+        <EmptyState icon={Inbox} title="No inquiries found" description="Inbound inquiries or matching filters will appear here." />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-surface-border bg-surface-canvas text-xs font-semibold uppercase text-slate-500 dark:border-white/10 dark:bg-obsidian-950">
+                <tr>
+                  <th className="px-5 py-3.5">Lead</th>
+                  <th className="px-5 py-3.5">Segment</th>
+                  <th className="px-5 py-3.5">Services</th>
+                  <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3.5">Received</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-border dark:divide-white/10">
+                {items.map((inq) => (
+                  <tr key={inq._id} className="hover:bg-surface-canvas/60 dark:hover:bg-white/5">
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-2">
+                        {inq.code && <CodeBadge code={inq.code} />}
+                        <p className="font-semibold text-obsidian-900 dark:text-white">{inq.companyName || inq.name}</p>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">{inq.name} • {inq.email}</p>
+                    </td>
+                    <td className="px-5 py-4 text-xs capitalize text-slate-600 dark:text-slate-300">{inq.segment?.replace('_', ' ')}</td>
+                    <td className="px-5 py-4">
+                      <div className="flex flex-wrap gap-1">
+                        {(inq.services || []).map((s, idx) => (
+                          <span key={idx} className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-obsidian-800 dark:text-slate-300">
+                            {s.name || s}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-5 py-4"><StatusBadge status={inq.status} /></td>
+                    <td className="px-5 py-4 text-xs text-slate-500 tabular-nums">{formatDate(inq.createdAt)}</td>
+                    <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
+                      <Button size="sm" variant="secondary" onClick={() => openDetail(inq._id)}>
+                        <Eye className="h-3.5 w-3.5" /> Inspect
+                      </Button>
+                      {isAdmin && !inq.clientId && inq.status !== 'won' && (
+                        <Button size="sm" variant="primary" onClick={() => handleConvert(inq)}>
+                          <ArrowRightLeft className="h-3.5 w-3.5" /> Convert
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Internal Lead">
+        <form onSubmit={handleCreate} className="space-y-3.5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Contact Name *" required value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} />
+            <Input label="Email *" type="email" required value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Phone *" required value={createForm.phone} onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })} />
+            <Input label="Company Name" value={createForm.companyName} onChange={(e) => setCreateForm({ ...createForm, companyName: e.target.value })} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select label="Segment" value={createForm.segment} onChange={(e) => setCreateForm({ ...createForm, segment: e.target.value })}>
+              {SEGMENTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            </Select>
+            <Select label="Budget Range" value={createForm.budgetRange} onChange={(e) => setCreateForm({ ...createForm, budgetRange: e.target.value })}>
+              {BUDGET_RANGES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+            </Select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-obsidian-700 dark:text-slate-300 mb-1.5">Services *</label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {servicesList.map((srv) => {
+                const selected = createForm.services.includes(srv._id);
+                return (
+                  <button
+                    key={srv._id}
+                    type="button"
+                    onClick={() =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        services: selected
+                          ? prev.services.filter((id) => id !== srv._id)
+                          : [...prev.services, srv._id],
+                      }))
+                    }
+                    className={`rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition ${
+                      selected
+                        ? 'border-brand-cyan bg-brand-cyan/10 text-obsidian-900 dark:text-white'
+                        : 'border-surface-border text-slate-600 dark:border-white/10 dark:text-slate-300'
+                    }`}
+                  >
+                    {srv.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <Textarea label="Requirement Brief *" required value={createForm.message} onChange={(e) => setCreateForm({ ...createForm, message: e.target.value })} />
+          <Button type="submit" variant="primary" className="w-full">Save Lead</Button>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title={detail ? `Inquiry ${detail.code || ''}` : 'Inquiry'}>
+        {detail && (
+          <div className="space-y-4 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border pb-3 dark:border-white/10">
+              <div>
+                <p className="font-bold text-obsidian-900 dark:text-white">{detail.companyName || detail.name}</p>
+                <p className="text-xs text-slate-500">{detail.name} • {detail.email} • {detail.phone}</p>
+              </div>
+              <StatusBadge status={detail.status} />
+            </div>
+            <p className="rounded-lg bg-surface-canvas p-3 text-xs text-slate-700 dark:bg-obsidian-950 dark:text-slate-300">
+              {detail.message}
+            </p>
+
+            {isAdmin && (
+              <form onSubmit={handleUpdateStatus} className="space-y-3 border-t border-surface-border pt-3 dark:border-white/10">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Select label="Update Status" value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
+                    {INQUIRY_STATUSES.map((st) => (
+                      <option key={st} value={st}>{st.replace('_', ' ')}</option>
+                    ))}
+                  </Select>
+                  <Input label="Follow-Up Date" type="date" value={followUpAt} onChange={(e) => setFollowUpAt(e.target.value)} />
+                </div>
+                {editStatus === 'lost' && (
+                  <Input label="Lost Reason *" required value={lostReason} onChange={(e) => setLostReason(e.target.value)} />
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" size="sm" variant="primary">Save Status</Button>
+                  {!detail.clientId && (
+                    <Button type="button" size="sm" variant="secondary" onClick={() => handleConvert(detail)}>
+                      <ArrowRightLeft className="h-3.5 w-3.5" /> Convert to Client
+                    </Button>
+                  )}
+                  <Button type="button" size="sm" variant="danger" onClick={() => handleArchive(detail._id)}>
+                    <Archive className="h-3.5 w-3.5" /> Archive
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            <div className="border-t border-surface-border pt-3 dark:border-white/10 space-y-2">
+              <p className="text-xs font-semibold uppercase text-slate-500">Internal Notes ({detail.notes?.length || 0})</p>
+              <div className="max-h-36 overflow-y-auto space-y-2">
+                {(detail.notes || []).map((n, idx) => (
+                  <div key={n._id || idx} className="rounded-lg border border-surface-border p-2.5 text-xs dark:border-white/10">
+                    <p className="text-obsidian-800 dark:text-slate-200">{n.text}</p>
+                    <p className="mt-1 text-[10px] text-slate-400">{formatDate(n.at)}</p>
+                  </div>
+                ))}
+              </div>
+              {isAdmin && (
+                <form onSubmit={handleAddNote} className="flex gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    placeholder="Add internal note..."
+                    className="flex-1 rounded-lg border border-surface-border px-3 py-1.5 text-xs dark:bg-obsidian-950 dark:border-white/15 dark:text-white"
+                  />
+                  <Button type="submit" size="sm" variant="secondary">
+                    <Send className="h-3.5 w-3.5" />
+                  </Button>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+export function ClientsPage() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [clients, setClients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [editForm, setEditForm] = useState({ companyName: '', segment: 'other', website: '', gstin: '', industryNote: '', status: 'active' });
+  const [form, setForm] = useState({
+    companyName: '',
+    segment: 'startup_sme',
+    contactName: '',
+    contactEmail: '',
+    contactPhone: '',
+    website: '',
+    gstin: '',
+  });
+  const isAdmin = user?.role === ROLES.ADMIN;
+
+  const load = () => {
+    setLoading(true);
+    const params = {};
+    if (search.trim()) params.search = search.trim();
+    clientsApi
+      .list(params)
+      .then((res) => setClients(res.data?.clients || res.data || []))
+      .catch((err) => toast.error('Failed to load clients', extractApiError(err)))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const openClient = async (id) => {
+    try {
+      const res = await clientsApi.get(id);
+      const c = res.data?.client || res.data;
+      setDetail(c);
+      setEditForm({
+        companyName: c.companyName || '',
+        segment: c.segment || 'other',
+        website: c.website || '',
+        gstin: c.gstin || '',
+        industryNote: c.industryNote || '',
+        status: c.status || 'active',
+      });
+    } catch (err) {
+      toast.error('Failed to open client', extractApiError(err));
+    }
+  };
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    if (form.website && !isSafeHttpUrl(form.website)) {
+      toast.error('Invalid website URL', 'Use a valid https:// (or http:// in dev) URL.');
+      return;
+    }
+    try {
+      await clientsApi.create({
+        companyName: form.companyName,
+        segment: form.segment,
+        website: form.website || undefined,
+        gstin: form.gstin || undefined,
+        contacts: [
+          {
+            name: form.contactName,
+            email: form.contactEmail,
+            phone: form.contactPhone || undefined,
+            isPrimary: true,
+          },
+        ],
+      });
+      toast.success('Client created');
+      setOpen(false);
+      setForm({ companyName: '', segment: 'startup_sme', contactName: '', contactEmail: '', contactPhone: '', website: '', gstin: '' });
+      load();
+    } catch (err) {
+      toast.error('Failed to create client', extractApiError(err));
+    }
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    if (editForm.website && !isSafeHttpUrl(editForm.website)) {
+      toast.error('Invalid website URL', 'Use a valid https:// (or http:// in dev) URL.');
+      return;
+    }
+    try {
+      const res = await clientsApi.update(detail._id, {
+        ...editForm,
+        website: editForm.website || '',
+        gstin: editForm.gstin || undefined,
+      });
+      setDetail(res.data?.client || detail);
+      toast.success('Client updated');
+      load();
+    } catch (err) {
+      toast.error('Update failed', extractApiError(err));
+    }
+  };
+
+  const handleLogoUpload = async (file) => {
+    if (!file || !detail) return;
+    const check = await validateUploadFile(file, 'image');
+    if (!check.valid) {
+      toast.error('Invalid image', check.error);
+      return;
+    }
+    try {
+      const res = await clientsApi.uploadLogo(detail._id, file);
+      setDetail(res.data?.client || detail);
+      toast.success('Client logo updated');
+      load();
+    } catch (err) {
+      toast.error('Logo upload failed', extractApiError(err));
+    }
+  };
+
+  const handleDeleteLogo = async () => {
+    if (!detail) return;
+    try {
+      const res = await clientsApi.deleteLogo(detail._id);
+      setDetail(res.data?.client || detail);
+      toast.success('Client logo removed');
+      load();
+    } catch (err) {
+      toast.error('Remove logo failed', extractApiError(err));
+    }
+  };
+
+  const handleDeleteClient = async () => {
+    if (!detail) return;
+    try {
+      await clientsApi.remove(detail._id);
+      toast.success('Client archived');
+      setDetail(null);
+      load();
+    } catch (err) {
+      toast.error('Archive failed', extractApiError(err));
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        badge={user?.role === ROLES.CLIENT ? 'ORGANISATION' : 'ACCOUNTS'}
+        title={user?.role === ROLES.CLIENT ? 'My Organisation' : 'Client Organisations'}
+        description={
+          user?.role === ROLES.CLIENT
+            ? 'View your organisation profile and manage your corporate logo.'
+            : 'Active corporate clients, primary contacts, company branding, and industry segments.'
+        }
+        actions={
+          isAdmin && (
+            <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
+              <UserPlus className="h-4 w-4" /> Add Client
+            </Button>
+          )
+        }
+      />
+
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px] max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && load()}
+            placeholder="Search company or code..."
+            className="w-full rounded-lg border border-surface-border bg-white pl-9 pr-3 py-2 text-sm dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+          />
+        </div>
+        <Button size="sm" variant="secondary" onClick={load}>Search</Button>
+      </div>
+
+      {loading ? (
+        <Card><TableSkeleton /></Card>
+      ) : clients.length === 0 ? (
+        <EmptyState icon={Building2} title="No clients yet" description="Convert an inquiry or add a client organisation directly." />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {clients.map((c) => (
+            <Card key={c._id} className="p-5 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <CodeBadge code={c.code} />
+                  <StatusBadge status={c.status} />
+                </div>
+                <div className="mt-3 flex items-center gap-3">
+                  {c.logo?.url ? (
+                    <img src={c.logo.url} alt={c.companyName} className="h-10 w-10 rounded-lg object-cover border border-surface-border" />
+                  ) : null}
+                  <div>
+                    <h3 className="font-display text-base font-bold text-obsidian-900 dark:text-white">{c.companyName}</h3>
+                    <p className="text-xs capitalize text-slate-500 mt-0.5">{c.segment?.replace('_', ' ')}</p>
+                  </div>
+                </div>
+                {c.contacts?.[0] && (
+                  <div className="mt-4 border-t border-surface-border pt-3 text-xs text-slate-600 dark:border-white/10 dark:text-slate-300">
+                    <p className="font-semibold text-obsidian-800 dark:text-white">{c.contacts[0].name}</p>
+                    <p>{c.contacts[0].email}</p>
+                  </div>
+                )}
+              </div>
+              <div className="mt-4 pt-3 border-t border-surface-border dark:border-white/10">
+                <Button size="sm" variant="secondary" className="w-full" onClick={() => openClient(c._id)}>
+                  <Eye className="h-3.5 w-3.5" /> View & Manage
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Modal open={open} onClose={() => setOpen(false)} title="Register Client Organisation">
+        <form onSubmit={handleCreate} className="space-y-3.5">
+          <Input label="Company Name *" required value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+          <Select label="Industry Segment" value={form.segment} onChange={(e) => setForm({ ...form, segment: e.target.value })}>
+            {SEGMENTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+          </Select>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Primary Contact Name *" required value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} />
+            <Input label="Primary Contact Email *" type="email" required value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Phone" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} />
+            <Input label="GSTIN" value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value })} />
+          </div>
+          <Input label="Website" type="url" placeholder="https://company.in" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
+          <Button type="submit" variant="primary" className="w-full">Create Client</Button>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title={detail ? `${detail.code} — ${detail.companyName}` : 'Client Detail'}>
+        {detail && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-surface-border p-3 dark:border-white/10">
+              <div className="flex items-center gap-3">
+                {detail.logo?.url ? (
+                  <img src={detail.logo.url} alt={detail.companyName} className="h-12 w-12 rounded-lg object-cover" />
+                ) : (
+                  <div className="h-12 w-12 rounded-lg bg-surface-muted flex items-center justify-center text-xs font-mono text-slate-400">LOGO</div>
+                )}
+                <div className="text-xs">
+                  <p className="font-semibold text-obsidian-900 dark:text-white">Organisation Logo</p>
+                  <p className="text-slate-500">PNG, JPG, WebP up to 5 MB</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold hover:bg-surface-muted dark:border-white/15 dark:text-white">
+                  <Upload className="inline h-3.5 w-3.5 mr-1" /> Upload
+                  <input type="file" className="hidden" accept="image/*" onChange={(e) => handleLogoUpload(e.target.files?.[0])} />
+                </label>
+                {detail.logo?.url && (
+                  <Button size="sm" variant="ghost" onClick={handleDeleteLogo}>
+                    <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {isAdmin ? (
+              <form onSubmit={handleUpdate} className="space-y-3">
+                <Input label="Company Name *" required value={editForm.companyName} onChange={(e) => setEditForm({ ...editForm, companyName: e.target.value })} />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Select label="Segment" value={editForm.segment} onChange={(e) => setEditForm({ ...editForm, segment: e.target.value })}>
+                    {SEGMENTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                  </Select>
+                  <Select label="Status" value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </Select>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input label="Website" value={editForm.website} onChange={(e) => setEditForm({ ...editForm, website: e.target.value })} />
+                  <Input label="GSTIN" value={editForm.gstin} onChange={(e) => setEditForm({ ...editForm, gstin: e.target.value })} />
+                </div>
+                <Textarea label="Industry Note" value={editForm.industryNote} onChange={(e) => setEditForm({ ...editForm, industryNote: e.target.value })} />
+                <div className="flex justify-between gap-2 pt-2">
+                  <Button type="button" size="sm" variant="danger" onClick={handleDeleteClient}>Archive Client</Button>
+                  <Button type="submit" size="sm" variant="primary">Save Changes</Button>
+                </div>
+              </form>
+            ) : (
+              <div className="text-xs space-y-1 text-slate-600 dark:text-slate-300">
+                <p>Website: {detail.website || '—'}</p>
+                <p>GSTIN: {detail.gstin || '—'}</p>
+                <p>Notes: {detail.industryNote || '—'}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

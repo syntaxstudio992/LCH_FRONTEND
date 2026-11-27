@@ -1,0 +1,173 @@
+import axios from 'axios';
+import { env } from '../config/env';
+
+let accessToken = null;
+let authScope =
+  typeof window !== 'undefined' && localStorage.getItem('lch_auth_scope') === 'admin'
+    ? 'admin'
+    : 'user';
+let isBackendOffline = false;
+const offlineListeners = new Set();
+
+if (typeof window !== 'undefined') {
+  localStorage.removeItem('lch_access_token');
+  localStorage.removeItem('lch_demo_user');
+  sessionStorage.removeItem('lch_demo_user');
+  sessionStorage.removeItem('lch_has_session');
+  sessionStorage.removeItem('lch_auth_scope');
+}
+
+export function setAuthSession(token, scope = 'user') {
+  accessToken = token || null;
+  authScope = scope === 'admin' ? 'admin' : 'user';
+  if (typeof window === 'undefined') return;
+  if (token) {
+    localStorage.setItem('lch_has_session', '1');
+    localStorage.setItem('lch_auth_scope', authScope);
+  } else {
+    localStorage.removeItem('lch_has_session');
+    localStorage.removeItem('lch_auth_scope');
+  }
+}
+
+export function getAccessToken() {
+  return accessToken;
+}
+
+export function getAuthScope() {
+  return authScope;
+}
+
+export function hasStoredSessionHint() {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem('lch_has_session') === '1';
+}
+
+export function subscribeOfflineMode(listener) {
+  offlineListeners.add(listener);
+  listener(isBackendOffline);
+  return () => offlineListeners.delete(listener);
+}
+
+function setOfflineMode(val) {
+  if (isBackendOffline !== val) {
+    isBackendOffline = val;
+    offlineListeners.forEach((fn) => fn(val));
+  }
+}
+
+export const rootClient = axios.create({
+  baseURL: env.backendUrl,
+  withCredentials: true,
+  timeout: 30000,
+});
+
+export const api = axios.create({
+  baseURL: env.apiBaseUrl,
+  withCredentials: true,
+  timeout: 30000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+api.interceptors.request.use((config) => {
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+  return config;
+});
+
+let refreshPromise = null;
+
+export async function refreshAccessToken() {
+  if (!refreshPromise) {
+    const refreshUrl = authScope === 'admin' ? '/admin/auth/refresh' : '/auth/refresh';
+    refreshPromise = axios
+      .post(`${env.apiBaseUrl}${refreshUrl}`, {}, { withCredentials: true, timeout: 30000 })
+      .then((res) => {
+        const newToken = res.data?.data?.accessToken;
+        if (newToken) {
+          setAuthSession(newToken, authScope);
+          return res.data;
+        }
+        throw new Error('Session refresh unavailable');
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+api.interceptors.response.use(
+  (response) => {
+    setOfflineMode(false);
+    return response;
+  },
+  async (error) => {
+    const originalRequest = error.config;
+    const status = error.response?.status;
+
+    if (!error.response && error.code !== 'ERR_CANCELED') {
+      setOfflineMode(true);
+    }
+
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes('/refresh') &&
+      !originalRequest.url?.includes('/login')
+    ) {
+      originalRequest._retry = true;
+      try {
+        const refreshRes = await refreshAccessToken();
+        const newToken = refreshRes?.data?.accessToken;
+        if (newToken) {
+          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          return api(originalRequest);
+        }
+      } catch (refreshErr) {
+        const refreshStatus = refreshErr?.response?.status;
+        if (refreshStatus === 401 || refreshStatus === 403) {
+          setAuthSession(null, 'user');
+        }
+        return Promise.reject(refreshErr);
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export async function secureDownload(path, fallbackFilename = 'download') {
+  const response = await api.get(path, { responseType: 'blob' });
+  const contentType = String(response.headers?.['content-type'] || '').toLowerCase();
+  if (contentType.includes('text/html') || contentType.includes('application/javascript')) {
+    throw new Error('Blocked unsafe download content type.');
+  }
+
+  const blob = new Blob([response.data], { type: contentType || 'application/octet-stream' });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = fallbackFilename;
+  link.rel = 'noopener noreferrer';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
+export function extractApiError(err, fallback = 'Request could not be completed. Please try again.') {
+  const status = err?.response?.status;
+  if (status && status >= 500) {
+    return fallback;
+  }
+  const apiMessage = err?.response?.data?.error?.message || err?.response?.data?.message;
+  if (typeof apiMessage === 'string' && apiMessage.trim().length > 0 && apiMessage.length <= 220) {
+    return apiMessage;
+  }
+  return fallback;
+}

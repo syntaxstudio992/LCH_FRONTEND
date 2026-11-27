@@ -1,0 +1,804 @@
+import { useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  ShieldCheck,
+  ArrowRight,
+  ArrowLeft,
+  KeyRound,
+  MailCheck,
+  Eye,
+  EyeOff,
+  Check,
+  Building2,
+  User,
+} from 'lucide-react';
+import { LchLogo } from '../../components/brand/LchLogo';
+import { Button, Input } from '../../components/ui/Primitives';
+import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../../hooks/useToast';
+import { ThemeToggle, useTheme } from '../../hooks/useTheme';
+import { authApi } from '../../services/endpoints';
+import { extractApiError } from '../../services/api';
+import { isStrongPassword, isValidEmail, isValidPhone, sanitizeText } from '../../utils/security';
+
+const TRUST_POINTS = [
+  { num: '01', title: 'Unified Engagement Hub', desc: 'Track proposals, active milestones, and invoices from a single portal.' },
+  { num: '02', title: 'Capability-Verified Delivery', desc: 'Every specialist is vetted and evaluated prior to project assignment.' },
+  { num: '03', title: 'Transparent Governance', desc: 'Clear scope boundaries, signed document access, and audit-ready records.' },
+];
+
+function AuthShell({ title, subtitle, children, isAdmin = false }) {
+  const { theme } = useTheme();
+  return (
+    <div className="min-h-screen grid lg:grid-cols-12 bg-surface-canvas dark:bg-obsidian-950">
+      <div className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-brand-navy bg-architectural-grid p-10 xl:p-12 text-white dark:bg-obsidian-900 dark:border-r dark:border-white/10">
+        <div>
+          <div className="flex items-center justify-between">
+            <LchLogo to="/" variant="dark" />
+          </div>
+          <div className="mt-14">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-sky-300">
+              {isAdmin ? 'ADMINISTRATION GATEWAY' : 'CLIENT & OPERATIONS PORTAL'}
+            </span>
+            <h2 className="mt-3 font-display text-3xl font-bold leading-snug tracking-tight">
+              One coordinated hub for teams, technology, and growth.
+            </h2>
+            <p className="mt-3 text-sm text-slate-300 leading-relaxed max-w-md">
+              Lakshya Corporate Hub brings HR & Recruitment, IT & Software, Digital Marketing, and E-Commerce together under structured milestone governance.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-5 border-t border-white/10 pt-8">
+          {TRUST_POINTS.map((pt) => (
+            <div key={pt.num} className="flex items-start gap-3.5">
+              <span className="font-mono text-xs font-semibold text-sky-300 mt-0.5">{pt.num}</span>
+              <div>
+                <p className="text-sm font-semibold text-white">{pt.title}</p>
+                <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">{pt.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-white/10 pt-6 text-xs text-slate-400">
+          <span>Greater Noida / Noida, Uttar Pradesh</span>
+          <Link to="/" className="inline-flex items-center gap-1.5 font-medium text-sky-300 hover:text-white transition">
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to Overview
+          </Link>
+        </div>
+      </div>
+
+      <div className="lg:col-span-7 flex flex-col justify-between px-4 py-8 sm:px-8 lg:px-14">
+        <div className="flex items-center justify-between">
+          <div className="lg:hidden">
+            <LchLogo to="/" variant={theme === 'dark' ? 'dark' : 'light'} />
+          </div>
+          <Link
+            to="/"
+            className="hidden lg:inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white transition"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Overview
+          </Link>
+          <ThemeToggle />
+        </div>
+
+        <div className="mx-auto w-full max-w-md py-8">
+          <div className="mb-7">
+            {isAdmin && (
+              <span className="mb-2.5 inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-surface-muted px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-navy dark:border-white/10 dark:bg-obsidian-800 dark:text-sky-300">
+                <ShieldCheck className="h-3.5 w-3.5 text-brand-cyan" /> Admin Auth Gateway
+              </span>
+            )}
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-obsidian-900 dark:text-white">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-surface-border bg-white p-6 sm:p-8 shadow-card dark:border-white/10 dark:bg-obsidian-900">
+            {children}
+          </div>
+        </div>
+
+        <p className="text-center text-xs text-slate-400">
+          © 2026 Lakshya Corporate Hub (LCH). Protected by JWT & httpOnly session rotation.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function PasswordInput({ label, value, onChange, placeholder = '••••••••••••', ...props }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="space-y-1.5">
+      {label && (
+        <label className="block text-xs font-medium text-obsidian-700 dark:text-slate-300">
+          {label}
+        </label>
+      )}
+      <div className="relative">
+        <input
+          type={show ? 'text' : 'password'}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          className="w-full rounded-lg border border-surface-border bg-white px-3.5 py-2.5 pr-10 text-sm text-obsidian-900 placeholder:text-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-cyan/25 focus:border-brand-cyan dark:bg-obsidian-950 dark:text-white dark:border-white/15 dark:placeholder:text-slate-500"
+          {...props}
+        />
+        <button
+          type="button"
+          onClick={() => setShow((s) => !s)}
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+          aria-label={show ? 'Hide password' : 'Show password'}
+        >
+          {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function LoginPage() {
+  const { login, user, loading: authLoading } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  if (!authLoading && user) {
+    return <Navigate to="/app" replace />;
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await login(email, password, false);
+      toast.success('Welcome back', 'Signed in to Lakshya Corporate Hub.');
+      navigate('/app');
+    } catch (err) {
+      toast.error('Sign in failed', extractApiError(err, 'Invalid email or password'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell
+      title="Sign in to LCH"
+      subtitle="Access your client portal, proposals, or internal operations workspace."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input
+          label="Work Email"
+          type="email"
+          required
+          placeholder="you@company.in"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <PasswordInput
+          label="Password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <div className="flex items-center justify-between text-xs pt-0.5">
+          <Link to="/forgot-password" className="font-medium text-brand-cyan hover:underline">
+            Forgot password?
+          </Link>
+          <Link to="/admin/login" className="font-medium text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white">
+            Admin Console →
+          </Link>
+        </div>
+        <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+          Sign In <ArrowRight className="h-4 w-4" />
+        </Button>
+      </form>
+
+      <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
+        New organisation?{' '}
+        <Link to="/signup" className="font-semibold text-brand-cyan hover:underline">
+          Register an account
+        </Link>
+      </p>
+    </AuthShell>
+  );
+}
+
+export function AdminLoginPage() {
+  const { login } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await login(email, password, true);
+      toast.success('Admin session verified');
+      navigate('/app');
+    } catch (err) {
+      toast.error('Authentication failed', extractApiError(err, 'Invalid email or password'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell
+      isAdmin
+      title="Admin Console Sign In"
+      subtitle="Dedicated authentication scope (/api/v1/admin/auth/login)."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input
+          label="Admin Email"
+          type="email"
+          required
+          placeholder="admin@lakshyacorp.in"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <PasswordInput
+          label="Password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+          Authenticate Admin <ArrowRight className="h-4 w-4" />
+        </Button>
+      </form>
+      <div className="mt-5 flex items-center justify-between border-t border-surface-border pt-4 text-xs dark:border-white/10">
+        <Link to="/login" className="text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white">
+          ← Standard Login
+        </Link>
+        <Link to="/forgot-password" className="font-medium text-brand-cyan hover:underline">
+          Forgot password?
+        </Link>
+      </div>
+    </AuthShell>
+  );
+}
+
+export function SignupPage() {
+  const { user, loading: authLoading } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    accountType: 'client',
+    companyName: '',
+    country: 'India',
+    state: 'Uttar Pradesh',
+    city: 'Noida',
+    address: '',
+    referralSource: '',
+    password: '',
+    confirmPassword: '',
+  });
+
+  if (!authLoading && user) {
+    return <Navigate to="/app" replace />;
+  }
+
+  const pwChecks = [
+    { label: '10+ chars', ok: form.password.length >= 10 },
+    { label: 'Uppercase', ok: /[A-Z]/.test(form.password) },
+    { label: 'Lowercase', ok: /[a-z]/.test(form.password) },
+    { label: 'Number', ok: /\d/.test(form.password) },
+    { label: 'Symbol', ok: /[^A-Za-z0-9]/.test(form.password) },
+  ];
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const cleanFullName = sanitizeText(form.fullName, 120);
+    const cleanEmail = String(form.email || '').trim().toLowerCase();
+    const cleanPhone = sanitizeText(form.phone, 20);
+
+    if (cleanFullName.length < 2 || !isValidEmail(cleanEmail) || !isValidPhone(cleanPhone)) {
+      toast.error('Invalid registration fields', 'Verify your name, work email, and 7–15 digit phone number.');
+      return;
+    }
+    if (!isStrongPassword(form.password)) {
+      toast.error('Weak password', 'Use 10+ chars with uppercase, lowercase, number, and symbol.');
+      return;
+    }
+    if (form.password !== form.confirmPassword) {
+      toast.error('Password mismatch', 'Confirm password must match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const payload = {
+        ...form,
+        fullName: cleanFullName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        companyName: sanitizeText(form.companyName, 180) || undefined,
+        city: sanitizeText(form.city, 100),
+        state: sanitizeText(form.state, 100),
+        country: sanitizeText(form.country, 100),
+        address: sanitizeText(form.address, 350) || undefined,
+        referralSource: sanitizeText(form.referralSource, 150) || undefined,
+      };
+      const res = await authApi.signup(payload);
+      if (res?.data?.user?.emailVerified) {
+        toast.success('Account activated', res?.message || 'Your account is active and you may sign in.');
+        navigate('/login');
+      } else {
+        toast.success('Account created', res?.message || 'Check your email for the 6-digit verification OTP.');
+        navigate(`/verify-email?email=${encodeURIComponent(cleanEmail)}`);
+      }
+    } catch (err) {
+      toast.error('Signup failed', extractApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell
+      title="Create your LCH account"
+      subtitle="Onboard your organisation to review proposals, milestones, and invoices."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-xs font-medium text-obsidian-700 dark:text-slate-300 mb-2">
+            Account Type
+          </label>
+          <div className="grid grid-cols-2 gap-2.5">
+            {[
+              { key: 'client', label: 'Client Organisation', icon: Building2 },
+              { key: 'user', label: 'Individual User', icon: User },
+            ].map((opt) => {
+              const Icon = opt.icon;
+              const active = form.accountType === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setForm({ ...form, accountType: opt.key })}
+                  className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${
+                    active
+                      ? 'border-brand-cyan bg-brand-cyan/10 text-brand-navy dark:text-white'
+                      : 'border-surface-border bg-white text-slate-600 hover:bg-surface-muted dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 text-brand-cyan shrink-0" />
+                  <span className="truncate">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label="Full Name *"
+            required
+            placeholder="e.g. Priya Nair"
+            value={form.fullName}
+            onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+          />
+          <Input
+            label="Phone *"
+            required
+            placeholder="+91 98XXX XXXXX"
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+          />
+        </div>
+
+        {form.accountType === 'client' && (
+          <Input
+            label="Company / Organisation Name *"
+            required
+            placeholder="e.g. NovaCare Healthcare Pvt. Ltd."
+            value={form.companyName}
+            onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+          />
+        )}
+
+        <Input
+          label="Work Email *"
+          type="email"
+          required
+          placeholder="name@company.in"
+          value={form.email}
+          onChange={(e) => setForm({ ...form, email: e.target.value })}
+        />
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Input label="City *" required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+          <Input label="State *" required value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
+          <Input label="Country *" required value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label="Office Address"
+            placeholder="Sector 62, Noida"
+            value={form.address}
+            onChange={(e) => setForm({ ...form, address: e.target.value })}
+          />
+          <Input
+            label="Referral Source"
+            placeholder="LinkedIn, Referral, Search"
+            value={form.referralSource}
+            onChange={(e) => setForm({ ...form, referralSource: e.target.value })}
+          />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <PasswordInput
+            label="Password *"
+            required
+            minLength={10}
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+          />
+          <PasswordInput
+            label="Confirm Password *"
+            required
+            value={form.confirmPassword}
+            onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {pwChecks.map((c) => (
+            <span
+              key={c.label}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-medium border ${
+                c.ok
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  : 'border-surface-border bg-surface-muted text-slate-500 dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-400'
+              }`}
+            >
+              {c.ok && <Check className="h-2.5 w-2.5" />}
+              {c.label}
+            </span>
+          ))}
+        </div>
+
+        <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+          Create Account <ArrowRight className="h-4 w-4" />
+        </Button>
+      </form>
+      <p className="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
+        Already registered?{' '}
+        <Link to="/login" className="font-semibold text-brand-cyan hover:underline">Sign in</Link>
+      </p>
+    </AuthShell>
+  );
+}
+
+export function VerifyEmailPage() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [email, setEmail] = useState(params.get('email') || '');
+  const [otp, setOtp] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleVerify = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await authApi.verifyEmail({ email, otp });
+      toast.success('Email verified', 'You can now sign in to your account.');
+      navigate('/login');
+    } catch (err) {
+      toast.error('Verification failed', extractApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    try {
+      await authApi.resendVerification({ email });
+      toast.info('OTP Resent', 'If the account exists, a new 6-digit code has been emailed.');
+    } catch (err) {
+      toast.error('Could not resend', extractApiError(err));
+    }
+  };
+
+  return (
+    <AuthShell title="Verify your email" subtitle="Enter the 6-digit OTP sent to your inbox (15-minute expiry).">
+      <form onSubmit={handleVerify} className="space-y-4">
+        <Input label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input
+          label="6-Digit OTP"
+          required
+          maxLength={6}
+          placeholder="123456"
+          className="font-mono tracking-[0.35em] text-center text-lg"
+          value={otp}
+          onChange={(e) => setOtp(e.target.value)}
+        />
+        <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+          <MailCheck className="h-4 w-4" /> Verify Email
+        </Button>
+      </form>
+      <button
+        type="button"
+        onClick={handleResend}
+        className="mt-4 block w-full text-center text-xs font-semibold text-brand-cyan hover:underline"
+      >
+        Resend verification OTP
+      </button>
+    </AuthShell>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const toast = useToast();
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await authApi.forgotPassword({ email });
+      setSent(true);
+      toast.success('Reset link sent', 'Check your inbox if an active account matches that email.');
+    } catch (err) {
+      toast.error('Request failed', extractApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title="Reset Password" subtitle="We will email you a secure password reset link.">
+      {sent ? (
+        <div className="text-center space-y-4 py-4">
+          <KeyRound className="mx-auto h-10 w-10 text-brand-cyan" />
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            If an active account exists for <strong>{email}</strong>, both a reset link and a 6-digit OTP have been dispatched.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              to={`/reset-password?email=${encodeURIComponent(email)}`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-navy px-4 py-2 text-xs font-semibold text-white hover:bg-obsidian-800 dark:bg-brand-cyan dark:text-obsidian-950"
+            >
+              Enter 6-Digit OTP <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+            <Link to="/login" className="text-xs font-semibold text-slate-500 hover:underline dark:text-slate-300">
+              Back to Login
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Input label="Work Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+            Send Reset Instructions
+          </Button>
+          <div className="flex items-center justify-between text-xs pt-1">
+            <Link to="/login" className="text-slate-500 hover:underline dark:text-slate-400">
+              ← Back to Login
+            </Link>
+            <Link to="/reset-password" className="font-semibold text-brand-cyan hover:underline">
+              Already have token / OTP?
+            </Link>
+          </div>
+        </form>
+      )}
+    </AuthShell>
+  );
+}
+
+export function AcceptInvitePage() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [token, setToken] = useState(params.get('token') || '');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleAccept = async (e) => {
+    e.preventDefault();
+    if (!token || token.trim().length < 20) {
+      toast.error('Invalid token', 'Enter a valid invitation token (minimum 20 characters).');
+      return;
+    }
+    if (!isStrongPassword(password)) {
+      toast.error('Weak password', 'Use 10+ chars with uppercase, lowercase, number, and symbol.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      toast.error('Password mismatch', 'Confirm password must match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await authApi.acceptInvite({ token: token.trim(), password });
+      toast.success('Invitation accepted', res?.message || 'Your account is now active. Sign in to continue.');
+      navigate('/login');
+    } catch (err) {
+      toast.error('Activation failed', extractApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell
+      title="Accept Workspace Invitation"
+      subtitle="Set a strong password to activate your invited internal or client portal account."
+    >
+      <form onSubmit={handleAccept} className="space-y-4">
+        <Input
+          label="Invitation Token *"
+          required
+          placeholder="Paste invitation token"
+          className="font-mono text-xs"
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+        />
+        <PasswordInput
+          label="Create Password *"
+          required
+          minLength={10}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <PasswordInput
+          label="Confirm Password *"
+          required
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+        />
+        <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+          Activate Account <ArrowRight className="h-4 w-4" />
+        </Button>
+      </form>
+      <p className="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
+        Already activated?{' '}
+        <Link to="/login" className="font-semibold text-brand-cyan hover:underline">
+          Sign in
+        </Link>
+      </p>
+    </AuthShell>
+  );
+}
+
+export function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const urlToken = params.get('token') || '';
+  const urlEmail = params.get('email') || '';
+  const [mode, setMode] = useState(urlToken ? 'token' : 'otp');
+  const [token, setToken] = useState(urlToken);
+  const [email, setEmail] = useState(urlEmail);
+  const [otp, setOtp] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!isStrongPassword(password)) {
+      toast.error('Weak password', 'Use 10+ chars with uppercase, lowercase, number, and symbol.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      toast.error('Password mismatch', 'Confirm password must match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const payload =
+        mode === 'token'
+          ? { token: token.trim(), password }
+          : { email: String(email || '').trim().toLowerCase(), otp: otp.trim(), password };
+      const res = await authApi.resetPassword(payload);
+      toast.success('Password updated', res?.message || 'Sign in with your new password.');
+      navigate('/login');
+    } catch (err) {
+      toast.error('Password reset failed', extractApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell
+      title="Complete Password Reset"
+      subtitle="Verify with your emailed 6-digit OTP or secure reset token to set a new password."
+    >
+      <div className="grid grid-cols-2 gap-2 mb-4">
+        {[
+          { key: 'otp', label: '6-Digit Email OTP' },
+          { key: 'token', label: 'Reset Link Token' },
+        ].map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setMode(item.key)}
+            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+              mode === item.key
+                ? 'border-brand-cyan bg-brand-cyan/10 text-brand-navy dark:text-white'
+                : 'border-surface-border bg-white text-slate-600 dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {mode === 'token' ? (
+          <Input
+            label="Reset Token *"
+            required
+            placeholder="Paste reset token"
+            className="font-mono text-xs"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+          />
+        ) : (
+          <>
+            <Input
+              label="Account Email *"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Input
+              label="6-Digit OTP *"
+              required
+              maxLength={6}
+              placeholder="591024"
+              className="font-mono tracking-[0.35em] text-center text-lg"
+              value={otp}
+              onChange={(e) => setOtp(e.target.value)}
+            />
+          </>
+        )}
+        <PasswordInput
+          label="New Password *"
+          required
+          minLength={10}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <PasswordInput
+          label="Confirm New Password *"
+          required
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+        />
+        <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+          Reset Password <ArrowRight className="h-4 w-4" />
+        </Button>
+      </form>
+      <p className="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
+        Need a new code?{' '}
+        <Link to="/forgot-password" className="font-semibold text-brand-cyan hover:underline">
+          Request another reset email
+        </Link>
+      </p>
+    </AuthShell>
+  );
+}
