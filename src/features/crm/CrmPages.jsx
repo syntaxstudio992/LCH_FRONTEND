@@ -74,7 +74,10 @@ export function InquiriesPage() {
     if (search.trim()) params.search = search.trim();
     inquiriesApi
       .list(params)
-      .then((res) => setItems(res.data?.inquiries || res.data || []))
+      .then((res) => {
+        const list = res.data?.inquiries ?? res.data;
+        setItems(Array.isArray(list) ? list : []);
+      })
       .catch((err) => toast.error('Failed to load inquiries', extractApiError(err)))
       .finally(() => setLoading(false));
   };
@@ -83,7 +86,7 @@ export function InquiriesPage() {
     load();
     publicApi
       .getServices()
-      .then((res) => setServicesList(res.data?.services || []))
+      .then((res) => setServicesList(Array.isArray(res.data?.services) ? res.data.services : []))
       .catch(() => {});
   }, [statusFilter]);
 
@@ -91,7 +94,7 @@ export function InquiriesPage() {
     const onRefresh = () => load();
     window.addEventListener('lch:admin-refresh', onRefresh);
     return () => window.removeEventListener('lch:admin-refresh', onRefresh);
-  });
+  }, [statusFilter, search]);
 
   const openDetail = async (id) => {
     try {
@@ -108,6 +111,11 @@ export function InquiriesPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    const cleanName = sanitizeText(createForm.name.trim(), 120);
+    if (cleanName.length < 2) {
+      toast.error('Invalid name', 'Contact name must be at least 2 characters.');
+      return;
+    }
     const phoneCheck = validatePhoneNumber(createForm.phone, { required: true });
     if (!phoneCheck.valid) {
       toast.error('Invalid phone number', phoneCheck.error);
@@ -117,11 +125,23 @@ export function InquiriesPage() {
       toast.error('Select service', 'Choose at least one service vertical.');
       return;
     }
+    if (createForm.message.trim().length < 5) {
+      toast.error('Brief too short', 'Please provide at least 5 characters for the brief.');
+      return;
+    }
     try {
       await inquiriesApi.create({
-        ...createForm,
-        name: sanitizeText(createForm.name, 120),
+        name: cleanName,
+        email: createForm.email.trim(),
         phone: phoneCheck.normalized,
+        companyName: createForm.companyName.trim() || undefined,
+        segment: createForm.segment,
+        services: createForm.services,
+        budgetRange: createForm.budgetRange,
+        expectedTimeline: createForm.expectedTimeline.trim() || undefined,
+        location: createForm.location.trim() || undefined,
+        source: createForm.source,
+        message: createForm.message.trim(),
       });
       toast.success('Internal lead created');
       setCreateOpen(false);
@@ -134,7 +154,7 @@ export function InquiriesPage() {
         services: [],
         budgetRange: 'undecided',
         expectedTimeline: '',
-        location: 'Noida / Greater Noida',
+        location: '',
         source: 'referral',
         message: '',
       });
@@ -150,13 +170,22 @@ export function InquiriesPage() {
       toast.error('Lost reason required', 'Provide a brief reason when marking an inquiry lost.');
       return;
     }
+    let followUpIso = null;
+    if (followUpAt) {
+      const ts = Date.parse(followUpAt);
+      if (Number.isNaN(ts)) {
+        toast.error('Invalid follow-up date', 'Select a valid date.');
+        return;
+      }
+      followUpIso = new Date(ts).toISOString();
+    }
     try {
       const res = await inquiriesApi.update(detail._id, {
         status: editStatus,
         lostReason: editStatus === 'lost' ? lostReason.trim() : undefined,
-        followUpAt: followUpAt ? new Date(followUpAt).toISOString() : null,
+        followUpAt: followUpIso,
       });
-      setDetail(res.data?.inquiry || detail);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.inquiry || {}) }));
       toast.success('Inquiry updated');
       load();
     } catch (err) {
@@ -169,7 +198,7 @@ export function InquiriesPage() {
     if (!noteText.trim()) return;
     try {
       const res = await inquiriesApi.addNote(detail._id, noteText.trim());
-      setDetail(res.data?.inquiry || detail);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.inquiry || {}) }));
       setNoteText('');
       toast.success('Internal note appended');
     } catch (err) {
@@ -229,6 +258,7 @@ export function InquiriesPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
             type="text"
+            maxLength={100}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && load()}
@@ -310,12 +340,12 @@ export function InquiriesPage() {
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Internal Lead">
         <form onSubmit={handleCreate} className="space-y-3.5">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Contact Name *" required value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} />
+            <Input label="Contact Name *" required minLength={2} maxLength={120} value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} />
             <Input label="Email *" type="email" required value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <PhoneInput label="Phone *" required value={createForm.phone} onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })} />
-            <Input label="Company Name" value={createForm.companyName} onChange={(e) => setCreateForm({ ...createForm, companyName: e.target.value })} />
+            <Input label="Company Name" maxLength={180} value={createForm.companyName} onChange={(e) => setCreateForm({ ...createForm, companyName: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Select label="Segment" value={createForm.segment} onChange={(e) => setCreateForm({ ...createForm, segment: e.target.value })}>
@@ -354,7 +384,7 @@ export function InquiriesPage() {
               })}
             </div>
           </div>
-          <Textarea label="Requirement Brief *" required value={createForm.message} onChange={(e) => setCreateForm({ ...createForm, message: e.target.value })} />
+          <Textarea label="Requirement Brief *" required minLength={5} maxLength={2000} value={createForm.message} onChange={(e) => setCreateForm({ ...createForm, message: e.target.value })} />
           <Button type="submit" variant="primary" className="w-full">Save Lead</Button>
         </form>
       </Modal>
@@ -458,7 +488,10 @@ export function ClientsPage() {
     if (search.trim()) params.search = search.trim();
     clientsApi
       .list(params)
-      .then((res) => setClients(res.data?.clients || res.data || []))
+      .then((res) => {
+        const list = res.data?.clients ?? res.data;
+        setClients(Array.isArray(list) ? list : []);
+      })
       .catch((err) => toast.error('Failed to load clients', extractApiError(err)))
       .finally(() => setLoading(false));
   };
@@ -471,7 +504,7 @@ export function ClientsPage() {
     const onRefresh = () => load();
     window.addEventListener('lch:admin-refresh', onRefresh);
     return () => window.removeEventListener('lch:admin-refresh', onRefresh);
-  });
+  }, [search]);
 
   const openClient = async (id) => {
     try {
@@ -493,7 +526,11 @@ export function ClientsPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (form.website && !isSafeHttpUrl(form.website)) {
+    if (form.companyName.trim().length < 2 || form.contactName.trim().length < 2) {
+      toast.error('Invalid details', 'Company name and primary contact name must be at least 2 characters.');
+      return;
+    }
+    if (form.website.trim() && !isSafeHttpUrl(form.website.trim())) {
       toast.error('Invalid website URL', 'Use a valid https:// (or http:// in dev) URL.');
       return;
     }
@@ -504,14 +541,14 @@ export function ClientsPage() {
     }
     try {
       await clientsApi.create({
-        companyName: form.companyName,
+        companyName: form.companyName.trim(),
         segment: form.segment,
-        website: form.website || undefined,
-        gstin: form.gstin || undefined,
+        website: form.website.trim() || undefined,
+        gstin: form.gstin.trim() || undefined,
         contacts: [
           {
-            name: form.contactName,
-            email: form.contactEmail,
+            name: form.contactName.trim(),
+            email: form.contactEmail.trim(),
             phone: phoneCheck.normalized || undefined,
             isPrimary: true,
           },
@@ -528,17 +565,23 @@ export function ClientsPage() {
 
   const handleUpdate = async (e) => {
     e.preventDefault();
-    if (editForm.website && !isSafeHttpUrl(editForm.website)) {
+    if (editForm.companyName.trim().length < 2) {
+      toast.error('Invalid company name', 'Company name must be at least 2 characters.');
+      return;
+    }
+    if (editForm.website.trim() && !isSafeHttpUrl(editForm.website.trim())) {
       toast.error('Invalid website URL', 'Use a valid https:// (or http:// in dev) URL.');
       return;
     }
     try {
       const res = await clientsApi.update(detail._id, {
         ...editForm,
-        website: editForm.website || '',
-        gstin: editForm.gstin || undefined,
+        companyName: editForm.companyName.trim(),
+        website: editForm.website.trim() || '',
+        gstin: editForm.gstin.trim(),
+        industryNote: editForm.industryNote.trim(),
       });
-      setDetail(res.data?.client || detail);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.client || {}) }));
       toast.success('Client updated');
       load();
     } catch (err) {
@@ -555,7 +598,7 @@ export function ClientsPage() {
     }
     try {
       const res = await clientsApi.uploadLogo(detail._id, file);
-      setDetail(res.data?.client || detail);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.client || {}) }));
       toast.success('Client logo updated');
       load();
     } catch (err) {
@@ -567,7 +610,7 @@ export function ClientsPage() {
     if (!detail) return;
     try {
       const res = await clientsApi.deleteLogo(detail._id);
-      setDetail(res.data?.client || detail);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.client || {}), logo: null }));
       toast.success('Client logo removed');
       load();
     } catch (err) {
@@ -619,6 +662,7 @@ export function ClientsPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
+              maxLength={100}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && load()}
@@ -671,12 +715,12 @@ export function ClientsPage() {
 
       <Modal open={open} onClose={() => setOpen(false)} title="Register Client Organisation">
         <form onSubmit={handleCreate} className="space-y-3.5">
-          <Input label="Company Name *" required value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+          <Input label="Company Name *" required minLength={2} maxLength={180} value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
           <Select label="Industry Segment" value={form.segment} onChange={(e) => setForm({ ...form, segment: e.target.value })}>
             {SEGMENTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </Select>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Primary Contact Name *" required value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} />
+            <Input label="Primary Contact Name *" required minLength={2} maxLength={120} value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} />
             <Input label="Primary Contact Email *" type="email" required value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -699,17 +743,27 @@ export function ClientsPage() {
                   <p className="text-slate-500">PNG, JPG, WebP up to 5 MB</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold hover:bg-surface-muted dark:border-white/15 dark:text-white">
-                  <Upload className="inline h-3.5 w-3.5 mr-1" /> Upload
-                  <input type="file" className="hidden" accept="image/*" onChange={(e) => handleLogoUpload(e.target.files?.[0])} />
-                </label>
-                {detail.logo?.url && (
-                  <Button size="sm" variant="ghost" onClick={handleDeleteLogo}>
-                    <Trash2 className="h-3.5 w-3.5 text-rose-500" />
-                  </Button>
-                )}
-              </div>
+              {(isAdmin || user?.role === ROLES.CLIENT) && (
+                <div className="flex items-center gap-2">
+                  <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold hover:bg-surface-muted dark:border-white/15 dark:text-white">
+                    <Upload className="inline h-3.5 w-3.5 mr-1" /> Upload
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="image/*"
+                      onChange={(e) => {
+                        handleLogoUpload(e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  {detail.logo?.url && (
+                    <Button size="sm" variant="ghost" onClick={handleDeleteLogo}>
+                      <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
 
             {isAdmin ? (

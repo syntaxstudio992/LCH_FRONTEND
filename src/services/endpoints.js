@@ -14,7 +14,7 @@ export const publicApi = {
   getIndustries: () => api.get('/public/industries').then((r) => r.data),
   getServices: (vertical) =>
     api.get('/public/services', { params: vertical ? { vertical } : {} }).then((r) => r.data),
-  getServiceBySlug: (slug) => api.get(`/public/services/${slug}`).then((r) => r.data),
+  getServiceBySlug: (slug) => api.get(`/public/services/${encodeURIComponent(slug)}`).then((r) => r.data),
   submitInquiry: (payload) => api.post('/public/inquiries', payload).then((r) => r.data),
   getSitemap: () => api.get('/public/sitemap.xml', { responseType: 'text' }).then((r) => r.data),
   getRobots: () => api.get('/public/robots.txt', { responseType: 'text' }).then((r) => r.data),
@@ -27,7 +27,7 @@ export const authApi = {
   verifyEmail: (payload) => api.post('/auth/verify-email', payload).then((r) => r.data),
   resendVerification: (payload) => api.post('/auth/resend-verification', payload).then((r) => r.data),
   login: (payload) => api.post('/auth/login', payload).then((r) => r.data),
-  refresh: () => refreshAccessToken(),
+  refresh: () => refreshAccessToken('user'),
   logout: () => api.post('/auth/logout').then((r) => r.data),
   inviteUser: (payload) => api.post('/auth/invite', payload).then((r) => r.data),
   acceptInvite: (payload) => api.post('/auth/accept-invite', payload).then((r) => r.data),
@@ -70,7 +70,7 @@ export const uploadsApi = {
 
 export const adminAuthApi = {
   login: (payload) => api.post('/admin/auth/login', payload).then((r) => r.data),
-  refresh: () => api.post('/admin/auth/refresh').then((r) => r.data),
+  refresh: () => refreshAccessToken('admin'),
   logout: () => api.post('/admin/auth/logout').then((r) => r.data),
   me: () => api.get('/admin/auth/me').then((r) => r.data),
   changePassword: (payload) => api.patch('/admin/auth/password', payload).then((r) => r.data),

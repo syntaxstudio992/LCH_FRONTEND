@@ -119,10 +119,18 @@ export function RecruitmentPage() {
     }
     Promise.all(reqs)
       .then(([jRes, aRes, cRes, iRes]) => {
-        setJobs(jRes.data?.jobs || jRes.data || []);
-        setApplications(aRes.data?.applications || aRes.data || []);
-        if (cRes) setCandidates(cRes.data?.candidates || cRes.data || []);
-        if (iRes) setInterviews(iRes.data?.interviews || iRes.data || []);
+        const jList = jRes.data?.jobs ?? jRes.data;
+        const aList = aRes.data?.applications ?? aRes.data;
+        setJobs(Array.isArray(jList) ? jList : []);
+        setApplications(Array.isArray(aList) ? aList : []);
+        if (cRes) {
+          const cList = cRes.data?.candidates ?? cRes.data;
+          setCandidates(Array.isArray(cList) ? cList : []);
+        }
+        if (iRes) {
+          const iList = iRes.data?.interviews ?? iRes.data;
+          setInterviews(Array.isArray(iList) ? iList : []);
+        }
       })
       .catch((err) => toast.error('Failed to load recruitment data', extractApiError(err)))
       .finally(() => setLoading(false));
@@ -131,9 +139,9 @@ export function RecruitmentPage() {
   useEffect(() => {
     load();
     if (isStaff) {
-      clientsApi.list().then((res) => setClients(res.data?.clients || [])).catch(() => {});
+      clientsApi.list({ limit: 50 }).then((res) => setClients(Array.isArray(res.data?.clients) ? res.data.clients : [])).catch(() => {});
     }
-  }, [isClient]);
+  }, [isClient, isStaff]);
 
   useEffect(() => {
     const onRefresh = () => load();
@@ -156,23 +164,61 @@ export function RecruitmentPage() {
 
   const handleCreateJob = async (e) => {
     e.preventDefault();
+    if (!jobForm.clientId) {
+      toast.error('Select client', 'Choose a client organisation for this requisition.');
+      return;
+    }
+    if (jobForm.title.trim().length < 3 || jobForm.location.trim().length < 2 || jobForm.jobDescription.trim().length < 10) {
+      toast.error('Incomplete job details', 'Title (min 3), location (min 2), and description (min 10) are required.');
+      return;
+    }
+    const criteria = jobForm.criteriaText.split('\n').map((s) => s.trim()).filter(Boolean);
+    if (!criteria.length) {
+      toast.error('Criteria required', 'Enter at least one selection criterion.');
+      return;
+    }
+    const minComp = Number(jobForm.minComp);
+    const maxComp = Number(jobForm.maxComp);
+    if (!Number.isFinite(minComp) || minComp < 0 || !Number.isFinite(maxComp) || maxComp < minComp) {
+      toast.error('Invalid compensation range', 'Max CTC must be greater than or equal to Min CTC.');
+      return;
+    }
+    const targetTs = Date.parse(jobForm.targetCloseDate);
+    if (!jobForm.targetCloseDate || Number.isNaN(targetTs)) {
+      toast.error('Invalid target date', 'Provide a valid target closing date.');
+      return;
+    }
     try {
       await recruitmentApi.createJob({
         clientId: jobForm.clientId,
-        title: jobForm.title,
-        department: jobForm.department || undefined,
-        jobDescription: jobForm.jobDescription,
-        selectionCriteria: jobForm.criteriaText.split('\n').map((s) => s.trim()).filter(Boolean),
+        title: jobForm.title.trim(),
+        department: jobForm.department.trim() || undefined,
+        jobDescription: jobForm.jobDescription.trim(),
+        selectionCriteria: criteria,
         skills: jobForm.skillsText.split(',').map((s) => s.trim()).filter(Boolean),
-        location: jobForm.location,
-        compensation: { min: Number(jobForm.minComp), max: Number(jobForm.maxComp), currency: 'INR', period: 'annual' },
+        location: jobForm.location.trim(),
+        compensation: { min: minComp, max: maxComp, currency: 'INR', period: 'annual' },
         openings: Number(jobForm.openings || 1),
-        targetCloseDate: new Date(jobForm.targetCloseDate).toISOString(),
+        targetCloseDate: new Date(targetTs).toISOString(),
         status: jobForm.status,
         clientVisible: true,
       });
       toast.success('Job requisition created');
       setJobModalOpen(false);
+      setJobForm({
+        clientId: '',
+        title: '',
+        department: '',
+        jobDescription: '',
+        criteriaText: '',
+        skillsText: '',
+        location: '',
+        minComp: '',
+        maxComp: '',
+        openings: 1,
+        targetCloseDate: '',
+        status: 'open',
+      });
       load();
     } catch (err) {
       toast.error('Create job failed', extractApiError(err));
@@ -201,6 +247,10 @@ export function RecruitmentPage() {
 
   const handleCreateCandidate = async (e) => {
     e.preventDefault();
+    if (candForm.name.trim().length < 2) {
+      toast.error('Invalid name', 'Candidate full name must be at least 2 characters.');
+      return;
+    }
     const phoneCheck = validatePhoneNumber(candForm.phone, { required: true });
     if (!phoneCheck.valid) {
       toast.error('Invalid phone number', phoneCheck.error);
@@ -208,20 +258,33 @@ export function RecruitmentPage() {
     }
     try {
       await recruitmentApi.createCandidate({
-        name: candForm.name,
-        email: candForm.email || undefined,
+        name: candForm.name.trim(),
+        email: candForm.email.trim() || undefined,
         phone: phoneCheck.normalized,
-        currentLocation: candForm.currentLocation,
-        currentTitle: candForm.currentTitle,
-        totalExperienceYears: Number(candForm.totalExperienceYears || 0),
-        expectedCTC: Number(candForm.expectedCTC || 0),
-        noticePeriodDays: Number(candForm.noticePeriodDays || 30),
+        currentLocation: candForm.currentLocation.trim() || undefined,
+        currentTitle: candForm.currentTitle.trim() || undefined,
+        totalExperienceYears: candForm.totalExperienceYears === '' ? 0 : Number(candForm.totalExperienceYears),
+        expectedCTC: candForm.expectedCTC === '' ? 0 : Number(candForm.expectedCTC),
+        noticePeriodDays: candForm.noticePeriodDays === '' ? 30 : Number(candForm.noticePeriodDays),
         skills: candForm.skillsText.split(',').map((s) => s.trim()).filter(Boolean),
         source: candForm.source,
         consent: { given: Boolean(candForm.consentGiven), method: 'recruiter_recorded' },
       });
       toast.success('Candidate added');
       setCandModalOpen(false);
+      setCandForm({
+        name: '',
+        email: '',
+        phone: '',
+        currentLocation: '',
+        currentTitle: '',
+        totalExperienceYears: '',
+        expectedCTC: '',
+        noticePeriodDays: '',
+        skillsText: '',
+        source: 'linkedin',
+        consentGiven: true,
+      });
       load();
     } catch (err) {
       toast.error('Create failed', extractApiError(err));
@@ -236,7 +299,7 @@ export function RecruitmentPage() {
         expectedCTC: Number(candDetail.expectedCTC || 0),
         noticePeriodDays: Number(candDetail.noticePeriodDays || 0),
       });
-      setCandDetail(res.data?.candidate || candDetail);
+      setCandDetail((prev) => ({ ...(prev || {}), ...(res.data?.candidate || {}) }));
       toast.success('Candidate updated');
       load();
     } catch (err) {
@@ -257,9 +320,9 @@ export function RecruitmentPage() {
 
   const handleUploadResume = async (id, file) => {
     if (!file) return;
-    const check = await validateUploadFile(file, 'attachment');
+    const check = await validateUploadFile(file, 'document');
     if (!check.valid) {
-      toast.error('Invalid file', check.error);
+      toast.error('Invalid resume file', check.error);
       return;
     }
     try {
@@ -304,15 +367,20 @@ export function RecruitmentPage() {
 
   const handleAddApplication = async (e) => {
     e.preventDefault();
+    if (!appForm.requisitionId || !appForm.candidateId) {
+      toast.error('Selection required', 'Choose both job requisition and candidate.');
+      return;
+    }
     try {
       await recruitmentApi.createApplication({
         requisitionId: appForm.requisitionId,
         candidateId: appForm.candidateId,
-        matchScore: Number(appForm.matchScore || 80),
-        screeningNotes: appForm.screeningNotes || undefined,
+        matchScore: appForm.matchScore === '' ? 80 : Number(appForm.matchScore),
+        screeningNotes: appForm.screeningNotes.trim() || undefined,
       });
       toast.success('Candidate added to pipeline');
       setAppModalOpen(false);
+      setAppForm({ requisitionId: '', candidateId: '', matchScore: '', screeningNotes: '' });
       load();
     } catch (err) {
       toast.error('Pipeline add failed', extractApiError(err));
@@ -323,8 +391,21 @@ export function RecruitmentPage() {
     e.preventDefault();
     if (!appDetail) return;
     try {
-      const res = await recruitmentApi.updateApplicationStage(appDetail._id, stageForm);
-      setAppDetail(res.data?.application || appDetail);
+      const res = await recruitmentApi.updateApplicationStage(appDetail._id, {
+        stage: stageForm.stage,
+        sharedWithClient: Boolean(stageForm.sharedWithClient),
+        note: stageForm.note.trim() || undefined,
+      });
+      const updated = res.data?.application;
+      setAppDetail((prev) => {
+        if (!updated) return prev;
+        return {
+          ...(prev || {}),
+          ...updated,
+          candidateId: typeof updated.candidateId === 'string' ? prev?.candidateId : updated.candidateId,
+          requisitionId: typeof updated.requisitionId === 'string' ? prev?.requisitionId : updated.requisitionId,
+        };
+      });
       toast.success('Stage updated');
       load();
     } catch (err) {
@@ -335,9 +416,22 @@ export function RecruitmentPage() {
   const handleClientFeedback = async (e) => {
     e.preventDefault();
     if (!appDetail) return;
+    if (clientFbText.trim().length < 2) {
+      toast.error('Feedback required', 'Provide feedback notes (min 2 characters).');
+      return;
+    }
     try {
-      const res = await recruitmentApi.submitClientFeedback(appDetail._id, clientFbText);
-      setAppDetail(res.data?.application || appDetail);
+      const res = await recruitmentApi.submitClientFeedback(appDetail._id, clientFbText.trim());
+      const updated = res.data?.application;
+      setAppDetail((prev) => {
+        if (!updated) return prev;
+        return {
+          ...(prev || {}),
+          ...updated,
+          candidateId: typeof updated.candidateId === 'string' ? prev?.candidateId : updated.candidateId,
+          requisitionId: typeof updated.requisitionId === 'string' ? prev?.requisitionId : updated.requisitionId,
+        };
+      });
       toast.success('Feedback sent to recruiter');
       load();
     } catch (err) {
@@ -363,20 +457,44 @@ export function RecruitmentPage() {
 
   const handleScheduleInterview = async (e) => {
     e.preventDefault();
+    if (!intForm.applicationId) {
+      toast.error('Application required', 'Choose a candidate pipeline application.');
+      return;
+    }
+    const ts = Date.parse(intForm.scheduledAt);
+    if (!intForm.scheduledAt || Number.isNaN(ts)) {
+      toast.error('Invalid date/time', 'Provide a valid interview schedule time.');
+      return;
+    }
+    const cleanLink = intForm.meetingLink.trim();
+    if (cleanLink && !isSafeHttpUrl(cleanLink)) {
+      toast.error('Invalid meeting URL', 'Use a valid https:// or http:// link.');
+      return;
+    }
     try {
       await recruitmentApi.scheduleInterview({
         applicationId: intForm.applicationId,
         round: Number(intForm.round || 1),
         mode: intForm.mode,
-        scheduledAt: new Date(intForm.scheduledAt).toISOString(),
+        scheduledAt: new Date(ts).toISOString(),
         durationMinutes: Number(intForm.durationMinutes || 45),
-        meetingLink: intForm.meetingLink || undefined,
-        interviewers: intForm.interviewerName
-          ? [{ name: intForm.interviewerName, email: intForm.interviewerEmail || undefined }]
+        meetingLink: cleanLink || undefined,
+        interviewers: intForm.interviewerName.trim()
+          ? [{ name: intForm.interviewerName.trim(), email: intForm.interviewerEmail.trim() || undefined }]
           : [],
       });
       toast.success('Interview scheduled & invites sent');
       setIntModalOpen(false);
+      setIntForm({
+        applicationId: '',
+        round: 1,
+        mode: 'video',
+        scheduledAt: '',
+        durationMinutes: 45,
+        meetingLink: '',
+        interviewerName: '',
+        interviewerEmail: '',
+      });
       load();
     } catch (err) {
       toast.error('Schedule failed', extractApiError(err));
@@ -392,7 +510,7 @@ export function RecruitmentPage() {
         feedback: {
           rating: Number(intUpdateForm.rating),
           recommendation: intUpdateForm.recommendation,
-          comments: intUpdateForm.comments || undefined,
+          comments: intUpdateForm.comments.trim() || undefined,
         },
       });
       toast.success('Interview feedback saved');
@@ -603,15 +721,15 @@ export function RecruitmentPage() {
             {clients.map((c) => <option key={c._id} value={c._id}>{c.code} — {c.companyName}</option>)}
           </Select>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Job Title *" required value={jobForm.title} onChange={(e) => setJobForm({ ...jobForm, title: e.target.value })} />
-            <Input label="Location *" required value={jobForm.location} onChange={(e) => setJobForm({ ...jobForm, location: e.target.value })} />
+            <Input label="Job Title *" required minLength={3} maxLength={160} value={jobForm.title} onChange={(e) => setJobForm({ ...jobForm, title: e.target.value })} />
+            <Input label="Location *" required minLength={2} maxLength={150} value={jobForm.location} onChange={(e) => setJobForm({ ...jobForm, location: e.target.value })} />
           </div>
-          <Textarea label="Job Description *" required value={jobForm.jobDescription} onChange={(e) => setJobForm({ ...jobForm, jobDescription: e.target.value })} />
+          <Textarea label="Job Description *" required minLength={10} value={jobForm.jobDescription} onChange={(e) => setJobForm({ ...jobForm, jobDescription: e.target.value })} />
           <Textarea label="Selection Criteria (one per line) *" required value={jobForm.criteriaText} onChange={(e) => setJobForm({ ...jobForm, criteriaText: e.target.value })} />
           <Input label="Skills (comma-separated)" value={jobForm.skillsText} onChange={(e) => setJobForm({ ...jobForm, skillsText: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-3">
-            <Input label="Min CTC *" type="number" required value={jobForm.minComp} onChange={(e) => setJobForm({ ...jobForm, minComp: e.target.value })} />
-            <Input label="Max CTC *" type="number" required value={jobForm.maxComp} onChange={(e) => setJobForm({ ...jobForm, maxComp: e.target.value })} />
+            <Input label="Min CTC *" type="number" min={0} required value={jobForm.minComp} onChange={(e) => setJobForm({ ...jobForm, minComp: e.target.value })} />
+            <Input label="Max CTC *" type="number" min={0} required value={jobForm.maxComp} onChange={(e) => setJobForm({ ...jobForm, maxComp: e.target.value })} />
             <Input label="Target Date *" type="date" required value={jobForm.targetCloseDate} onChange={(e) => setJobForm({ ...jobForm, targetCloseDate: e.target.value })} />
           </div>
           <Button type="submit" variant="primary" className="w-full">Publish Requisition</Button>
@@ -625,9 +743,9 @@ export function RecruitmentPage() {
             {jobReport && (
               <div className="rounded-lg border border-surface-border p-3 dark:border-white/10 space-y-2">
                 <p className="font-semibold uppercase text-brand-cyan flex items-center gap-1"><BarChart3 className="h-3.5 w-3.5" /> Pipeline Conversion</p>
-                <p>Total Applicants: <strong>{jobReport.totalApplicants ?? 0}</strong> • Upcoming Interviews: <strong>{jobReport.upcomingInterviews ?? 0}</strong></p>
+                <p>Total Applicants: <strong>{jobReport.totalApplications ?? jobReport.totalApplicants ?? 0}</strong> • Scheduled Interviews: <strong>{jobReport.scheduledInterviews ?? jobReport.upcomingInterviews ?? 0}</strong></p>
                 <div className="flex flex-wrap gap-2">
-                  {(jobReport.byStage || []).map((s) => (
+                  {(jobReport.stageBreakdown || jobReport.byStage || []).map((s) => (
                     <span key={s._id} className="rounded bg-surface-muted px-2 py-0.5 font-mono dark:bg-obsidian-800">{s._id}: {s.count}</span>
                   ))}
                 </div>
@@ -649,7 +767,7 @@ export function RecruitmentPage() {
       <Modal open={candModalOpen} onClose={() => setCandModalOpen(false)} title="Add Candidate (DPDP Compliant)">
         <form onSubmit={handleCreateCandidate} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Full Name *" required value={candForm.name} onChange={(e) => setCandForm({ ...candForm, name: e.target.value })} />
+            <Input label="Full Name *" required minLength={2} maxLength={120} value={candForm.name} onChange={(e) => setCandForm({ ...candForm, name: e.target.value })} />
             <Input label="Email *" type="email" required value={candForm.email} onChange={(e) => setCandForm({ ...candForm, email: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -673,7 +791,15 @@ export function RecruitmentPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1.5 font-semibold dark:border-white/15 dark:text-white">
                   <Upload className="inline h-3.5 w-3.5 mr-1" /> Upload CV
-                  <input type="file" className="hidden" onChange={(e) => handleUploadResume(candDetail._id, e.target.files?.[0])} />
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleUploadResume(candDetail._id, e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
                 </label>
                 {candDetail.resumeFile && (
                   <Button size="sm" variant="secondary" onClick={() => handleDownloadResume(candDetail._id)}>
@@ -684,8 +810,8 @@ export function RecruitmentPage() {
             </div>
 
             <form onSubmit={handleUpdateCandidateCtc} className="grid gap-3 sm:grid-cols-2">
-              <Input label="Expected CTC" type="number" value={candDetail.expectedCTC || 0} onChange={(e) => setCandDetail({ ...candDetail, expectedCTC: e.target.value })} />
-              <Input label="Notice (days)" type="number" value={candDetail.noticePeriodDays || 0} onChange={(e) => setCandDetail({ ...candDetail, noticePeriodDays: e.target.value })} />
+              <Input label="Expected CTC" type="number" min={0} step="any" value={candDetail.expectedCTC ?? 0} onChange={(e) => setCandDetail({ ...candDetail, expectedCTC: e.target.value })} />
+              <Input label="Notice (days)" type="number" min={0} max={365} step="1" value={candDetail.noticePeriodDays ?? 0} onChange={(e) => setCandDetail({ ...candDetail, noticePeriodDays: e.target.value })} />
               <div className="sm:col-span-2 flex justify-between gap-2">
                 <Button type="button" size="sm" variant="danger" onClick={() => handleDeleteCandidate(candDetail._id)}>
                   <Trash2 className="h-3.5 w-3.5" /> DPDP Anonymize
@@ -713,7 +839,7 @@ export function RecruitmentPage() {
         </form>
       </Modal>
 
-      <Modal open={Boolean(appDetail)} onClose={() => setAppDetail(null)} title="Application Pipeline Stage">
+      <Modal open={Boolean(appDetail)} onClose={() => { setAppDetail(null); setClientFbText(''); }} title="Application Pipeline Stage">
         {appDetail && (
           <div className="space-y-4 text-xs">
             <div className="flex items-center justify-between">
@@ -756,7 +882,7 @@ export function RecruitmentPage() {
             )}
             {isClient && (
               <form onSubmit={handleClientFeedback} className="space-y-3">
-                <Textarea label="Shortlist Feedback *" required value={clientFbText} onChange={(e) => setClientFbText(e.target.value)} />
+                <Textarea label="Shortlist Feedback *" required minLength={2} value={clientFbText} onChange={(e) => setClientFbText(e.target.value)} />
                 <Button type="submit" variant="primary" className="w-full">
                   <MessageSquare className="h-3.5 w-3.5" /> Submit Client Feedback
                 </Button>
@@ -775,13 +901,13 @@ export function RecruitmentPage() {
             ))}
           </Select>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Input label="Round" type="number" min={1} value={intForm.round} onChange={(e) => setIntForm({ ...intForm, round: e.target.value })} />
+            <Input label="Round" type="number" min={1} max={10} step="1" value={intForm.round} onChange={(e) => setIntForm({ ...intForm, round: e.target.value })} />
             <Select label="Mode" value={intForm.mode} onChange={(e) => setIntForm({ ...intForm, mode: e.target.value })}>
               <option value="video">Video</option>
               <option value="phone">Phone</option>
               <option value="in_person">In Person</option>
             </Select>
-            <Input label="Minutes" type="number" min={10} value={intForm.durationMinutes} onChange={(e) => setIntForm({ ...intForm, durationMinutes: e.target.value })} />
+            <Input label="Minutes" type="number" min={5} max={480} step="5" value={intForm.durationMinutes} onChange={(e) => setIntForm({ ...intForm, durationMinutes: e.target.value })} />
           </div>
           <Input label="Scheduled Date & Time *" type="datetime-local" required value={intForm.scheduledAt} onChange={(e) => setIntForm({ ...intForm, scheduledAt: e.target.value })} />
           <Input label="Meeting Link" type="url" value={intForm.meetingLink} onChange={(e) => setIntForm({ ...intForm, meetingLink: e.target.value })} />

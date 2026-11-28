@@ -17,7 +17,10 @@ export function ServicesPage() {
     setLoading(true);
     publicApi
       .getServices(vertical || undefined)
-      .then((res) => setServices(sortServicesList(res.data?.services || res.data || [])))
+      .then((res) => {
+        const list = res.data?.services ?? res.data;
+        setServices(sortServicesList(Array.isArray(list) ? list : []));
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [vertical]);

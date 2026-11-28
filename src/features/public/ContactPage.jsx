@@ -40,7 +40,8 @@ export function ContactPage() {
       publicApi.getOverview().catch(() => null),
     ]).then(([svcRes, ovRes]) => {
       if (ovRes?.data?.company) setCompanyInfo(ovRes.data.company);
-      const list = sortServicesList(svcRes?.data?.services || svcRes?.data || []);
+      const rawSvc = svcRes?.data?.services ?? svcRes?.data;
+      const list = sortServicesList(Array.isArray(rawSvc) ? rawSvc : []);
       setServices(list);
       if (preselectedService && list.length > 0) {
         const matched = list.find((s) => s._id === preselectedService || s.slug === preselectedService);
@@ -48,7 +49,7 @@ export function ContactPage() {
           setForm((prev) =>
             prev.services.includes(matched._id)
               ? prev
-              : { ...prev, services: [...prev.services.filter((id) => id !== preselectedService), matched._id] }
+              : { ...prev, services: [...prev.services.filter((id) => id !== preselectedService), matched._id].slice(0, 10) }
           );
         }
       }
@@ -57,22 +58,28 @@ export function ContactPage() {
 
   useEffect(() => {
     if (!user) return;
+    const derivedLoc = [user.city, user.state].filter(Boolean).join(', ');
     setForm((prev) => ({
       ...prev,
       name: prev.name || user.name || '',
       email: prev.email || user.email || '',
       phone: prev.phone || user.phone || '',
       companyName: prev.companyName || user.companyName || '',
+      location: prev.location || derivedLoc,
     }));
   }, [user]);
 
   const toggleService = (id) => {
-    setForm((prev) => ({
-      ...prev,
-      services: prev.services.includes(id)
-        ? prev.services.filter((s) => s !== id)
-        : [...prev.services, id],
-    }));
+    setForm((prev) => {
+      if (prev.services.includes(id)) {
+        return { ...prev, services: prev.services.filter((s) => s !== id) };
+      }
+      if (prev.services.length >= 10) {
+        toast.info('Maximum 10 services', 'You can select up to 10 services per inquiry.');
+        return prev;
+      }
+      return { ...prev, services: [...prev.services, id] };
+    });
   };
 
   const handleSubmit = async (e) => {

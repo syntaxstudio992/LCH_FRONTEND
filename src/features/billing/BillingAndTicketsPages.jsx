@@ -54,7 +54,8 @@ export function InvoicesPage() {
     if (isAdmin) reqs.push(invoicesApi.summary());
     Promise.all(reqs)
       .then(([listRes, sumRes]) => {
-        setInvoices(listRes.data?.invoices || listRes.data || []);
+        const list = listRes.data?.invoices ?? listRes.data;
+        setInvoices(Array.isArray(list) ? list : []);
         if (sumRes) setSummary(sumRes.data);
       })
       .catch((err) => toast.error('Failed to load invoices', extractApiError(err)))
@@ -64,8 +65,8 @@ export function InvoicesPage() {
   useEffect(() => {
     load();
     if (isAdmin) {
-      clientsApi.list().then((res) => setClients(res.data?.clients || [])).catch(() => {});
-      projectsApi.list().then((res) => setProjects(res.data?.projects || [])).catch(() => {});
+      clientsApi.list({ limit: 50 }).then((res) => setClients(Array.isArray(res.data?.clients) ? res.data.clients : [])).catch(() => {});
+      projectsApi.list({ limit: 50 }).then((res) => setProjects(Array.isArray(res.data?.projects) ? res.data.projects : [])).catch(() => {});
     }
   }, [isAdmin]);
 
@@ -89,23 +90,47 @@ export function InvoicesPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (!createForm.clientId || !createForm.projectId) {
+      toast.error('Selection required', 'Select both client organisation and project.');
+      return;
+    }
+    const cleanDesc = createForm.description.trim();
+    if (cleanDesc.length < 2 || cleanDesc.length > 300) {
+      toast.error('Invalid description', 'Line item description must be between 2 and 300 characters.');
+      return;
+    }
+    const dueTs = Date.parse(createForm.dueDate);
+    if (!createForm.dueDate || Number.isNaN(dueTs)) {
+      toast.error('Invalid due date', 'Provide a valid invoice due date.');
+      return;
+    }
     try {
       await invoicesApi.create({
         clientId: createForm.clientId,
         projectId: createForm.projectId,
         items: [
           {
-            description: createForm.description,
+            description: cleanDesc,
             quantity: Number(createForm.quantity),
             rate: Number(createForm.rate),
           },
         ],
-        taxPercent: Number(createForm.taxPercent),
-        dueDate: new Date(createForm.dueDate).toISOString(),
-        notes: createForm.notes || undefined,
+        taxPercent: createForm.taxPercent === '' ? 18 : Number(createForm.taxPercent),
+        dueDate: new Date(dueTs).toISOString(),
+        notes: createForm.notes.trim() || undefined,
       });
       toast.success('Invoice created as draft');
       setCreateOpen(false);
+      setCreateForm({
+        clientId: '',
+        projectId: '',
+        description: '',
+        quantity: 1,
+        rate: '',
+        taxPercent: 18,
+        dueDate: '',
+        notes: '',
+      });
       load();
     } catch (err) {
       toast.error('Create failed', extractApiError(err));
@@ -115,13 +140,38 @@ export function InvoicesPage() {
   const handleUpdateInvoice = async (e) => {
     e.preventDefault();
     if (!detail) return;
+    const nextTax = editForm.taxPercent === '' ? (detail.taxPercent ?? 18) : Number(editForm.taxPercent);
+    const nextNotes = editForm.notes.trim();
+    const origDue = detail.dueDate ? String(detail.dueDate).slice(0, 10) : '';
+    let nextDueIso;
+    if (editForm.dueDate) {
+      const ts = Date.parse(editForm.dueDate);
+      if (Number.isNaN(ts)) {
+        toast.error('Invalid due date', 'Provide a valid invoice due date.');
+        return;
+      }
+      if (editForm.dueDate !== origDue) {
+        nextDueIso = new Date(ts).toISOString();
+      }
+    }
+    const metadataChanged =
+      nextTax !== Number(detail.taxPercent ?? 18) ||
+      Boolean(nextDueIso) ||
+      nextNotes !== (detail.notes || '').trim();
+    const statusChanged = editForm.status !== detail.status;
+    if (!metadataChanged && !statusChanged) {
+      setEditOpen(false);
+      return;
+    }
     try {
-      await invoicesApi.update(detail._id, {
-        taxPercent: Number(editForm.taxPercent),
-        dueDate: editForm.dueDate ? new Date(editForm.dueDate).toISOString() : undefined,
-        notes: editForm.notes,
-      });
-      if (editForm.status !== detail.status) {
+      if (metadataChanged) {
+        await invoicesApi.update(detail._id, {
+          taxPercent: nextTax,
+          ...(nextDueIso ? { dueDate: nextDueIso } : {}),
+          notes: nextNotes,
+        });
+      }
+      if (statusChanged) {
         await invoicesApi.updateStatus(detail._id, { status: editForm.status });
       }
       toast.success('Invoice updated');
@@ -136,11 +186,23 @@ export function InvoicesPage() {
   const handleRecordPayment = async (e) => {
     e.preventDefault();
     if (!detail) return;
+    const remainingBalance = Math.max(0, Number(detail.total || 0) - Number(detail.amountPaid || 0));
+    const amt = Number(payForm.amount);
+    if (!Number.isFinite(amt) || amt <= 0 || amt > remainingBalance + 0.001) {
+      toast.error('Invalid amount', `Amount must be between 0.01 and ${remainingBalance.toFixed(2)}.`);
+      return;
+    }
+    const method = payForm.method.trim();
+    const reference = payForm.reference.trim();
+    if (method.length < 2 || reference.length < 2) {
+      toast.error('Incomplete payment details', 'Method and UTR/reference must be at least 2 characters.');
+      return;
+    }
     try {
       await invoicesApi.recordPayment(detail._id, {
-        amount: Number(payForm.amount),
-        method: payForm.method,
-        reference: payForm.reference,
+        amount: amt,
+        method,
+        reference,
       });
       toast.success('Payment recorded');
       setPayOpen(false);
@@ -268,11 +330,11 @@ export function InvoicesPage() {
             <option value="">Select project</option>
             {filteredProjects.map((p) => <option key={p._id} value={p._id}>{p.code} — {p.title}</option>)}
           </Select>
-          <Input label="Line Item Description *" required value={createForm.description} onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })} />
+          <Input label="Line Item Description *" required minLength={2} maxLength={300} value={createForm.description} onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-3">
-            <Input label="Qty *" type="number" min={1} required value={createForm.quantity} onChange={(e) => setCreateForm({ ...createForm, quantity: e.target.value })} />
-            <Input label="Rate (INR) *" type="number" min={0} required value={createForm.rate} onChange={(e) => setCreateForm({ ...createForm, rate: e.target.value })} />
-            <Input label="GST %" type="number" min={0} max={100} value={createForm.taxPercent} onChange={(e) => setCreateForm({ ...createForm, taxPercent: e.target.value })} />
+            <Input label="Qty *" type="number" min={1} step="1" required value={createForm.quantity} onChange={(e) => setCreateForm({ ...createForm, quantity: e.target.value })} />
+            <Input label="Rate (INR) *" type="number" min={0} step="any" required value={createForm.rate} onChange={(e) => setCreateForm({ ...createForm, rate: e.target.value })} />
+            <Input label="GST %" type="number" min={0} max={100} step="any" value={createForm.taxPercent} onChange={(e) => setCreateForm({ ...createForm, taxPercent: e.target.value })} />
           </div>
           <Input label="Due Date *" type="date" required value={createForm.dueDate} onChange={(e) => setCreateForm({ ...createForm, dueDate: e.target.value })} />
           <Input label="Notes" value={createForm.notes} onChange={(e) => setCreateForm({ ...createForm, notes: e.target.value })} />
@@ -390,10 +452,12 @@ export function TicketsPage() {
   const load = () => {
     setLoading(true);
     const params = statusFilter ? { status: statusFilter } : {};
-    Promise.all([ticketsApi.list(params), projectsApi.list()])
+    Promise.all([ticketsApi.list(params), projectsApi.list({ limit: 50 })])
       .then(([tRes, pRes]) => {
-        setTickets(tRes.data?.tickets || tRes.data || []);
-        const pList = pRes.data?.projects || pRes.data || [];
+        const tList = tRes.data?.tickets ?? tRes.data;
+        const pListRaw = pRes.data?.projects ?? pRes.data;
+        const pList = Array.isArray(pListRaw) ? pListRaw : [];
+        setTickets(Array.isArray(tList) ? tList : []);
         setProjects(pList);
         setForm((f) => (f.projectId || !pList[0]?._id ? f : { ...f, projectId: pList[0]._id }));
       })
@@ -416,8 +480,27 @@ export function TicketsPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (!form.projectId) {
+      toast.error('Project required', 'A linked active project is required to raise a ticket.');
+      return;
+    }
+    const subject = form.subject.trim();
+    const description = form.description.trim();
+    if (subject.length < 3 || subject.length > 200) {
+      toast.error('Invalid subject', 'Subject must be between 3 and 200 characters.');
+      return;
+    }
+    if (description.length < 10 || description.length > 4000) {
+      toast.error('Invalid description', 'Description must be between 10 and 4000 characters.');
+      return;
+    }
     try {
-      await ticketsApi.create(form);
+      await ticketsApi.create({
+        projectId: form.projectId || undefined,
+        subject,
+        description,
+        priority: form.priority,
+      });
       toast.success('Support ticket raised');
       setOpen(false);
       setForm((f) => ({ ...f, subject: '', description: '' }));
@@ -441,6 +524,10 @@ export function TicketsPage() {
   const handleReply = async (ticketId) => {
     const text = (replyText[ticketId] || '').trim();
     if (!text) return;
+    if (text.length > 3000) {
+      toast.error('Reply too long', 'Reply cannot exceed 3000 characters.');
+      return;
+    }
     try {
       await ticketsApi.reply(ticketId, { text, internal: Boolean(isStaff && internalFlag[ticketId]) });
       setReplyText((prev) => ({ ...prev, [ticketId]: '' }));
@@ -511,13 +598,17 @@ export function TicketsPage() {
               <div className="mt-4 space-y-2 border-t border-surface-border pt-3 dark:border-white/10">
                 {(t.replies || []).map((r) => (
                   <div key={r._id} className="rounded-xl bg-surface-canvas dark:bg-obsidian-950 px-3.5 py-2.5 text-xs">
-                    <span className="font-semibold text-obsidian-900 dark:text-white">{r.internal ? '[Internal] ' : ''}Team: </span>
+                    <span className="font-semibold text-obsidian-900 dark:text-white">
+                      {r.internal ? '[Internal] ' : ''}
+                      {r.authorId?.name || r.authorName || (r.authorRole === 'client' ? 'Client' : 'Reply')}:{' '}
+                    </span>
                     <span className="text-slate-700 dark:text-slate-300">{r.text}</span>
                   </div>
                 ))}
                 <div className="flex flex-wrap items-center gap-2 pt-2">
                   <input
                     type="text"
+                    maxLength={3000}
                     aria-label="Reply text"
                     value={replyText[t._id] || ''}
                     onChange={(e) => setReplyText({ ...replyText, [t._id]: e.target.value })}
@@ -554,14 +645,14 @@ export function TicketsPage() {
             <option value="">Select project</option>
             {projects.map((p) => <option key={p._id} value={p._id}>{p.code} — {p.title}</option>)}
           </Select>
-          <Input label="Subject *" required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
+          <Input label="Subject *" required minLength={3} maxLength={200} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
           <Select label="Priority" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
             <option value="low">Low</option>
             <option value="medium">Medium</option>
             <option value="high">High</option>
             <option value="urgent">Urgent</option>
           </Select>
-          <Textarea label="Description *" required value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <Textarea label="Description *" required minLength={10} maxLength={4000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <Button type="submit" variant="primary" disabled={projects.length === 0} className="w-full">
             Submit Ticket
           </Button>

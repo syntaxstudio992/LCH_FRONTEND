@@ -60,7 +60,10 @@ export function TasksPage() {
     setLoading(true);
     tasksApi
       .list()
-      .then((res) => setTasks(res.data?.tasks || res.data || []))
+      .then((res) => {
+        const list = res.data?.tasks ?? res.data;
+        setTasks(Array.isArray(list) ? list : []);
+      })
       .catch((err) => toast.error('Failed to load tasks', extractApiError(err)))
       .finally(() => setLoading(false));
   };
@@ -68,9 +71,9 @@ export function TasksPage() {
   useEffect(() => {
     load();
     if (isInternal) {
-      projectsApi.list({ limit: 50 }).then((res) => setProjects(res.data?.projects || [])).catch(() => {});
+      projectsApi.list({ limit: 50 }).then((res) => setProjects(Array.isArray(res.data?.projects) ? res.data.projects : [])).catch(() => {});
     }
-  }, []);
+  }, [isInternal]);
 
   useEffect(() => {
     const onRefresh = () => load();
@@ -89,10 +92,31 @@ export function TasksPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (!form.projectId) {
+      toast.error('Select project', 'Choose a linked project for this task.');
+      return;
+    }
+    if (form.title.trim().length < 2) {
+      toast.error('Invalid title', 'Task title must be at least 2 characters.');
+      return;
+    }
+    let dueIso = null;
+    if (form.dueDate) {
+      const ts = Date.parse(form.dueDate);
+      if (Number.isNaN(ts)) {
+        toast.error('Invalid due date', 'Enter a valid due date.');
+        return;
+      }
+      dueIso = new Date(ts).toISOString();
+    }
     try {
       await tasksApi.create({
-        ...form,
-        dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : null,
+        projectId: form.projectId,
+        title: form.title.trim(),
+        description: form.description.trim() || undefined,
+        type: form.type,
+        priority: form.priority,
+        dueDate: dueIso,
       });
       toast.success('Task created');
       setCreateOpen(false);
@@ -131,7 +155,7 @@ export function TasksPage() {
     if (!commentText.trim() || !detail) return;
     try {
       const res = await tasksApi.addComment(detail._id, commentText.trim());
-      setDetail(res.data?.task || detail);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.task || {}) }));
       setCommentText('');
       toast.success('Comment added');
     } catch (err) {
@@ -205,7 +229,7 @@ export function TasksPage() {
             <option value="">Select project</option>
             {projects.map((p) => <option key={p._id} value={p._id}>{p.code} — {p.title}</option>)}
           </Select>
-          <Input label="Task Title *" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          <Input label="Task Title *" required minLength={2} maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-3">
             <Select label="Type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
               <option value="development">Development</option>
@@ -214,6 +238,7 @@ export function TasksPage() {
               <option value="seo">SEO</option>
               <option value="ads">Ads</option>
               <option value="catalogue">Catalogue</option>
+              <option value="order_ops">Order Ops</option>
               <option value="recruitment">Recruitment</option>
               <option value="other">Other</option>
             </Select>
@@ -224,7 +249,7 @@ export function TasksPage() {
             </Select>
             <Input label="Due Date" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
           </div>
-          <Textarea label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <Textarea label="Description" maxLength={3000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <Button type="submit" variant="primary" className="w-full">Create Task</Button>
         </form>
       </Modal>
@@ -272,6 +297,7 @@ export function TasksPage() {
               <form onSubmit={handleAddComment} className="flex gap-2">
                 <input
                   type="text"
+                  maxLength={2000}
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                   aria-label="Task comment"
@@ -313,7 +339,10 @@ export function SpecialistsPage() {
     setLoading(true);
     specialistsApi
       .list()
-      .then((res) => setSpecialists(res.data?.specialists || res.data || []))
+      .then((res) => {
+        const list = res.data?.specialists ?? res.data;
+        setSpecialists(Array.isArray(list) ? list : []);
+      })
       .catch((err) => toast.error('Failed to load specialists', extractApiError(err)))
       .finally(() => setLoading(false));
   };
@@ -349,6 +378,20 @@ export function SpecialistsPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (form.name.trim().length < 2) {
+      toast.error('Invalid name', 'Specialist name must be at least 2 characters.');
+      return;
+    }
+    const skills = form.skills.split(',').map((s) => s.trim()).filter(Boolean);
+    if (!skills.length) {
+      toast.error('Skills required', 'Provide at least one skill.');
+      return;
+    }
+    const cleanLink = form.portfolioLink.trim();
+    if (cleanLink && !isSafeHttpUrl(cleanLink)) {
+      toast.error('Invalid portfolio URL', 'Use a valid https:// or http:// URL.');
+      return;
+    }
     const phoneCheck = validatePhoneNumber(form.phone, { required: false });
     if (!phoneCheck.valid) {
       toast.error('Invalid phone number', phoneCheck.error);
@@ -356,19 +399,19 @@ export function SpecialistsPage() {
     }
     try {
       await specialistsApi.create({
-        name: form.name,
-        email: form.email,
+        name: form.name.trim(),
+        email: form.email.trim(),
         phone: phoneCheck.normalized || undefined,
         type: form.type,
         verticals: [form.vertical],
-        skills: form.skills.split(',').map((s) => s.trim()).filter(Boolean),
-        portfolioLinks: form.portfolioLink ? [form.portfolioLink] : [],
+        skills,
+        portfolioLinks: cleanLink ? [cleanLink] : [],
         rateInfo: { model: 'retainer', amount: Number(form.rateAmount || 0), currency: 'INR' },
         agreementSigned: Boolean(form.agreementSigned),
       });
       toast.success('Specialist registered');
       setCreateOpen(false);
-      setForm({ name: '', email: '', phone: '', type: 'freelancer', vertical: 'it', skills: '', portfolioLink: '', rateAmount: 35000, agreementSigned: true });
+      setForm({ name: '', email: '', phone: '', type: 'freelancer', vertical: 'it', skills: '', portfolioLink: '', rateAmount: '', agreementSigned: true });
       load();
     } catch (err) {
       toast.error('Registration failed', extractApiError(err));
@@ -379,7 +422,7 @@ export function SpecialistsPage() {
     e.preventDefault();
     try {
       const res = await specialistsApi.update(detail._id, { availability: availForm.availability });
-      setDetail(res.data?.specialist || detail);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.specialist || {}) }));
       toast.success('Availability updated');
       load();
     } catch (err) {
@@ -396,7 +439,7 @@ export function SpecialistsPage() {
     }
     try {
       const res = await specialistsApi.uploadPhoto(detail._id, file);
-      setDetail(res.data?.specialist || detail);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.specialist || {}) }));
       toast.success('Photo updated');
       load();
     } catch (err) {
@@ -408,7 +451,7 @@ export function SpecialistsPage() {
     if (!detail) return;
     try {
       const res = await specialistsApi.deletePhoto(detail._id);
-      setDetail(res.data?.specialist || detail);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.specialist || {}), photo: null }));
       toast.success('Photo removed');
       load();
     } catch (err) {
@@ -439,7 +482,7 @@ export function SpecialistsPage() {
         avgRating: Number(perfForm.avgRating),
         onTimePercent: Number(perfForm.onTimePercent),
       });
-      setDetail(res.data?.specialist || detail);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.specialist || {}) }));
       toast.success('Performance metrics updated');
       load();
     } catch (err) {
@@ -520,7 +563,7 @@ export function SpecialistsPage() {
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Register Specialist">
         <form onSubmit={handleCreate} className="space-y-3.5">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Full Name *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Input label="Full Name *" required minLength={2} maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <Input label="Email *" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -538,7 +581,7 @@ export function SpecialistsPage() {
           <Input label="Skills (comma-separated) *" required value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Portfolio URL" type="url" value={form.portfolioLink} onChange={(e) => setForm({ ...form, portfolioLink: e.target.value })} />
-            <Input label="Rate (INR)" type="number" min={0} value={form.rateAmount} onChange={(e) => setForm({ ...form, rateAmount: e.target.value })} />
+            <Input label="Rate (INR)" type="number" min={0} step="any" value={form.rateAmount} onChange={(e) => setForm({ ...form, rateAmount: e.target.value })} />
           </div>
           <Button type="submit" variant="primary" className="w-full">Save Specialist</Button>
         </form>
@@ -559,7 +602,15 @@ export function SpecialistsPage() {
                 <div className="flex items-center gap-2">
                   <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1.5 font-semibold dark:border-white/15 dark:text-white">
                     <Upload className="inline h-3.5 w-3.5 mr-1" /> Photo
-                    <input type="file" className="hidden" accept="image/*" onChange={(e) => handlePhotoUpload(e.target.files?.[0])} />
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="image/*"
+                      onChange={(e) => {
+                        handlePhotoUpload(e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
                   </label>
                   {detail.photo?.url && (
                     <Button size="sm" variant="ghost" onClick={handleDeletePhoto}><Trash2 className="h-3.5 w-3.5 text-rose-500" /></Button>
@@ -582,7 +633,7 @@ export function SpecialistsPage() {
                 <form onSubmit={handlePerformanceSave} className="space-y-3 border-t border-surface-border pt-3 dark:border-white/10">
                   <p className="font-semibold uppercase text-slate-500">Performance Calibration</p>
                   <div className="grid gap-2 grid-cols-3">
-                    <Input label="Projects" type="number" min={0} value={perfForm.projectsCompleted} onChange={(e) => setPerfForm({ ...perfForm, projectsCompleted: e.target.value })} />
+                    <Input label="Projects" type="number" min={0} step="1" value={perfForm.projectsCompleted} onChange={(e) => setPerfForm({ ...perfForm, projectsCompleted: e.target.value })} />
                     <Input label="Avg Rating" type="number" step="0.1" min={0} max={5} value={perfForm.avgRating} onChange={(e) => setPerfForm({ ...perfForm, avgRating: e.target.value })} />
                     <Input label="On-Time %" type="number" min={0} max={100} value={perfForm.onTimePercent} onChange={(e) => setPerfForm({ ...perfForm, onTimePercent: e.target.value })} />
                   </div>
@@ -627,7 +678,10 @@ export function ServicesAdminPage() {
     setLoading(true);
     servicesApi
       .list()
-      .then((res) => setServices(res.data?.services || res.data || []))
+      .then((res) => {
+        const list = res.data?.services ?? res.data;
+        setServices(Array.isArray(list) ? list : []);
+      })
       .catch((err) => toast.error('Failed to load services', extractApiError(err)))
       .finally(() => setLoading(false));
   };
@@ -684,16 +738,42 @@ export function ServicesAdminPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const cleanName = form.name.trim();
+    const cleanSlug = form.slug.toLowerCase().trim();
+    const cleanShort = form.shortDescription.trim();
+    if (cleanName.length < 2 || cleanName.length > 120) {
+      toast.error('Invalid service name', 'Service name must be between 2 and 120 characters.');
+      return;
+    }
+    if (!/^[a-z0-9-]{2,120}$/.test(cleanSlug)) {
+      toast.error('Invalid slug', 'Slug must be 2–120 lowercase letters, numbers, or hyphens.');
+      return;
+    }
+    if (cleanShort.length < 10 || cleanShort.length > 300) {
+      toast.error('Invalid short description', 'Short description must be between 10 and 300 characters.');
+      return;
+    }
+    const order = Number(form.displayOrder === '' ? 0 : form.displayOrder);
+    if (!Number.isInteger(order) || order < 0 || order > 1000) {
+      toast.error('Invalid display order', 'Display order must be a whole number from 0 to 1000.');
+      return;
+    }
+    const deliverables = form.deliverablesText.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 30);
+    const defaultExclusions = form.defaultExclusionsText.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 30);
+    if (deliverables.some((d) => d.length < 2) || defaultExclusions.some((d) => d.length < 2)) {
+      toast.error('Invalid list item', 'Each deliverable or exclusion line must be at least 2 characters.');
+      return;
+    }
     const payload = {
       vertical: form.vertical,
-      name: form.name,
-      slug: form.slug.toLowerCase().trim(),
-      shortDescription: form.shortDescription,
-      description: form.description || undefined,
-      deliverables: form.deliverablesText.split('\n').map((l) => l.trim()).filter(Boolean),
-      defaultExclusions: form.defaultExclusionsText.split('\n').map((l) => l.trim()).filter(Boolean),
-      disclaimer: form.disclaimer || undefined,
-      displayOrder: Number(form.displayOrder || 0),
+      name: cleanName,
+      slug: cleanSlug,
+      shortDescription: cleanShort,
+      description: editingId ? form.description.trim() : form.description.trim() || undefined,
+      deliverables,
+      defaultExclusions,
+      disclaimer: editingId ? form.disclaimer.trim() : form.disclaimer.trim() || undefined,
+      displayOrder: order,
       isActive: Boolean(form.isActive),
     };
     try {
@@ -805,7 +885,15 @@ export function ServicesAdminPage() {
                   <div className="flex items-center gap-2">
                     <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1 text-xs font-semibold dark:border-white/15 dark:text-white">
                       <Upload className="inline h-3 w-3 mr-1" /> Cover
-                      <input type="file" className="hidden" accept="image/*" onChange={(e) => handleImageUpload(s._id, e.target.files?.[0])} />
+                      <input
+                        type="file"
+                        className="hidden"
+                        accept="image/*"
+                        onChange={(e) => {
+                          handleImageUpload(s._id, e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
                     </label>
                     {s.image?.url && (
                       <Button size="sm" variant="ghost" onClick={() => handleDeleteImage(s._id)}>
@@ -834,13 +922,13 @@ export function ServicesAdminPage() {
             <Select label="Vertical *" value={form.vertical} onChange={(e) => setForm({ ...form, vertical: e.target.value })}>
               {Object.values(VERTICALS).map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
             </Select>
-            <Input label="Display Order" type="number" min={0} value={form.displayOrder} onChange={(e) => setForm({ ...form, displayOrder: e.target.value })} />
+            <Input label="Display Order" type="number" min={0} max={1000} step="1" value={form.displayOrder} onChange={(e) => setForm({ ...form, displayOrder: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Service Name *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <Input label="Slug *" required value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
+            <Input label="Service Name *" required minLength={2} maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Input label="Slug *" required minLength={2} maxLength={120} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
           </div>
-          <Input label="Short Description *" required value={form.shortDescription} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} />
+          <Input label="Short Description *" required minLength={10} maxLength={300} value={form.shortDescription} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} />
           <Textarea label="Full Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <Textarea label="Deliverables (one per line)" value={form.deliverablesText} onChange={(e) => setForm({ ...form, deliverablesText: e.target.value })} />
           <Textarea label="Default Exclusions (one per line)" value={form.defaultExclusionsText} onChange={(e) => setForm({ ...form, defaultExclusionsText: e.target.value })} />
@@ -959,7 +1047,7 @@ export function ReportsPage() {
                   ) : (
                     group.list.map((entry) => (
                       <div key={entry._id} className="flex items-center justify-between text-xs border-b border-surface-border pb-1.5 dark:border-white/10">
-                        <span className="capitalize text-slate-600 dark:text-slate-300">{String(entry._id || 'unknown').replace('_', ' ')}</span>
+                        <span className="capitalize text-slate-600 dark:text-slate-300">{String(entry._id || 'unknown').replace(/_/g, ' ')}</span>
                         <span className="font-mono font-semibold text-obsidian-900 dark:text-white">{entry.count}</span>
                       </div>
                     ))

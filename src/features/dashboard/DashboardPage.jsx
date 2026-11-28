@@ -63,16 +63,19 @@ export function DashboardPage() {
           setSummary(firstRes?.data || null);
         }
         if (projRes) {
-          setProjects(projRes?.data?.projects || projRes?.data || []);
+          const projList = projRes?.data?.projects ?? projRes?.data;
+          setProjects(Array.isArray(projList) ? projList : []);
         }
         if (propRes) {
-          setProposals(propRes?.data?.proposals || propRes?.data || []);
+          const propList = propRes?.data?.proposals ?? propRes?.data;
+          setProposals(Array.isArray(propList) ? propList : []);
         }
         if (svcRes) {
-          setServices(sortServicesList(svcRes?.data?.services || svcRes?.data || []));
+          const svcList = svcRes?.data?.services ?? svcRes?.data;
+          setServices(sortServicesList(Array.isArray(svcList) ? svcList : []));
         }
         if (inqRes) {
-          setMyInquiries(inqRes?.data?.inquiries || []);
+          setMyInquiries(Array.isArray(inqRes?.data?.inquiries) ? inqRes.data.inquiries : []);
         }
       })
       .catch((err) => toast.error('Dashboard sync warning', extractApiError(err)))
@@ -120,12 +123,19 @@ export function DashboardPage() {
         { label: 'Unread Alerts', value: summary?.unreadNotifications ?? 0, icon: Bell, to: '/app/notifications', accent: 'text-sky-500' },
         { label: 'My Profile', value: 1, icon: Users, to: '/app/profile', accent: 'text-indigo-400' },
       ]
-    : [ROLES.DELIVERY_LEAD, ROLES.RECRUITER].includes(user?.role)
+    : user?.role === ROLES.DELIVERY_LEAD
     ? [
         { label: 'Active Projects', value: summary?.activeProjects ?? projects.length, icon: FolderKanban, to: '/app/projects', accent: 'text-brand-cyan' },
         { label: 'New Inquiries', value: summary?.newInquiries ?? 0, icon: Inbox, to: '/app/inquiries', accent: 'text-amber-500' },
         { label: 'Pending Proposals', value: proposals.filter((p) => p.status === 'sent').length, icon: FileText, to: '/app/proposals', accent: 'text-emerald-500' },
         { label: 'Open Tickets', value: summary?.openTickets ?? 0, icon: LifeBuoy, to: '/app/tickets', accent: 'text-sky-500' },
+      ]
+    : user?.role === ROLES.RECRUITER
+    ? [
+        { label: 'Active Projects', value: summary?.activeProjects ?? projects.length, icon: FolderKanban, to: '/app/projects', accent: 'text-brand-cyan' },
+        { label: 'Pending Proposals', value: proposals.filter((p) => p.status === 'sent').length, icon: FileText, to: '/app/proposals', accent: 'text-emerald-500' },
+        { label: 'Client Roster', value: summary?.activeProjects ?? projects.length, icon: Users, to: '/app/clients', accent: 'text-amber-500' },
+        { label: 'Unread Alerts', value: summary?.unreadNotifications ?? 0, icon: Bell, to: '/app/notifications', accent: 'text-sky-500' },
       ]
     : user?.role === ROLES.USER
     ? [
@@ -136,7 +146,7 @@ export function DashboardPage() {
       ]
     : [
         { label: 'Active Projects', value: summary?.activeProjects ?? projects.length, icon: FolderKanban, to: '/app/projects', accent: 'text-brand-cyan' },
-        { label: 'Proposals', value: proposals.length || (summary?.pendingProposals ?? 0), icon: FileText, to: '/app/proposals', accent: 'text-amber-500' },
+        { label: 'Pending Proposals', value: proposals.length ? proposals.filter((p) => p.status === 'sent').length : (summary?.pendingProposals ?? 0), icon: FileText, to: '/app/proposals', accent: 'text-amber-500' },
         { label: 'Open Tickets', value: summary?.openTickets ?? 0, icon: LifeBuoy, to: '/app/tickets', accent: 'text-sky-500' },
         { label: 'Unpaid Invoices', value: summary?.unpaidInvoices ?? 0, icon: Receipt, to: '/app/invoices', accent: 'text-indigo-400' },
       ];
@@ -144,7 +154,7 @@ export function DashboardPage() {
   return (
     <div>
       <PageHeader
-        badge={`SIGNED IN AS ${user?.role?.replace('_', ' ').toUpperCase()}`}
+        badge={`SIGNED IN AS ${(user?.role || 'user').replace(/_/g, ' ').toUpperCase()}`}
         title={`Welcome back, ${user?.name?.split(' ')[0] || 'Partner'}`}
         description={
           isAdmin

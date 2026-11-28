@@ -8,7 +8,7 @@ import { PublicLayout } from './components/layout/PublicLayout';
 import { AppShell } from './components/layout/AppShell';
 import { LandingPage } from './features/public/LandingPage';
 import { Skeleton } from './components/ui/Primitives';
-import { INTERNAL_ROLES, ROLES } from './utils/constants';
+import { INTERNAL_ROLES, ROLES, STAFF_ROLES } from './utils/constants';
 
 const lazyNamed = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
 
@@ -191,7 +191,7 @@ export default function App() {
                       <Route
                         path="tasks"
                         element={
-                          <ProtectedRoute allowedRoles={[...INTERNAL_ROLES, ROLES.SPECIALIST]}>
+                          <ProtectedRoute allowedRoles={STAFF_ROLES}>
                             <TasksPage />
                           </ProtectedRoute>
                         }

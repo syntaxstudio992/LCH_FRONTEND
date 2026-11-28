@@ -142,5 +142,6 @@ export const SERVICE_CATALOG_META = {
 };
 
 export function sortServicesList(list = []) {
-  return [...(list || [])].sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99));
+  if (!Array.isArray(list)) return [];
+  return [...list].sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99));
 }

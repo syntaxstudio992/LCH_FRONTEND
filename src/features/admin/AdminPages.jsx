@@ -96,7 +96,8 @@ export function AdminUsersPage() {
     adminApi
       .listUsers(params)
       .then((res) => {
-        setUsers(res.data?.users || res.data || []);
+        const list = res.data?.users ?? res.data;
+        setUsers(Array.isArray(list) ? list : []);
         if (res.meta) setMeta(res.meta);
       })
       .catch((err) => toast.error('Failed to load users', extractApiError(err)))
@@ -111,12 +112,12 @@ export function AdminUsersPage() {
     const onRefresh = () => load(page);
     window.addEventListener('lch:admin-refresh', onRefresh);
     return () => window.removeEventListener('lch:admin-refresh', onRefresh);
-  });
+  }, [page, roleFilter, statusFilter]);
 
   useEffect(() => {
     clientsApi
       .list({ limit: 100 })
-      .then((res) => setClients(res.data?.clients || []))
+      .then((res) => setClients(Array.isArray(res.data?.clients) ? res.data.clients : []))
       .catch(() => {});
   }, []);
 
@@ -137,8 +138,17 @@ export function AdminUsersPage() {
     e.preventDefault();
     const u = detailData?.user;
     if (!u) return;
+    const cleanName = sanitizeText(editUserForm.name, 120);
+    if (cleanName.length < 2) {
+      toast.error('Invalid name', 'User name must be at least 2 characters.');
+      return;
+    }
     try {
-      const res = await adminApi.updateUser(u._id, editUserForm);
+      const res = await adminApi.updateUser(u._id, {
+        name: cleanName,
+        role: editUserForm.role,
+        designation: sanitizeText(editUserForm.designation, 120),
+      });
       const updated = res.data?.user;
       if (updated && (u._id === currentUser?.id || u._id === currentUser?._id)) {
         setCurrentUser((prev) => ({ ...(prev || {}), ...updated }));
@@ -254,10 +264,16 @@ export function AdminUsersPage() {
 
   const handleBroadcast = async (e) => {
     e.preventDefault();
+    const cleanTitle = sanitizeText(broadcastForm.title, 150);
+    const cleanMsg = sanitizeText(broadcastForm.message, 2000);
+    if (cleanTitle.length < 2 || cleanMsg.length < 2) {
+      toast.error('Invalid broadcast', 'Title and message must each be at least 2 characters.');
+      return;
+    }
     const payload = {
-      title: broadcastForm.title,
-      message: broadcastForm.message,
-      link: broadcastForm.link || undefined,
+      title: cleanTitle,
+      message: cleanMsg,
+      link: broadcastForm.link.trim() || undefined,
       sendEmail: Boolean(broadcastForm.sendEmail),
     };
     if (broadcastForm.targetMode === 'client') {
@@ -484,7 +500,7 @@ export function AdminUsersPage() {
 
             <form onSubmit={handleUpdateUser} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-3">
-                <Input label="Name" value={editUserForm.name} onChange={(e) => setEditUserForm({ ...editUserForm, name: e.target.value })} />
+                <Input label="Name *" required minLength={2} maxLength={120} value={editUserForm.name} onChange={(e) => setEditUserForm({ ...editUserForm, name: e.target.value })} />
                 <Select label="Role" value={editUserForm.role} onChange={(e) => setEditUserForm({ ...editUserForm, role: e.target.value })}>
                   <option value="client">Client</option>
                   <option value="user">User</option>
@@ -542,7 +558,7 @@ export function AdminUsersPage() {
 
       <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite Staff or Client User">
         <form onSubmit={handleInvite} className="space-y-3.5">
-          <Input label="Full Name *" required value={inviteForm.name} onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })} />
+          <Input label="Full Name *" required minLength={2} maxLength={120} value={inviteForm.name} onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Email *" type="email" required value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} />
             <PhoneInput label="Phone (Optional)" value={inviteForm.phone} onChange={(e) => setInviteForm({ ...inviteForm, phone: e.target.value })} />
@@ -590,8 +606,8 @@ export function AdminUsersPage() {
               <option value="admin">Admins</option>
             </Select>
           )}
-          <Input label="Title *" required value={broadcastForm.title} onChange={(e) => setBroadcastForm({ ...broadcastForm, title: e.target.value })} />
-          <Textarea label="Message *" required value={broadcastForm.message} onChange={(e) => setBroadcastForm({ ...broadcastForm, message: e.target.value })} />
+          <Input label="Title *" required minLength={2} maxLength={150} value={broadcastForm.title} onChange={(e) => setBroadcastForm({ ...broadcastForm, title: e.target.value })} />
+          <Textarea label="Message *" required minLength={2} maxLength={2000} value={broadcastForm.message} onChange={(e) => setBroadcastForm({ ...broadcastForm, message: e.target.value })} />
           <Input label="Deep Link" value={broadcastForm.link} onChange={(e) => setBroadcastForm({ ...broadcastForm, link: e.target.value })} />
           <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
             <input type="checkbox" checked={broadcastForm.sendEmail} onChange={(e) => setBroadcastForm({ ...broadcastForm, sendEmail: e.target.checked })} />
@@ -742,7 +758,26 @@ export function AdminSettingsPage() {
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
-    if (settings.canonicalBaseUrl && !isSafeHttpUrl(settings.canonicalBaseUrl)) {
+    const min2Checks = [
+      ['Company Name', settings.companyName],
+      ['Tagline', settings.tagline],
+      ['Operating Region', settings.operatingRegion],
+      ['Profile Status', settings.profileStatus],
+      ['Founder Name', settings.founderName],
+    ];
+    for (const [label, val] of min2Checks) {
+      if (String(val || '').trim().length < 2) {
+        toast.error(`Invalid ${label}`, `${label} must be at least 2 characters.`);
+        return;
+      }
+    }
+    const cleanEmail = String(settings.contactEmail || '').trim();
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      toast.error('Invalid Public Contact Email', 'Enter a valid email address or leave it empty.');
+      return;
+    }
+    const cleanCanonical = String(settings.canonicalBaseUrl || '').trim();
+    if (cleanCanonical && !isSafeHttpUrl(cleanCanonical)) {
       toast.error('Invalid Canonical URL', 'Enter a valid HTTPS URL.');
       return;
     }
@@ -754,28 +789,28 @@ export function AdminSettingsPage() {
     setSavingSettings(true);
     try {
       await adminApi.updateSettings({
-        companyName: settings.companyName,
-        tagline: settings.tagline,
-        operatingRegion: settings.operatingRegion,
-        profileStatus: settings.profileStatus,
-        founderName: settings.founderName,
-        partnerStatusNote: settings.partnerStatusNote,
+        companyName: settings.companyName.trim(),
+        tagline: settings.tagline.trim(),
+        operatingRegion: settings.operatingRegion.trim(),
+        profileStatus: settings.profileStatus.trim(),
+        founderName: settings.founderName.trim(),
+        partnerStatusNote: settings.partnerStatusNote.trim(),
         publicContact: {
-          email: settings.contactEmail || null,
+          email: cleanEmail || null,
           phone: phoneCheck.normalized || null,
-          officeAddress: settings.officeAddress || null,
+          officeAddress: settings.officeAddress.trim() || null,
           inquiryOnlyMode: Boolean(settings.inquiryOnlyMode),
         },
         disclaimers: {
-          general: settings.disclaimerGeneral,
-          hr: settings.disclaimerHr,
-          marketing: settings.disclaimerMarketing,
-          ecommerce: settings.disclaimerEcommerce,
+          general: settings.disclaimerGeneral.trim(),
+          hr: settings.disclaimerHr.trim(),
+          marketing: settings.disclaimerMarketing.trim(),
+          ecommerce: settings.disclaimerEcommerce.trim(),
         },
         seo: {
-          siteTitle: settings.siteTitle,
-          metaDescription: settings.metaDescription,
-          canonicalBaseUrl: settings.canonicalBaseUrl || undefined,
+          siteTitle: settings.siteTitle.trim(),
+          metaDescription: settings.metaDescription.trim(),
+          canonicalBaseUrl: cleanCanonical || undefined,
         },
       });
       toast.success('Global settings saved');
@@ -788,24 +823,33 @@ export function AdminSettingsPage() {
 
   const handleSaveCms = async (e) => {
     e.preventDefault();
+    const cleanLinkedin = String(socialLinks.linkedin || '').trim();
+    const cleanInstagram = String(socialLinks.instagram || '').trim();
+    if ((cleanLinkedin && !isSafeHttpUrl(cleanLinkedin)) || (cleanInstagram && !isSafeHttpUrl(cleanInstagram))) {
+      toast.error('Invalid Social URL', 'Use valid https:// or http:// URLs for LinkedIn and Instagram.');
+      return;
+    }
     setSavingCms(true);
     try {
       const res = await adminApi.updateContent({
         hero: {
-          headline: content.headline,
-          subheadline: content.subheadline,
-          ctaText: content.ctaText,
-          ctaLink: content.ctaLink,
-          announcementBanner: content.announcementBanner,
+          headline: content.headline.trim(),
+          subheadline: content.subheadline.trim(),
+          ctaText: content.ctaText.trim(),
+          ctaLink: content.ctaLink.trim(),
+          announcementBanner: content.announcementBanner.trim(),
         },
         about: {
-          purpose: aboutCms.purpose,
-          approach: aboutCms.approach,
-          vision: aboutCms.vision,
-          mission: aboutCms.mission,
+          purpose: aboutCms.purpose.trim(),
+          approach: aboutCms.approach.trim(),
+          vision: aboutCms.vision.trim(),
+          mission: aboutCms.mission.trim(),
           objectives: aboutCms.objectivesText.split('\n').map((l) => l.trim()).filter(Boolean),
         },
-        socialLinks,
+        socialLinks: {
+          linkedin: cleanLinkedin,
+          instagram: cleanInstagram,
+        },
       });
       hydrateCms(res.data?.websiteContent);
       toast.success('Website Hero, About & Social updated');
@@ -821,8 +865,10 @@ export function AdminSettingsPage() {
       const res = await adminApi.updateContent(patch);
       hydrateCms(res.data?.websiteContent);
       toast.success(message);
+      return true;
     } catch (err) {
       toast.error('Update failed', extractApiError(err));
+      return false;
     }
   };
 
@@ -983,10 +1029,20 @@ export function AdminSettingsPage() {
               <Button
                 size="sm"
                 variant="primary"
-                onClick={() => {
-                  if (!newFaq.question.trim() || !newFaq.answer.trim()) return;
-                  persistCmsArrays({ faqs: [...faqs, { ...newFaq, displayOrder: faqs.length }] }, 'FAQ added');
-                  setNewFaq({ question: '', answer: '', category: 'general', isPublished: true });
+                onClick={async () => {
+                  const q = newFaq.question.trim();
+                  const a = newFaq.answer.trim();
+                  if (q.length < 3 || a.length < 3) {
+                    toast.error('Invalid FAQ', 'Question and answer must be at least 3 characters.');
+                    return;
+                  }
+                  const ok = await persistCmsArrays(
+                    { faqs: [...faqs, { ...newFaq, question: q, answer: a, displayOrder: faqs.length }] },
+                    'FAQ added'
+                  );
+                  if (ok) {
+                    setNewFaq({ question: '', answer: '', category: 'general', isPublished: true });
+                  }
                 }}
               >
                 <Plus className="h-3.5 w-3.5" /> Add FAQ
@@ -1026,18 +1082,25 @@ export function AdminSettingsPage() {
               <Button
                 size="sm"
                 variant="primary"
-                onClick={() => {
-                  if (!newPortfolio.title.trim() || !newPortfolio.summary.trim()) return;
+                onClick={async () => {
+                  const title = newPortfolio.title.trim();
+                  const summary = newPortfolio.summary.trim();
+                  if (title.length < 2 || summary.length < 5) {
+                    toast.error('Invalid case study', 'Title (min 2) and summary (min 5) are required.');
+                    return;
+                  }
                   const entry = {
-                    title: newPortfolio.title,
+                    title,
                     vertical: newPortfolio.vertical,
                     clientSegment: newPortfolio.clientSegment,
-                    summary: newPortfolio.summary,
+                    summary,
                     outcomes: newPortfolio.outcomesText.split(',').map((s) => s.trim()).filter(Boolean),
                     isPublished: true,
                   };
-                  persistCmsArrays({ portfolio: [...portfolio, entry] }, 'Portfolio item added');
-                  setNewPortfolio({ title: '', vertical: 'it', clientSegment: 'startup_sme', summary: '', outcomesText: '', isPublished: true });
+                  const ok = await persistCmsArrays({ portfolio: [...portfolio, entry] }, 'Portfolio item added');
+                  if (ok) {
+                    setNewPortfolio({ title: '', vertical: 'it', clientSegment: 'startup_sme', summary: '', outcomesText: '', isPublished: true });
+                  }
                 }}
               >
                 <Plus className="h-3.5 w-3.5" /> Add Case Study
@@ -1077,10 +1140,30 @@ export function AdminSettingsPage() {
               <Button
                 size="sm"
                 variant="primary"
-                onClick={() => {
-                  if (!newTestimonial.authorName.trim() || !newTestimonial.quote.trim()) return;
-                  persistCmsArrays({ testimonials: [...testimonials, newTestimonial] }, 'Testimonial added');
-                  setNewTestimonial({ authorName: '', roleOrCompany: '', quote: '', rating: 5, isPublished: true });
+                onClick={async () => {
+                  const authorName = newTestimonial.authorName.trim();
+                  const quote = newTestimonial.quote.trim();
+                  if (authorName.length < 2 || quote.length < 5) {
+                    toast.error('Invalid testimonial', 'Author name (min 2) and quote (min 5) are required.');
+                    return;
+                  }
+                  const ok = await persistCmsArrays(
+                    {
+                      testimonials: [
+                        ...testimonials,
+                        {
+                          ...newTestimonial,
+                          authorName,
+                          roleOrCompany: newTestimonial.roleOrCompany.trim(),
+                          quote,
+                        },
+                      ],
+                    },
+                    'Testimonial added'
+                  );
+                  if (ok) {
+                    setNewTestimonial({ authorName: '', roleOrCompany: '', quote: '', rating: 5, isPublished: true });
+                  }
                 }}
               >
                 <Plus className="h-3.5 w-3.5" /> Add Testimonial
@@ -1134,7 +1217,8 @@ export function AdminAuditLogsPage() {
     adminApi
       .auditLogs(params)
       .then((res) => {
-        setLogs(res.data?.logs || res.data || []);
+        const list = res.data?.logs ?? res.data;
+        setLogs(Array.isArray(list) ? list : []);
         if (res.meta) setMeta(res.meta);
       })
       .catch((err) => toast.error('Failed to load audit logs', extractApiError(err)))
@@ -1149,7 +1233,7 @@ export function AdminAuditLogsPage() {
     const onRefresh = () => loadLogs();
     window.addEventListener('lch:admin-refresh', onRefresh);
     return () => window.removeEventListener('lch:admin-refresh', onRefresh);
-  });
+  }, [page, entityType]);
 
   return (
     <div>
@@ -1232,7 +1316,10 @@ export function NotificationsPage() {
     setLoading(true);
     notificationsApi
       .list()
-      .then((res) => setItems(res.data?.notifications || res.data?.items || res.data || []))
+      .then((res) => {
+        const list = res.data?.notifications ?? res.data?.items ?? res.data;
+        setItems(Array.isArray(list) ? list : []);
+      })
       .catch((err) => toast.error('Failed to load notifications', extractApiError(err)))
       .finally(() => setLoading(false));
   };
@@ -1244,6 +1331,7 @@ export function NotificationsPage() {
   const markSingle = async (id) => {
     try {
       await notificationsApi.markRead(id);
+      window.dispatchEvent(new Event('lch:notifications-updated'));
       toast.success('Marked as read');
       load();
     } catch (err) {
@@ -1254,6 +1342,7 @@ export function NotificationsPage() {
   const markAll = async () => {
     try {
       await notificationsApi.markAllRead();
+      window.dispatchEvent(new Event('lch:notifications-updated'));
       toast.success('All notifications marked read');
       load();
     } catch (err) {
@@ -1308,6 +1397,7 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const toast = useToast();
   const isClientAccount = user?.role === ROLES.CLIENT || Boolean(user?.clientId);
+  const canViewMediaAssets = [ROLES.ADMIN, ROLES.DELIVERY_LEAD].includes(user?.role);
 
   const [form, setForm] = useState({
     name: user?.name || '',
@@ -1366,9 +1456,11 @@ export function ProfilePage() {
       })
       .catch(() => {});
 
-    usersApi.getMyInquiries().then((res) => setMyInquiries(res.data?.inquiries || [])).catch(() => {});
-    uploadsApi.list({ limit: 20 }).then((res) => setMediaAssets(res.data?.files || [])).catch(() => {});
-  }, []);
+    usersApi.getMyInquiries().then((res) => setMyInquiries(Array.isArray(res.data?.inquiries) ? res.data.inquiries : [])).catch(() => {});
+    if (canViewMediaAssets) {
+      uploadsApi.list({ limit: 20 }).then((res) => setMediaAssets(Array.isArray(res.data?.files) ? res.data.files : [])).catch(() => {});
+    }
+  }, [canViewMediaAssets]);
 
   useEffect(() => {
     return () => {
@@ -1378,21 +1470,38 @@ export function ProfilePage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const cleanName = sanitizeText(form.name, 120);
+    if (cleanName.length < 2) {
+      toast.error('Invalid name', 'Full name must be at least 2 characters.');
+      return;
+    }
+    const cleanCity = sanitizeText(form.city, 100);
+    const cleanState = sanitizeText(form.state, 100);
+    const cleanCountry = sanitizeText(form.country, 100);
+    if ((cleanCity && cleanCity.length < 2) || (cleanState && cleanState.length < 2) || (cleanCountry && cleanCountry.length < 2)) {
+      toast.error('Invalid location', 'City, state, and country must each be at least 2 characters if specified.');
+      return;
+    }
     const phoneCheck = validatePhoneNumber(form.phone, { required: false });
     if (!phoneCheck.valid) {
       toast.error('Invalid phone number', phoneCheck.error);
       return;
     }
+    const cleanSkills = form.skillsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && s.length <= 60)
+      .slice(0, 30);
     const payload = {
-      name: sanitizeText(form.name, 120),
+      name: cleanName,
       phone: phoneCheck.normalized || undefined,
-      city: sanitizeText(form.city, 100) || undefined,
-      state: sanitizeText(form.state, 100) || undefined,
-      country: sanitizeText(form.country, 100) || undefined,
+      city: cleanCity || undefined,
+      state: cleanState || undefined,
+      country: cleanCountry || undefined,
       address: sanitizeText(form.address, 350),
       designation: sanitizeText(form.designation, 120),
       bio: sanitizeText(form.bio, 1000),
-      skills: form.skillsText.split(',').map((s) => s.trim()).filter(Boolean),
+      skills: cleanSkills,
       socialLinks: { linkedin: form.linkedin.trim() },
       notificationPreferences: {
         emailUpdates: Boolean(form.emailUpdates),
@@ -1523,11 +1632,10 @@ export function ProfilePage() {
         toast.error('Invalid image', check.error);
         return;
       }
-      await uploadsApi.getAuth().catch(() => null);
       await uploadsApi.uploadImage(file, 'general', 'profile_media');
       toast.success('Media asset uploaded');
       const res = await uploadsApi.list({ limit: 20 });
-      setMediaAssets(res.data?.files || []);
+      setMediaAssets(Array.isArray(res.data?.files) ? res.data.files : []);
     } catch (err) {
       toast.error('Upload failed', extractApiError(err));
     }
@@ -1662,32 +1770,34 @@ export function ProfilePage() {
             </form>
           </Card>
 
-          <Card className="p-6 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white flex items-center gap-2">
-                <Image className="h-4 w-4 text-brand-cyan" /> Media Assets ({mediaAssets.length})
-              </h2>
-              <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1 text-xs font-semibold dark:border-white/15 dark:text-white">
-                <Upload className="inline h-3.5 w-3.5 mr-1" /> Upload
-                <input type="file" className="hidden" accept="image/*" onChange={handleMediaUpload} />
-              </label>
-            </div>
-            {mediaAssets.length === 0 ? (
-              <p className="text-xs text-slate-500">No centralized assets uploaded yet.</p>
-            ) : (
-              <div className="space-y-2 max-h-44 overflow-y-auto">
-                {mediaAssets.map((f) => (
-                  <div key={f.fileId} className="flex items-center justify-between rounded border border-surface-border p-2 text-xs dark:border-white/10">
-                    <span className="truncate font-mono">{f.originalName || f.fileName}</span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button size="sm" variant="ghost" onClick={() => handleMediaInspect(f.fileId)}><Eye className="h-3.5 w-3.5" /></Button>
-                      <Button size="sm" variant="ghost" onClick={() => handleMediaDelete(f.fileId)}><Trash2 className="h-3.5 w-3.5 text-rose-500" /></Button>
-                    </div>
-                  </div>
-                ))}
+          {canViewMediaAssets && (
+            <Card className="p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white flex items-center gap-2">
+                  <Image className="h-4 w-4 text-brand-cyan" /> Media Assets ({mediaAssets.length})
+                </h2>
+                <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1 text-xs font-semibold dark:border-white/15 dark:text-white">
+                  <Upload className="inline h-3.5 w-3.5 mr-1" /> Upload
+                  <input type="file" className="hidden" accept="image/*" onChange={handleMediaUpload} />
+                </label>
               </div>
-            )}
-          </Card>
+              {mediaAssets.length === 0 ? (
+                <p className="text-xs text-slate-500">No centralized assets uploaded yet.</p>
+              ) : (
+                <div className="space-y-2 max-h-44 overflow-y-auto">
+                  {mediaAssets.map((f) => (
+                    <div key={f.fileId} className="flex items-center justify-between rounded border border-surface-border p-2 text-xs dark:border-white/10">
+                      <span className="truncate font-mono">{f.originalName || f.fileName}</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button size="sm" variant="ghost" onClick={() => handleMediaInspect(f.fileId)}><Eye className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" onClick={() => handleMediaDelete(f.fileId)}><Trash2 className="h-3.5 w-3.5 text-rose-500" /></Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
 
           <Card className="p-6 space-y-3">
             <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white flex items-center gap-2">

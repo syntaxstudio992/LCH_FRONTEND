@@ -66,7 +66,8 @@ export function WorkspaceOverviewPage() {
       .then(([ovRes, cRes, indRes]) => {
         setOverview(ovRes?.data || null);
         setContent(cRes?.data?.websiteContent || ovRes?.data?.websiteContent || null);
-        setIndustries(indRes?.data?.industries || []);
+        const indList = indRes?.data?.industries ?? indRes?.data;
+        setIndustries(Array.isArray(indList) ? indList : []);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -254,7 +255,10 @@ export function WorkspaceServicesPage() {
     setLoading(true);
     publicApi
       .getServices(vertical || undefined)
-      .then((res) => setServices(sortServicesList(res.data?.services || res.data || [])))
+      .then((res) => {
+        const list = res.data?.services ?? res.data;
+        setServices(sortServicesList(Array.isArray(list) ? list : []));
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [vertical]);
@@ -582,7 +586,8 @@ export function WorkspaceConversationPage() {
     publicApi
       .getServices()
       .then((res) => {
-        const list = sortServicesList(res.data?.services || res.data || []);
+        const rawSvc = res.data?.services ?? res.data;
+        const list = sortServicesList(Array.isArray(rawSvc) ? rawSvc : []);
         setServices(list);
         if (preselectedService && list.length > 0) {
           const matched = list.find((s) => s._id === preselectedService || s.slug === preselectedService);
@@ -590,7 +595,7 @@ export function WorkspaceConversationPage() {
             setForm((prev) =>
               prev.services.includes(matched._id)
                 ? prev
-                : { ...prev, services: [...prev.services.filter((id) => id !== preselectedService), matched._id] }
+                : { ...prev, services: [...prev.services.filter((id) => id !== preselectedService), matched._id].slice(0, 10) }
             );
           }
         }
@@ -600,12 +605,16 @@ export function WorkspaceConversationPage() {
   }, [preselectedService]);
 
   const toggleService = (id) => {
-    setForm((prev) => ({
-      ...prev,
-      services: prev.services.includes(id)
-        ? prev.services.filter((s) => s !== id)
-        : [...prev.services, id],
-    }));
+    setForm((prev) => {
+      if (prev.services.includes(id)) {
+        return { ...prev, services: prev.services.filter((s) => s !== id) };
+      }
+      if (prev.services.length >= 10) {
+        toast.info('Maximum 10 services', 'You can select up to 10 services per inquiry.');
+        return prev;
+      }
+      return { ...prev, services: [...prev.services, id] };
+    });
   };
 
   const handleSubmit = async (e) => {

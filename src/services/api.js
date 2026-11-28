@@ -122,7 +122,8 @@ api.interceptors.response.use(
       originalRequest &&
       !originalRequest._retry &&
       !originalRequest.url?.includes('/refresh') &&
-      !originalRequest.url?.includes('/login')
+      !originalRequest.url?.includes('/login') &&
+      !originalRequest.url?.includes('/password')
     ) {
       originalRequest._retry = true;
       try {

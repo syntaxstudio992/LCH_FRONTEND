@@ -36,7 +36,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { ThemeToggle, useTheme } from '../../hooks/useTheme';
 import { CommandPalette } from './CommandPalette';
 import { healthApi, notificationsApi } from '../../services/endpoints';
-import { INTERNAL_ROLES, ROLES } from '../../utils/constants';
+import { INTERNAL_ROLES, ROLES, STAFF_ROLES } from '../../utils/constants';
 import { getAvatarUrl } from '../../utils/formatters';
 import { EASE_OUT_EXPO, PageTransition } from '../motion/MotionPrimitives';
 
@@ -86,17 +86,22 @@ export function AppShell() {
 
   useEffect(() => {
     if (!user) return;
-    notificationsApi
-      .list({ unreadOnly: true, limit: 1 })
-      .then((res) => setUnreadCount(Number(res?.data?.unreadCount ?? res?.data?.total ?? 0)))
-      .catch(() => {});
+    const fetchUnread = () => {
+      notificationsApi
+        .list({ unreadOnly: true, limit: 1 })
+        .then((res) => setUnreadCount(Number(res?.data?.unreadCount ?? res?.data?.total ?? 0)))
+        .catch(() => {});
+    };
+    fetchUnread();
+    window.addEventListener('lch:notifications-updated', fetchUnread);
+    return () => window.removeEventListener('lch:notifications-updated', fetchUnread);
   }, [user, location.pathname]);
 
   const role = String(user?.role || ROLES.CLIENT).toLowerCase();
   const isAdmin = role === ROLES.ADMIN;
   const isInternal = INTERNAL_ROLES.includes(role);
   const isClientOrg = role === ROLES.CLIENT;
-  const isClientOrUser = !isInternal;
+  const isClientOrUser = role === ROLES.CLIENT || role === ROLES.USER;
 
   const normalizedPath = location.pathname.replace(/\/+$/, '') || '/app';
   const isServiceFocusRoute = isClientOrUser && normalizedPath !== '/app';
@@ -143,7 +148,7 @@ export function AppShell() {
       items: [
         { to: '/app/inquiries', label: 'Inquiries CRM', icon: Inbox, show: isAdmin || role === ROLES.DELIVERY_LEAD },
         { to: '/app/clients', label: 'Clients', icon: Building2, show: isInternal && role !== ROLES.SPECIALIST },
-        { to: '/app/tasks', label: 'Tasks', icon: CheckSquare, show: isInternal },
+        { to: '/app/tasks', label: 'Tasks', icon: CheckSquare, show: STAFF_ROLES.includes(role) },
         { to: '/app/specialists', label: 'Specialists', icon: Users, show: isAdmin || role === ROLES.DELIVERY_LEAD },
         { to: '/app/recruitment', label: 'Recruitment ATS', icon: Briefcase, show: isAdmin },
         { to: '/app/services', label: 'Service Catalogue', icon: Layers, show: isInternal && role !== ROLES.SPECIALIST },

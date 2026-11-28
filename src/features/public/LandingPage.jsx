@@ -25,14 +25,15 @@ export function LandingPage() {
 
   useEffect(() => {
     Promise.all([
-      publicApi.getOverview(),
+      publicApi.getOverview().catch(() => null),
       publicApi.getContent().catch(() => null),
-      publicApi.getIndustries(),
+      publicApi.getIndustries().catch(() => null),
     ])
       .then(([ovRes, contentRes, indRes]) => {
-        setOverview(ovRes.data);
-        setContent(contentRes?.data?.websiteContent || ovRes.data?.websiteContent || null);
-        setIndustries(indRes.data?.industries || []);
+        if (ovRes?.data) setOverview(ovRes.data);
+        setContent(contentRes?.data?.websiteContent || ovRes?.data?.websiteContent || null);
+        const indList = indRes?.data?.industries ?? indRes?.data;
+        setIndustries(Array.isArray(indList) ? indList : []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));

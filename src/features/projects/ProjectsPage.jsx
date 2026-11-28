@@ -46,7 +46,10 @@ export function ProjectsPage() {
     const params = verticalFilter ? { vertical: verticalFilter } : {};
     projectsApi
       .list(params)
-      .then((res) => setProjects(res.data?.projects || res.data || []))
+      .then((res) => {
+        const list = res.data?.projects ?? res.data;
+        setProjects(Array.isArray(list) ? list : []);
+      })
       .catch((err) => toast.error('Failed to load projects', extractApiError(err)))
       .finally(() => setLoading(false));
   };
@@ -54,24 +57,41 @@ export function ProjectsPage() {
   useEffect(() => {
     load();
     if (isInternal) {
-      clientsApi.list().then((res) => setClients(res.data?.clients || [])).catch(() => {});
+      clientsApi.list({ limit: 50 }).then((res) => setClients(Array.isArray(res.data?.clients) ? res.data.clients : [])).catch(() => {});
     }
   }, [verticalFilter]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (!form.clientId) {
+      toast.error('Select client', 'Choose a client organisation for this project.');
+      return;
+    }
+    if (form.title.trim().length < 3 || form.milestoneTitle.trim().length < 2) {
+      toast.error('Incomplete project fields', 'Title (min 3 chars) and initial milestone title (min 2 chars) are required.');
+      return;
+    }
+    let dueIso = null;
+    if (form.milestoneDueDate) {
+      const ts = Date.parse(form.milestoneDueDate);
+      if (Number.isNaN(ts)) {
+        toast.error('Invalid due date', 'Enter a valid milestone due date.');
+        return;
+      }
+      dueIso = new Date(ts).toISOString();
+    }
     try {
       await projectsApi.create({
         clientId: form.clientId,
-        title: form.title,
+        title: form.title.trim(),
         vertical: form.vertical,
-        description: form.description || undefined,
-        supportTerms: form.supportTerms || undefined,
+        description: form.description.trim() || undefined,
+        supportTerms: form.supportTerms.trim() || undefined,
         milestones: [
           {
-            title: form.milestoneTitle,
+            title: form.milestoneTitle.trim(),
             amount: Number(form.milestoneAmount || 0),
-            dueDate: form.milestoneDueDate ? new Date(form.milestoneDueDate).toISOString() : null,
+            dueDate: dueIso,
           },
         ],
       });

@@ -54,7 +54,9 @@ export function ProposalsPage() {
     scopeText: '',
     exclusionsText: '',
     deliverableTitle: 'Milestone Deliverable',
+    deliverableDescription: '',
     deliverableCriteria: 'Client UAT sign-off',
+    extraDeliverables: [],
     timelineDays: 30,
     model: 'fixed',
     amount: 75000,
@@ -69,7 +71,10 @@ export function ProposalsPage() {
     const params = statusFilter ? { status: statusFilter } : {};
     proposalsApi
       .list(params)
-      .then((res) => setProposals(res.data?.proposals || res.data || []))
+      .then((res) => {
+        const list = res.data?.proposals ?? res.data;
+        setProposals(Array.isArray(list) ? list : []);
+      })
       .catch((err) => toast.error('Failed to load proposals', extractApiError(err)))
       .finally(() => setLoading(false));
   };
@@ -77,8 +82,8 @@ export function ProposalsPage() {
   useEffect(() => {
     load();
     if (isStaff) {
-      clientsApi.list().then((res) => setClients(res.data?.clients || [])).catch(() => {});
-      publicApi.getServices().then((res) => setServices(res.data?.services || [])).catch(() => {});
+      clientsApi.list({ limit: 50 }).then((res) => setClients(Array.isArray(res.data?.clients) ? res.data.clients : [])).catch(() => {});
+      publicApi.getServices().then((res) => setServices(Array.isArray(res.data?.services) ? res.data.services : [])).catch(() => {});
     }
   }, [statusFilter]);
 
@@ -93,7 +98,9 @@ export function ProposalsPage() {
       scopeText: '',
       exclusionsText: '',
       deliverableTitle: '',
+      deliverableDescription: '',
       deliverableCriteria: '',
+      extraDeliverables: [],
       timelineDays: 30,
       model: 'fixed',
       amount: '',
@@ -116,10 +123,16 @@ export function ProposalsPage() {
         scopeText: (full.scope || []).join('\n'),
         exclusionsText: (full.exclusions || []).join('\n'),
         deliverableTitle: full.deliverables?.[0]?.title || 'Milestone Deliverable',
+        deliverableDescription: full.deliverables?.[0]?.description || '',
         deliverableCriteria: full.deliverables?.[0]?.acceptanceCriteria || '',
-        timelineDays: full.timelineDays || 30,
+        extraDeliverables: (full.deliverables || []).slice(1).map((d) => ({
+          title: d.title,
+          ...(d.description ? { description: d.description } : {}),
+          ...(d.acceptanceCriteria ? { acceptanceCriteria: d.acceptanceCriteria } : {}),
+        })),
+        timelineDays: full.timelineDays ?? 30,
         model: full.commercials?.model || 'fixed',
-        amount: full.commercials?.amount || 0,
+        amount: full.commercials?.amount ?? 0,
         taxPercent: full.commercials?.taxPercent ?? 18,
       });
       setBuilderOpen(true);
@@ -141,28 +154,57 @@ export function ProposalsPage() {
       .map((s) => s.trim())
       .filter(Boolean);
 
+    if (builderMode === 'create' && !form.clientId) {
+      toast.error('Select client', 'Choose a client organisation for this proposal.');
+      return;
+    }
     if (!form.services.length) {
       toast.error('Select service', 'Choose at least one active service vertical.');
       return;
     }
+    if (form.title.trim().length < 3 || form.brief.trim().length < 10) {
+      toast.error('Incomplete details', 'Title (min 3 chars) and executive brief (min 10 chars) are required.');
+      return;
+    }
+
+    const parsedDays = form.timelineDays === '' || form.timelineDays === null ? undefined : Number(form.timelineDays);
+    if (parsedDays !== undefined && (!Number.isFinite(parsedDays) || parsedDays < 1 || parsedDays > 1095)) {
+      toast.error('Invalid timeline', 'Timeline days must be between 1 and 1095.');
+      return;
+    }
+
+    const parsedAmount = Number(form.amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
+      toast.error('Invalid amount', 'Enter a valid non-negative amount.');
+      return;
+    }
+
+    const parsedTax = form.taxPercent === '' || form.taxPercent === null || form.taxPercent === undefined
+      ? 18
+      : Number(form.taxPercent);
+    if (!Number.isFinite(parsedTax) || parsedTax < 0 || parsedTax > 100) {
+      toast.error('Invalid tax percentage', 'GST % must be between 0 and 100.');
+      return;
+    }
+
+    const primaryDeliverable = {
+      title: form.deliverableTitle.trim() || 'Deliverable',
+      ...(form.deliverableDescription?.trim() ? { description: form.deliverableDescription.trim() } : {}),
+      ...(form.deliverableCriteria?.trim() ? { acceptanceCriteria: form.deliverableCriteria.trim() } : {}),
+    };
 
     const payload = {
-      title: form.title,
-      brief: form.brief,
+      title: form.title.trim(),
+      brief: form.brief.trim(),
       scope: scopeLines.length ? scopeLines : ['Project scope as agreed'],
-      exclusions,
-      deliverables: [
-        {
-          title: form.deliverableTitle || 'Deliverable',
-          acceptanceCriteria: form.deliverableCriteria || undefined,
-        },
-      ],
-      timelineDays: Number(form.timelineDays),
+      ...(exclusions.length ? { exclusions } : builderMode !== 'create' ? { exclusions: [] } : {}),
+      deliverables: [primaryDeliverable, ...(form.extraDeliverables || [])],
+      ...(parsedDays !== undefined ? { timelineDays: parsedDays } : {}),
       commercials: {
         model: form.model,
         currency: 'INR',
-        amount: Number(form.amount || 0),
-        taxPercent: Number(form.taxPercent || 18),
+        amount: parsedAmount,
+        taxPercent: parsedTax,
       },
     };
 
@@ -183,9 +225,20 @@ export function ProposalsPage() {
         savedProposal = res?.data?.proposal;
       }
 
+      if (savedProposal?._id) {
+        setTargetId(savedProposal._id);
+        setBuilderMode('edit');
+      }
+
       if (sendImmediately && savedProposal?._id) {
-        await proposalsApi.send(savedProposal._id);
-        toast.success('Proposal saved & sent to client');
+        try {
+          await proposalsApi.send(savedProposal._id);
+          toast.success('Proposal saved & sent to client');
+        } catch (sendErr) {
+          toast.error('Saved as draft, send failed', extractApiError(sendErr));
+          load();
+          return;
+        }
       } else {
         toast.success(
           builderMode === 'create'
@@ -253,7 +306,7 @@ export function ProposalsPage() {
               className="rounded-lg border border-surface-border bg-white px-3 py-1.5 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
             >
               <option value="">All Statuses</option>
-              <option value="draft">Draft</option>
+              {!isClient && <option value="draft">Draft</option>}
               <option value="sent">Sent</option>
               <option value="approved">Approved</option>
               <option value="revision_requested">Revision Requested</option>
@@ -423,9 +476,9 @@ export function ProposalsPage() {
               <option value="per_hire">Per Hire</option>
               <option value="hourly">Hourly</option>
             </Select>
-            <Input label="Amount (INR)" type="number" min={0} required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-            <Input label="GST %" type="number" min={0} max={100} value={form.taxPercent} onChange={(e) => setForm({ ...form, taxPercent: e.target.value })} />
-            <Input label="Days" type="number" min={1} value={form.timelineDays} onChange={(e) => setForm({ ...form, timelineDays: e.target.value })} />
+            <Input label="Amount (INR)" type="number" min={0} step="any" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+            <Input label="GST %" type="number" min={0} max={100} step="any" value={form.taxPercent} onChange={(e) => setForm({ ...form, taxPercent: e.target.value })} />
+            <Input label="Days *" type="number" min={1} max={1095} required value={form.timelineDays} onChange={(e) => setForm({ ...form, timelineDays: e.target.value })} />
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 pt-1">
@@ -545,20 +598,25 @@ export function ProposalsPage() {
 
       <Modal
         open={Boolean(respondTarget)}
-        onClose={() => setRespondTarget(null)}
+        onClose={() => {
+          setRespondTarget(null);
+          setClientNotes('');
+        }}
         title={respondTarget?.decision === 'reject' ? 'Reject Proposal' : 'Request Proposal Revision'}
       >
         {respondTarget && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              handleClientDecision(respondTarget.id, respondTarget.decision, clientNotes);
+              handleClientDecision(respondTarget.id, respondTarget.decision, clientNotes.trim());
             }}
             className="space-y-4"
           >
             <Textarea
               label="Notes / Feedback *"
               required
+              minLength={2}
+              maxLength={1500}
               value={clientNotes}
               onChange={(e) => setClientNotes(e.target.value)}
             />

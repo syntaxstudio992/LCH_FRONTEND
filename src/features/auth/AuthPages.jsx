@@ -307,10 +307,17 @@ export function SignupPage() {
     e.preventDefault();
     const cleanFullName = sanitizeText(form.fullName, 120);
     const cleanEmail = String(form.email || '').trim().toLowerCase();
+    const cleanCity = sanitizeText(form.city, 100);
+    const cleanState = sanitizeText(form.state, 100);
+    const cleanCountry = sanitizeText(form.country, 100);
     const phoneCheck = validatePhoneNumber(form.phone, { required: true });
 
     if (cleanFullName.length < 2 || !isValidEmail(cleanEmail)) {
       toast.error('Invalid registration fields', 'Verify your name and work email address.');
+      return;
+    }
+    if (cleanCity.length < 2 || cleanState.length < 2 || cleanCountry.length < 2) {
+      toast.error('Location required', 'City, state, and country must each be at least 2 characters.');
       return;
     }
     if (!phoneCheck.valid) {
@@ -334,9 +341,9 @@ export function SignupPage() {
         email: cleanEmail,
         phone: cleanPhone,
         companyName: sanitizeText(form.companyName, 180) || undefined,
-        city: sanitizeText(form.city, 100),
-        state: sanitizeText(form.state, 100),
-        country: sanitizeText(form.country, 100),
+        city: cleanCity,
+        state: cleanState,
+        country: cleanCountry,
         address: sanitizeText(form.address, 350) || undefined,
         referralSource: sanitizeText(form.referralSource, 150) || undefined,
       };
@@ -463,9 +470,19 @@ export function VerifyEmailPage() {
 
   const handleVerify = async (e) => {
     e.preventDefault();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanOtp = otp.trim();
+    if (!isValidEmail(cleanEmail)) {
+      toast.error('Invalid email', 'Enter the email address used during signup.');
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      toast.error('Invalid OTP', 'Enter the 6-digit verification code.');
+      return;
+    }
     setLoading(true);
     try {
-      await authApi.verifyEmail({ email, otp });
+      await authApi.verifyEmail({ email: cleanEmail, otp: cleanOtp });
       toast.success('Email verified', 'You can now sign in to your account.');
       navigate('/login');
     } catch (err) {
@@ -476,8 +493,13 @@ export function VerifyEmailPage() {
   };
 
   const handleResend = async () => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      toast.error('Email required', 'Enter your account email before requesting a new OTP.');
+      return;
+    }
     try {
-      await authApi.resendVerification({ email });
+      await authApi.resendVerification({ email: cleanEmail });
       toast.info('OTP Resent', 'If the account exists, a new 6-digit code has been emailed.');
     } catch (err) {
       toast.error('Could not resend', extractApiError(err));
@@ -485,7 +507,7 @@ export function VerifyEmailPage() {
   };
 
   return (
-    <AuthShell title="Verify your email" subtitle="Enter the 6-digit OTP sent to your inbox (15-minute expiry).">
+    <AuthShell title="Verify your email" subtitle="Enter the 6-digit OTP sent to your inbox (5-minute expiry).">
       <form onSubmit={handleVerify} className="space-y-4">
         <Input label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Input
@@ -519,9 +541,15 @@ export function ForgotPasswordPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      toast.error('Invalid email', 'Enter your account work email address.');
+      return;
+    }
     setLoading(true);
     try {
-      await authApi.forgotPassword({ email });
+      await authApi.forgotPassword({ email: cleanEmail });
+      setEmail(cleanEmail);
       setSent(true);
       toast.success('Reset link sent', 'Check your inbox if an active account matches that email.');
     } catch (err) {
@@ -662,6 +690,24 @@ export function ResetPasswordPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const cleanToken = token.trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanOtp = otp.trim();
+    if (mode === 'token') {
+      if (cleanToken.length < 20) {
+        toast.error('Invalid reset token', 'Reset token must be at least 20 characters.');
+        return;
+      }
+    } else {
+      if (!isValidEmail(cleanEmail)) {
+        toast.error('Invalid email', 'Enter your account email address.');
+        return;
+      }
+      if (!/^\d{6}$/.test(cleanOtp)) {
+        toast.error('Invalid OTP', 'Enter the 6-digit verification code.');
+        return;
+      }
+    }
     if (!isStrongPassword(password)) {
       toast.error('Weak password', 'Use 6+ chars with uppercase, lowercase, number, and symbol.');
       return;
@@ -674,8 +720,8 @@ export function ResetPasswordPage() {
     try {
       const payload =
         mode === 'token'
-          ? { token: token.trim(), password }
-          : { email: String(email || '').trim().toLowerCase(), otp: otp.trim(), password };
+          ? { token: cleanToken, password }
+          : { email: cleanEmail, otp: cleanOtp, password };
       const res = await authApi.resetPassword(payload);
       toast.success('Password updated', res?.message || 'Sign in with your new password.');
       navigate('/login');
