@@ -43,18 +43,14 @@ export function CommandPalette({ variant = 'default', className = '' }) {
   }, []);
 
   const isAdmin = user?.role === ROLES.ADMIN;
-  const canSeeProposals = user && !isAdmin && (INTERNAL_ROLES.includes(user.role) || user.role === ROLES.CLIENT);
-  const canSeeInvoices = user && !isAdmin && user.role === ROLES.CLIENT;
+  const canSeeProposals = user && (INTERNAL_ROLES.includes(user.role) || user.role === ROLES.CLIENT);
+  const canSeeInvoices = user && (isAdmin || user.role === ROLES.CLIENT);
 
   const actions = [
-    ...(!isAdmin
-      ? [
-          { label: 'Overview', group: isPortal ? 'Workspace' : 'Public', icon: Compass, run: () => navigate(isPortal ? '/app/overview' : '/') },
-          { label: 'Explore Service Verticals', group: isPortal ? 'Workspace' : 'Public', icon: Layers, run: () => navigate(isPortal ? '/app/explore-services' : '/services') },
-          { label: 'About LCH & Operating Model', group: isPortal ? 'Workspace' : 'Public', icon: Info, run: () => navigate(isPortal ? '/app/about' : '/about') },
-          { label: 'Start a Conversation (Inquiry)', group: isPortal ? 'Workspace' : 'Public', icon: MessageSquarePlus, run: () => navigate(isPortal ? '/app/conversation' : '/contact') },
-        ]
-      : []),
+    { label: 'Overview', group: isPortal ? 'Workspace' : 'Public', icon: Compass, run: () => navigate(isPortal ? '/app/overview' : '/') },
+    { label: 'Explore Service Verticals', group: isPortal ? 'Workspace' : 'Public', icon: Layers, run: () => navigate(isPortal ? '/app/explore-services' : '/services') },
+    { label: 'About LCH & Operating Model', group: isPortal ? 'Workspace' : 'Public', icon: Info, run: () => navigate(isPortal ? '/app/about' : '/about') },
+    { label: 'Start a Conversation (Inquiry)', group: isPortal ? 'Workspace' : 'Public', icon: MessageSquarePlus, run: () => navigate(isPortal ? '/app/conversation' : '/contact') },
     ...(user
       ? [
           { label: 'Open Executive Dashboard', group: 'Workspace', icon: LayoutDashboard, run: () => navigate('/app') },
@@ -70,9 +66,7 @@ export function CommandPalette({ variant = 'default', className = '' }) {
           ...(canSeeProposals
             ? [{ label: 'View Proposals & Approvals', group: 'Workspace', icon: FileText, run: () => navigate('/app/proposals') }]
             : []),
-          ...(!isAdmin
-            ? [{ label: 'Active Projects & Milestones', group: 'Workspace', icon: FolderKanban, run: () => navigate('/app/projects') }]
-            : []),
+          { label: 'Active Projects & Milestones', group: 'Workspace', icon: FolderKanban, run: () => navigate('/app/projects') },
           ...(canSeeInvoices
             ? [{ label: 'Invoices & Billing', group: 'Workspace', icon: Receipt, run: () => navigate('/app/invoices') }]
             : []),

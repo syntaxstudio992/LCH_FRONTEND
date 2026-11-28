@@ -127,20 +127,20 @@ export function AppShell() {
       label: 'Core Workspace',
       items: [
         { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true, show: true },
-        { to: '/app/proposals', label: 'Proposals', icon: FileText, show: !isAdmin && (isInternal || isClientOrg) },
-        { to: '/app/projects', label: 'Projects', icon: FolderKanban, show: !isAdmin },
-        { to: '/app/tickets', label: 'Support Tickets', icon: LifeBuoy, show: !isAdmin && (role === ROLES.DELIVERY_LEAD || isClientOrg) },
-        { to: '/app/invoices', label: 'Invoices', icon: Receipt, show: !isAdmin && isClientOrg },
+        { to: '/app/proposals', label: 'Proposals', icon: FileText, show: isInternal || isClientOrg },
+        { to: '/app/projects', label: 'Projects', icon: FolderKanban, show: true },
+        { to: '/app/tickets', label: 'Support Tickets', icon: LifeBuoy, show: isAdmin || role === ROLES.DELIVERY_LEAD || isClientOrg },
+        { to: '/app/invoices', label: 'Invoices', icon: Receipt, show: isAdmin || isClientOrg },
         { to: '/app/clients', label: 'My Organisation', icon: Building2, show: isClientOrg },
       ],
     },
     {
       label: 'Services & Company',
       items: [
-        { to: '/app/overview', label: 'Overview', icon: Compass, show: !isAdmin },
-        { to: '/app/explore-services', label: 'Services', icon: Layers, show: !isAdmin },
-        { to: '/app/about', label: 'About & Model', icon: Info, show: !isAdmin },
-        { to: '/app/conversation', label: 'Start a Conversation', icon: MessageSquarePlus, accent: true, show: !isAdmin },
+        { to: '/app/overview', label: 'Overview', icon: Compass, show: true },
+        { to: '/app/explore-services', label: 'Services', icon: Layers, show: true },
+        { to: '/app/about', label: 'About & Model', icon: Info, show: true },
+        { to: '/app/conversation', label: 'Start a Conversation', icon: MessageSquarePlus, accent: true, show: true },
       ],
     },
     {
