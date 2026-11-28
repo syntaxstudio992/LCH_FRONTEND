@@ -12,6 +12,22 @@ const AuthContext = createContext(null);
 
 let activeHydrationPromise = null;
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function isTransientAuthError(err) {
+  const status = err?.response?.status;
+  return !status || status === 408 || status === 429 || status >= 500;
+}
+
+async function tryRefreshWithScope(scope) {
+  const res = await refreshAccessToken(scope);
+  if (res?.data?.user) {
+    return res.data.user;
+  }
+  const meRes = scope === 'admin' ? await adminAuthApi.me() : await authApi.me();
+  return meRes.data?.user || meRes.data || null;
+}
+
 async function restoreSessionOnce() {
   if (getAccessToken()) {
     const scope = getAuthScope();
@@ -19,13 +35,42 @@ async function restoreSessionOnce() {
     return res.data?.user || res.data || null;
   }
 
-  const refreshRes = await refreshAccessToken();
-  if (refreshRes?.data?.user) {
-    return refreshRes.data.user;
+  const primaryScope = getAuthScope();
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await tryRefreshWithScope(primaryScope);
+    } catch (err) {
+      const status = err?.response?.status;
+
+      // On auth failure on stored scope, check whether an active session cookie exists in the alternate portal scope
+      if (status === 401 && attempt === 1) {
+        const alternateScope = primaryScope === 'admin' ? 'user' : 'admin';
+        try {
+          return await tryRefreshWithScope(alternateScope);
+        } catch (altErr) {
+          const altStatus = altErr?.response?.status;
+          if (altStatus === 401 || altStatus === 403) {
+            throw err;
+          }
+          if (isTransientAuthError(altErr) && attempt < maxAttempts) {
+            await sleep(750 * attempt);
+            continue;
+          }
+          throw altErr;
+        }
+      }
+
+      if (isTransientAuthError(err) && attempt < maxAttempts) {
+        await sleep(750 * attempt);
+        continue;
+      }
+
+      throw err;
+    }
   }
-  const scope = getAuthScope();
-  const res = scope === 'admin' ? await adminAuthApi.me() : await authApi.me();
-  return res.data?.user || res.data || null;
+  return null;
 }
 
 export function AuthProvider({ children }) {
@@ -48,12 +93,10 @@ export function AuthProvider({ children }) {
       setUser(resolvedUser);
     } catch (err) {
       const status = err?.response?.status;
-      if (status === 401 || status === 403 || !status) {
-        if (status === 401 || status === 403) {
-          setAuthSession(null, 'user');
-        }
-        setUser(null);
+      if (status === 401 || status === 403) {
+        setAuthSession(null);
       }
+      setUser(null);
     } finally {
       setLoading(false);
     }
@@ -83,12 +126,12 @@ export function AuthProvider({ children }) {
       else await authApi.logout();
     } catch {
     }
-    setAuthSession(null, 'user');
+    setAuthSession(null);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, setUser }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, setUser, refreshSession: hydrate }}>
       {children}
     </AuthContext.Provider>
   );

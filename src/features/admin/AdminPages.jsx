@@ -19,6 +19,7 @@ import {
   Globe,
   SlidersHorizontal,
   FileText,
+  RefreshCw,
 } from 'lucide-react';
 import {
   adminApi,
@@ -39,8 +40,8 @@ import {
   isSafeHttpUrl,
   isStrongPassword,
   isValidEmail,
-  isValidPhone,
   sanitizeText,
+  validatePhoneNumber,
   validateUploadFile,
 } from '../../utils/security';
 import {
@@ -51,6 +52,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  PhoneInput,
   Select,
   StatusBadge,
   TableSkeleton,
@@ -104,6 +106,12 @@ export function AdminUsersPage() {
   useEffect(() => {
     load(page);
   }, [page, roleFilter, statusFilter]);
+
+  useEffect(() => {
+    const onRefresh = () => load(page);
+    window.addEventListener('lch:admin-refresh', onRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onRefresh);
+  });
 
   useEffect(() => {
     clientsApi
@@ -214,13 +222,13 @@ export function AdminUsersPage() {
     e.preventDefault();
     const name = sanitizeText(inviteForm.name, 120);
     const email = String(inviteForm.email || '').trim().toLowerCase();
-    const phone = sanitizeText(inviteForm.phone, 30);
+    const phoneCheck = validatePhoneNumber(inviteForm.phone, { required: false });
     if (name.length < 2 || !isValidEmail(email)) {
       toast.error('Invalid invite details', 'Provide a valid name and email address.');
       return;
     }
-    if (phone && !isValidPhone(phone)) {
-      toast.error('Invalid phone number', 'Enter a valid 7–15 digit phone number.');
+    if (!phoneCheck.valid) {
+      toast.error('Invalid phone number', phoneCheck.error);
       return;
     }
     if (inviteForm.role === 'client' && !inviteForm.clientId) {
@@ -232,7 +240,7 @@ export function AdminUsersPage() {
         name,
         email,
         role: inviteForm.role,
-        phone: phone || undefined,
+        phone: phoneCheck.normalized || undefined,
         clientId: inviteForm.role === 'client' ? inviteForm.clientId : null,
       });
       toast.success('Invitation sent', '48-hour onboarding link dispatched.');
@@ -279,6 +287,9 @@ export function AdminUsersPage() {
         description="Invite staff or client users, inspect 360-degree user records, manage avatars, and broadcast announcements."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={() => load(page)} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </Button>
             <Button variant="secondary" size="sm" onClick={() => setBroadcastOpen(true)}>
               <Megaphone className="h-4 w-4" /> Broadcast
             </Button>
@@ -534,7 +545,7 @@ export function AdminUsersPage() {
           <Input label="Full Name *" required value={inviteForm.name} onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Email *" type="email" required value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} />
-            <Input label="Phone (Optional)" value={inviteForm.phone} onChange={(e) => setInviteForm({ ...inviteForm, phone: e.target.value })} />
+            <PhoneInput label="Phone (Optional)" value={inviteForm.phone} onChange={(e) => setInviteForm({ ...inviteForm, phone: e.target.value })} />
           </div>
           <Select label="Role *" value={inviteForm.role} onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}>
             <option value="delivery_lead">Delivery Lead</option>
@@ -649,6 +660,7 @@ export function AdminSettingsPage() {
   });
   const [savingCms, setSavingCms] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const hydrateCms = (wc) => {
     if (!wc) return;
@@ -687,6 +699,7 @@ export function AdminSettingsPage() {
   };
 
   const loadAll = () => {
+    setRefreshing(true);
     Promise.all([adminApi.getContent(), adminApi.getSettings()])
       .then(([cmsRes, setRes]) => {
         hydrateCms(cmsRes.data?.websiteContent);
@@ -713,17 +726,29 @@ export function AdminSettingsPage() {
           });
         }
       })
-      .catch((err) => toast.error('Failed to load settings', extractApiError(err)));
+      .catch((err) => toast.error('Failed to load settings', extractApiError(err)))
+      .finally(() => setRefreshing(false));
   };
 
   useEffect(() => {
     loadAll();
   }, []);
 
+  useEffect(() => {
+    const onRefresh = () => loadAll();
+    window.addEventListener('lch:admin-refresh', onRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onRefresh);
+  }, []);
+
   const handleSaveSettings = async (e) => {
     e.preventDefault();
     if (settings.canonicalBaseUrl && !isSafeHttpUrl(settings.canonicalBaseUrl)) {
       toast.error('Invalid Canonical URL', 'Enter a valid HTTPS URL.');
+      return;
+    }
+    const phoneCheck = validatePhoneNumber(settings.contactPhone, { required: false });
+    if (!phoneCheck.valid) {
+      toast.error('Invalid Public Contact Phone', phoneCheck.error);
       return;
     }
     setSavingSettings(true);
@@ -737,7 +762,7 @@ export function AdminSettingsPage() {
         partnerStatusNote: settings.partnerStatusNote,
         publicContact: {
           email: settings.contactEmail || null,
-          phone: settings.contactPhone || null,
+          phone: phoneCheck.normalized || null,
           officeAddress: settings.officeAddress || null,
           inquiryOnlyMode: Boolean(settings.inquiryOnlyMode),
         },
@@ -823,6 +848,11 @@ export function AdminSettingsPage() {
         badge="ADMIN CMS & SETTINGS"
         title="Site Settings & Public Content"
         description="Manage global company settings, disclaimers, SEO metadata, hero/about copy, FAQs, portfolio, and testimonials."
+        actions={
+          <Button variant="secondary" size="sm" onClick={loadAll} disabled={refreshing}>
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
+          </Button>
+        }
       />
 
       <div className="mb-6 flex flex-wrap gap-2 border-b border-surface-border pb-3 dark:border-white/10">
@@ -863,7 +893,7 @@ export function AdminSettingsPage() {
 
             <div className="grid gap-4 sm:grid-cols-3">
               <Input label="Public Contact Email" type="email" value={settings.contactEmail} onChange={(e) => setSettings({ ...settings, contactEmail: e.target.value })} />
-              <Input label="Public Contact Phone" value={settings.contactPhone} onChange={(e) => setSettings({ ...settings, contactPhone: e.target.value })} />
+              <PhoneInput label="Public Contact Phone" value={settings.contactPhone} onChange={(e) => setSettings({ ...settings, contactPhone: e.target.value })} />
               <Input label="Office Address" value={settings.officeAddress} onChange={(e) => setSettings({ ...settings, officeAddress: e.target.value })} />
             </div>
 
@@ -1096,7 +1126,7 @@ export function AdminAuditLogsPage() {
   const [entityType, setEntityType] = useState('');
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadLogs = () => {
     setLoading(true);
     const params = { page, limit: 25 };
     if (entityType) params.entityType = entityType;
@@ -1109,7 +1139,17 @@ export function AdminAuditLogsPage() {
       })
       .catch((err) => toast.error('Failed to load audit logs', extractApiError(err)))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadLogs();
   }, [page, entityType]);
+
+  useEffect(() => {
+    const onRefresh = () => loadLogs();
+    window.addEventListener('lch:admin-refresh', onRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onRefresh);
+  });
 
   return (
     <div>
@@ -1118,24 +1158,29 @@ export function AdminAuditLogsPage() {
         title="Audit Logs"
         description="Immutable trail of administrative, billing, and delivery actions."
         actions={
-          <select
-            value={entityType}
-            onChange={(e) => {
-              setEntityType(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-lg border border-surface-border bg-white px-3 py-1.5 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
-          >
-            <option value="">All Entities</option>
-            <option value="User">User</option>
-            <option value="Client">Client</option>
-            <option value="Inquiry">Inquiry</option>
-            <option value="Proposal">Proposal</option>
-            <option value="Project">Project</option>
-            <option value="Invoice">Invoice</option>
-            <option value="Service">Service</option>
-            <option value="SiteSetting">SiteSetting</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={loadLogs} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </Button>
+            <select
+              value={entityType}
+              onChange={(e) => {
+                setEntityType(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-surface-border bg-white px-3 py-1.5 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+            >
+              <option value="">All Entities</option>
+              <option value="User">User</option>
+              <option value="Client">Client</option>
+              <option value="Inquiry">Inquiry</option>
+              <option value="Proposal">Proposal</option>
+              <option value="Project">Project</option>
+              <option value="Invoice">Invoice</option>
+              <option value="Service">Service</option>
+              <option value="SiteSetting">SiteSetting</option>
+            </select>
+          </div>
         }
       />
       {loading ? (
@@ -1333,9 +1378,14 @@ export function ProfilePage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const phoneCheck = validatePhoneNumber(form.phone, { required: false });
+    if (!phoneCheck.valid) {
+      toast.error('Invalid phone number', phoneCheck.error);
+      return;
+    }
     const payload = {
       name: sanitizeText(form.name, 120),
-      phone: sanitizeText(form.phone, 20) || undefined,
+      phone: phoneCheck.normalized || undefined,
       city: sanitizeText(form.city, 100) || undefined,
       state: sanitizeText(form.state, 100) || undefined,
       country: sanitizeText(form.country, 100) || undefined,
@@ -1354,10 +1404,6 @@ export function ProfilePage() {
       payload.website = form.website.trim();
       payload.gstin = sanitizeText(form.gstin, 20);
       payload.industryNote = sanitizeText(form.industryNote, 500);
-    }
-    if (payload.phone && !isValidPhone(payload.phone)) {
-      toast.error('Invalid phone number', 'Enter a valid 7-15 digit phone number.');
-      return;
     }
     if (form.linkedin && !isSafeHttpUrl(form.linkedin)) {
       toast.error('Invalid LinkedIn URL', 'Use a valid https:// LinkedIn profile URL.');
@@ -1558,7 +1604,7 @@ export function ProfilePage() {
           <form onSubmit={handleSave} className="space-y-3.5">
             <div className="grid gap-3 sm:grid-cols-2">
               <Input label="Full Name *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              <Input label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <PhoneInput label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               <Input label="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
               <Input label="State" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
             </div>

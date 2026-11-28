@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FolderKanban,
@@ -15,6 +15,7 @@ import {
   Bell,
   CheckCircle2,
   Download,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
@@ -34,7 +35,7 @@ export function DashboardPage() {
   const isInternal = INTERNAL_ROLES.includes(user?.role);
   const isClient = user?.role === ROLES.CLIENT;
   const isClientOrUser = isClient || user?.role === ROLES.USER;
-  const canSeeProposals = isInternal || isClient;
+  const canSeeProposals = !isAdmin && (isInternal || isClient);
 
   const [adminData, setAdminData] = useState(null);
   const [summary, setSummary] = useState(null);
@@ -44,11 +45,11 @@ export function DashboardPage() {
   const [myInquiries, setMyInquiries] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const loadDashboard = () => {
+  const loadDashboard = useCallback(() => {
     setLoading(true);
     const reqs = [
       isAdmin ? adminApi.dashboard() : reportsApi.mySummary(),
-      projectsApi.list({ limit: 5 }),
+      !isAdmin ? projectsApi.list({ limit: 5 }).catch(() => null) : Promise.resolve(null),
       canSeeProposals ? proposalsApi.list({ limit: 5 }).catch(() => null) : Promise.resolve(null),
       isClientOrUser ? publicApi.getServices().catch(() => null) : Promise.resolve(null),
       isClientOrUser ? usersApi.getMyInquiries({ limit: 5 }).catch(() => null) : Promise.resolve(null),
@@ -61,7 +62,9 @@ export function DashboardPage() {
         } else {
           setSummary(firstRes?.data || null);
         }
-        setProjects(projRes?.data?.projects || projRes?.data || []);
+        if (projRes) {
+          setProjects(projRes?.data?.projects || projRes?.data || []);
+        }
         if (propRes) {
           setProposals(propRes?.data?.proposals || propRes?.data || []);
         }
@@ -74,11 +77,17 @@ export function DashboardPage() {
       })
       .catch((err) => toast.error('Dashboard sync warning', extractApiError(err)))
       .finally(() => setLoading(false));
-  };
+  }, [isAdmin, isClientOrUser, canSeeProposals]);
 
   useEffect(() => {
     loadDashboard();
-  }, [isAdmin, isClientOrUser, canSeeProposals]);
+  }, [loadDashboard]);
+
+  useEffect(() => {
+    const onAdminRefresh = () => loadDashboard();
+    window.addEventListener('lch:admin-refresh', onAdminRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onAdminRefresh);
+  }, [loadDashboard]);
 
   const handleQuickApproveProposal = async (prpId) => {
     try {
@@ -99,10 +108,10 @@ export function DashboardPage() {
 
   const kpis = isAdmin
     ? [
-        { label: 'Active Projects', value: sumByStatus(adminData?.projects?.byStatus), icon: FolderKanban, to: '/app/projects', accent: 'text-brand-cyan' },
+        { label: 'Total Users', value: adminData?.users?.total ?? 0, icon: Users, to: '/app/admin/users', accent: 'text-brand-cyan' },
         { label: 'Total Inquiries', value: sumByStatus(adminData?.inquiries?.byStatus), icon: Inbox, to: '/app/inquiries', accent: 'text-amber-500' },
         { label: 'Active Clients', value: adminData?.clients?.total ?? 0, icon: Users, to: '/app/clients', accent: 'text-emerald-500' },
-        { label: 'Total Collected', value: adminData?.billing?.totalCollected ?? 0, icon: Receipt, to: '/app/invoices', accent: 'text-indigo-400', isMoney: true },
+        { label: 'Active Services', value: adminData?.services?.byActiveState?.find((s) => s._id === true)?.count ?? 0, icon: Layers, to: '/app/services', accent: 'text-indigo-400' },
       ]
     : user?.role === ROLES.SPECIALIST
     ? [
@@ -137,9 +146,13 @@ export function DashboardPage() {
       <PageHeader
         badge={`SIGNED IN AS ${user?.role?.replace('_', ' ').toUpperCase()}`}
         title={`Welcome back, ${user?.name?.split(' ')[0] || 'Partner'}`}
-        description="Real-time overview of proposals, milestones, and engagement activity across Lakshya Corporate Hub."
+        description={
+          isAdmin
+            ? 'Live administrative overview of users, client accounts, inquiries, and governance logs across Lakshya Corporate Hub.'
+            : 'Real-time overview of proposals, milestones, and engagement activity across Lakshya Corporate Hub.'
+        }
         actions={
-          isClientOrUser && (
+          isClientOrUser ? (
             <div className="flex flex-wrap items-center gap-2">
               <Link to="/app/explore-services">
                 <Button variant="secondary" size="sm">
@@ -152,6 +165,10 @@ export function DashboardPage() {
                 </Button>
               </Link>
             </div>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={loadDashboard} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </Button>
           )
         }
       />
@@ -246,10 +263,20 @@ export function DashboardPage() {
         <Card className="lg:col-span-2 p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">
-              {user?.role === ROLES.USER && projects.length === 0 ? 'My Submitted Inquiries' : 'Active Engagements'}
+              {isAdmin
+                ? 'Recent Registrations'
+                : user?.role === ROLES.USER && projects.length === 0
+                  ? 'My Submitted Inquiries'
+                  : 'Active Engagements'}
             </h2>
             <Link
-              to={user?.role === ROLES.USER && projects.length === 0 ? '/app/conversation' : '/app/projects'}
+              to={
+                isAdmin
+                  ? '/app/admin/users'
+                  : user?.role === ROLES.USER && projects.length === 0
+                    ? '/app/conversation'
+                    : '/app/projects'
+              }
               className="text-xs font-semibold text-brand-azure dark:text-brand-sky hover:underline"
             >
               View all
@@ -257,6 +284,33 @@ export function DashboardPage() {
           </div>
           {loading ? (
             <Skeleton className="h-44 w-full" />
+          ) : isAdmin ? (
+            (adminData?.recentRegistrations || []).length === 0 ? (
+              <div className="py-8 text-center">
+                <p className="text-sm text-slate-500 dark:text-slate-400">No recent user registrations recorded.</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-surface-border dark:divide-white/10">
+                {adminData.recentRegistrations.map((reg) => (
+                  <Link
+                    key={reg._id}
+                    to="/app/admin/users"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-3.5 hover:bg-surface-canvas/70 dark:hover:bg-white/5 -mx-2 px-2 rounded-xl transition"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-display text-sm font-bold text-obsidian-900 dark:text-white truncate">{reg.name}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {reg.email} • {formatDate(reg.createdAt)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <CodeBadge code={reg.role?.replace('_', ' ')} />
+                      <StatusBadge status={reg.accountStatus} />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )
           ) : user?.role === ROLES.USER && projects.length === 0 ? (
             myInquiries.length === 0 ? (
               <div className="py-8 text-center space-y-3">

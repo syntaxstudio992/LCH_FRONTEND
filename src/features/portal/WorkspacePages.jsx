@@ -26,7 +26,7 @@ import {
   VERTICALS,
 } from '../../utils/constants';
 import { formatDate } from '../../utils/formatters';
-import { isRenderableMedia, isValidEmail, isValidPhone, sanitizeText } from '../../utils/security';
+import { isRenderableMedia, isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
 import { SERVICE_CATALOG_META, STRATEGIC_OBJECTIVES, sortServicesList } from '../../data/serviceCatalogMeta';
 import {
   Button,
@@ -34,6 +34,7 @@ import {
   CodeBadge,
   Input,
   PageHeader,
+  PhoneInput,
   Select,
   Skeleton,
   StatusBadge,
@@ -620,13 +621,18 @@ export function WorkspaceConversationPage() {
     e.preventDefault();
     const cleanName = sanitizeText(form.name, 120);
     const cleanEmail = String(form.email || '').trim().toLowerCase();
-    const cleanPhone = sanitizeText(form.phone, 30);
+    const phoneCheck = validatePhoneNumber(form.phone, { required: true });
     const cleanMessage = sanitizeText(form.message, 2000);
 
-    if (cleanName.length < 2 || !isValidEmail(cleanEmail) || !isValidPhone(cleanPhone)) {
-      toast.error('Invalid contact details', 'Verify your name, work email, and phone number.');
+    if (cleanName.length < 2 || !isValidEmail(cleanEmail)) {
+      toast.error('Invalid contact details', 'Verify your name and work email address.');
       return;
     }
+    if (!phoneCheck.valid) {
+      toast.error('Invalid phone number', phoneCheck.error);
+      return;
+    }
+    const cleanPhone = phoneCheck.normalized;
     if (form.services.length === 0) {
       toast.error('Select at least one service', 'Choose one or more LCH service verticals.');
       return;
@@ -695,7 +701,7 @@ export function WorkspaceConversationPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Input label="Full Name *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
                 <Input label="Work Email *" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                <Input label="Phone Number *" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                <PhoneInput label="Phone Number *" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
                 <Input label="Organisation" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
               </div>
 

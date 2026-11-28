@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2, X } from 'lucide-react';
 import { formatStatusLabel, getInitials, getStatusStyle } from '../../utils/formatters';
-import { isSafeHttpUrl } from '../../utils/security';
+import { isSafeHttpUrl, sanitizePhoneInput, validatePhoneNumber } from '../../utils/security';
 import { EASE_OUT_EXPO } from '../motion/MotionPrimitives';
 
 export function Avatar({ src, name = '', size = 'md', rounded = 'rounded-xl', className = '' }) {
@@ -142,6 +142,56 @@ export function Input({ label, error, className = '', id, ...props }) {
       />
       {error && <p className="text-xs text-rose-500">{error}</p>}
     </div>
+  );
+}
+
+export function PhoneInput({
+  label = 'Phone Number',
+  value = '',
+  onChange,
+  required = false,
+  error,
+  placeholder = '9876543210 or +91 9876543210',
+  ...props
+}) {
+  const [touched, setTouched] = useState(false);
+  const validation = validatePhoneNumber(value, { required });
+  const showValidation = touched || String(value || '').trim().length > 0;
+  const computedError = error || (showValidation && !validation.valid ? validation.error : '');
+
+  const handlePhoneChange = (e) => {
+    const cleaned = sanitizePhoneInput(e.target.value);
+    if (onChange) {
+      onChange({
+        ...e,
+        target: {
+          ...e.target,
+          name: props.name || e.target?.name,
+          value: cleaned,
+        },
+      });
+    }
+  };
+
+  return (
+    <Input
+      label={label}
+      type="tel"
+      inputMode="tel"
+      autoComplete="tel"
+      maxLength={20}
+      placeholder={placeholder}
+      required={required}
+      value={value}
+      onChange={handlePhoneChange}
+      onBlur={(e) => {
+        setTouched(true);
+        props.onBlur?.(e);
+      }}
+      error={computedError}
+      aria-invalid={Boolean(computedError)}
+      {...props}
+    />
   );
 }
 

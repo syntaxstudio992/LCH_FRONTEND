@@ -3,7 +3,12 @@ import { env } from '../config/env';
 const CONTROL_CHARS_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const HTML_TAG_REGEX = /<[^>]*>/g;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_REGEX = /^\+?[0-9\s\-()]{7,20}$/;
+const PHONE_ALLOWED_CHARS_REGEX = /^\+?[0-9\s\-()]+$/;
+const INDIA_LOCAL_MOBILE_REGEX = /^[6-9]\d{9}$/;
+const INDIA_E164_REGEX = /^\+91[6-9]\d{9}$/;
+const US_CA_E164_REGEX = /^\+1[2-9]\d{2}[2-9]\d{6}$/;
+const INTL_E164_REGEX = /^\+[2-9]\d{7,13}$/;
+const REPEATED_DIGIT_REGEX = /^(\d)\1+$/;
 const STRONG_PW_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,128}$/;
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -31,10 +36,111 @@ export function isValidEmail(email) {
   return clean.length <= 180 && EMAIL_REGEX.test(clean);
 }
 
-export function isValidPhone(phone) {
+export function sanitizePhoneInput(value) {
+  const raw = String(value || '');
+  const hasLeadingPlus = raw.trimStart().startsWith('+');
+  let cleaned = raw.replace(/[^0-9\s\-()]/g, '');
+  if (hasLeadingPlus) {
+    cleaned = `+${cleaned}`;
+  }
+
+  const digitsOnly = cleaned.replace(/\D/g, '');
+  const maxDigits = hasLeadingPlus
+    ? digitsOnly.startsWith('91')
+      ? 12
+      : 14
+    : 10;
+
+  if (digitsOnly.length <= maxDigits) {
+    return cleaned.slice(0, 20);
+  }
+
+  let kept = 0;
+  let result = '';
+  for (const ch of cleaned) {
+    if (/\d/.test(ch)) {
+      if (kept >= maxDigits) continue;
+      kept += 1;
+    }
+    result += ch;
+  }
+  return result.slice(0, 20);
+}
+
+export function validatePhoneNumber(phone, { required = true } = {}) {
   const clean = String(phone || '').trim();
+  if (!clean) {
+    return required
+      ? { valid: false, normalized: '', error: 'Phone number is required.' }
+      : { valid: true, normalized: '', error: null };
+  }
+
+  if (!PHONE_ALLOWED_CHARS_REGEX.test(clean)) {
+    return {
+      valid: false,
+      normalized: '',
+      error: 'Use digits only, or an optional +country code (no letters or special symbols).',
+    };
+  }
+
   const digits = clean.replace(/\D/g, '');
-  return PHONE_REGEX.test(clean) && digits.length >= 7 && digits.length <= 15;
+  if (clean.startsWith('+')) {
+    const e164 = `+${digits}`;
+    if (e164.startsWith('+91')) {
+      const subscriber = digits.slice(2);
+      if (REPEATED_DIGIT_REGEX.test(subscriber) || !INDIA_E164_REGEX.test(e164)) {
+        return {
+          valid: false,
+          normalized: '',
+          error: 'With +91, enter exactly 10 mobile digits starting with 6–9 (e.g. +91 9876543210).',
+        };
+      }
+      return { valid: true, normalized: e164, error: null };
+    }
+
+    if (e164.startsWith('+1')) {
+      const subscriber = digits.slice(1);
+      if (REPEATED_DIGIT_REGEX.test(subscriber) || !US_CA_E164_REGEX.test(e164)) {
+        return {
+          valid: false,
+          normalized: '',
+          error: 'Enter a valid +1 country number (10 subscriber digits, e.g. +1 4155550199).',
+        };
+      }
+      return { valid: true, normalized: e164, error: null };
+    }
+
+    if (REPEATED_DIGIT_REGEX.test(digits) || !INTL_E164_REGEX.test(e164)) {
+      return {
+        valid: false,
+        normalized: '',
+        error: 'Enter a valid international E.164 phone number (+country code + 7–13 digits).',
+      };
+    }
+    return { valid: true, normalized: e164, error: null };
+  }
+
+  if (digits.length !== 10) {
+    return {
+      valid: false,
+      normalized: '',
+      error: 'Enter an exact 10-digit mobile number (e.g. 9876543210) or prefix with +country code.',
+    };
+  }
+
+  if (!INDIA_LOCAL_MOBILE_REGEX.test(digits) || REPEATED_DIGIT_REGEX.test(digits)) {
+    return {
+      valid: false,
+      normalized: '',
+      error: 'Enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.',
+    };
+  }
+
+  return { valid: true, normalized: digits, error: null };
+}
+
+export function isValidPhone(phone) {
+  return validatePhoneNumber(phone, { required: true }).valid;
 }
 
 export function isStrongPassword(password) {

@@ -13,14 +13,14 @@ import {
   User,
 } from 'lucide-react';
 import { LchLogo } from '../../components/brand/LchLogo';
-import { Button, Input } from '../../components/ui/Primitives';
+import { Button, Input, PhoneInput } from '../../components/ui/Primitives';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { ThemeToggle, useTheme } from '../../hooks/useTheme';
 import { authApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
 import { ROLES } from '../../utils/constants';
-import { isStrongPassword, isValidEmail, isValidPhone, sanitizeText } from '../../utils/security';
+import { isStrongPassword, isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
 
 const TRUST_POINTS = [
   { num: '01', title: 'Unified Engagement Hub', desc: 'Track proposals, active milestones, and invoices from a single portal.' },
@@ -309,12 +309,17 @@ export function SignupPage() {
     e.preventDefault();
     const cleanFullName = sanitizeText(form.fullName, 120);
     const cleanEmail = String(form.email || '').trim().toLowerCase();
-    const cleanPhone = sanitizeText(form.phone, 20);
+    const phoneCheck = validatePhoneNumber(form.phone, { required: true });
 
-    if (cleanFullName.length < 2 || !isValidEmail(cleanEmail) || !isValidPhone(cleanPhone)) {
-      toast.error('Invalid registration fields', 'Verify your name, work email, and 7–15 digit phone number.');
+    if (cleanFullName.length < 2 || !isValidEmail(cleanEmail)) {
+      toast.error('Invalid registration fields', 'Verify your name and work email address.');
       return;
     }
+    if (!phoneCheck.valid) {
+      toast.error('Invalid phone number', phoneCheck.error);
+      return;
+    }
+    const cleanPhone = phoneCheck.normalized;
     if (!isStrongPassword(form.password)) {
       toast.error('Weak password', 'Use 10+ chars with uppercase, lowercase, number, and symbol.');
       return;
@@ -395,7 +400,7 @@ export function SignupPage() {
             value={form.fullName}
             onChange={(e) => setForm({ ...form, fullName: e.target.value })}
           />
-          <Input
+          <PhoneInput
             label="Phone *"
             required
             value={form.phone}

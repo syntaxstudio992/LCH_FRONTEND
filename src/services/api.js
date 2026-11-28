@@ -17,9 +17,11 @@ if (typeof window !== 'undefined') {
   sessionStorage.removeItem('lch_auth_scope');
 }
 
-export function setAuthSession(token, scope = 'user') {
+export function setAuthSession(token, scope) {
   accessToken = token || null;
-  authScope = scope === 'admin' ? 'admin' : 'user';
+  if (scope === 'admin' || scope === 'user') {
+    authScope = scope;
+  }
   if (typeof window === 'undefined') return;
   if (token) {
     localStorage.setItem('lch_has_session', '1');
@@ -78,26 +80,28 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-let refreshPromise = null;
+const refreshPromises = { user: null, admin: null };
 
-export async function refreshAccessToken() {
-  if (!refreshPromise) {
-    const refreshUrl = authScope === 'admin' ? '/admin/auth/refresh' : '/auth/refresh';
-    refreshPromise = axios
+export async function refreshAccessToken(explicitScope) {
+  const targetScope = explicitScope === 'admin' || explicitScope === 'user' ? explicitScope : authScope;
+  if (!refreshPromises[targetScope]) {
+    const refreshUrl = targetScope === 'admin' ? '/admin/auth/refresh' : '/auth/refresh';
+    refreshPromises[targetScope] = axios
       .post(`${env.apiBaseUrl}${refreshUrl}`, {}, { withCredentials: true, timeout: 30000 })
       .then((res) => {
         const newToken = res.data?.data?.accessToken;
         if (newToken) {
-          setAuthSession(newToken, authScope);
+          setAuthSession(newToken, targetScope);
+          setOfflineMode(false);
           return res.data;
         }
         throw new Error('Session refresh unavailable');
       })
       .finally(() => {
-        refreshPromise = null;
+        refreshPromises[targetScope] = null;
       });
   }
-  return refreshPromise;
+  return refreshPromises[targetScope];
 }
 
 api.interceptors.response.use(
@@ -122,7 +126,7 @@ api.interceptors.response.use(
     ) {
       originalRequest._retry = true;
       try {
-        const refreshRes = await refreshAccessToken();
+        const refreshRes = await refreshAccessToken(authScope);
         const newToken = refreshRes?.data?.accessToken;
         if (newToken) {
           originalRequest.headers.Authorization = `Bearer ${newToken}`;
@@ -131,7 +135,7 @@ api.interceptors.response.use(
       } catch (refreshErr) {
         const refreshStatus = refreshErr?.response?.status;
         if (refreshStatus === 401 || refreshStatus === 403) {
-          setAuthSession(null, 'user');
+          setAuthSession(null);
         }
         return Promise.reject(refreshErr);
       }

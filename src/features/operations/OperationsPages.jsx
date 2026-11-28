@@ -12,6 +12,7 @@ import {
   Upload,
   Send,
   Pencil,
+  RefreshCw,
 } from 'lucide-react';
 import { projectsApi, reportsApi, servicesApi, specialistsApi, tasksApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
@@ -19,7 +20,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { INTERNAL_ROLES, ROLES, VERTICALS } from '../../utils/constants';
 import { formatDate } from '../../utils/formatters';
-import { isRenderableMedia, validateUploadFile } from '../../utils/security';
+import { isRenderableMedia, validatePhoneNumber, validateUploadFile } from '../../utils/security';
 import {
   Avatar,
   Button,
@@ -28,6 +29,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  PhoneInput,
   Select,
   Skeleton,
   StatusBadge,
@@ -68,6 +70,12 @@ export function TasksPage() {
     if (isInternal) {
       projectsApi.list({ limit: 50 }).then((res) => setProjects(res.data?.projects || [])).catch(() => {});
     }
+  }, []);
+
+  useEffect(() => {
+    const onRefresh = () => load();
+    window.addEventListener('lch:admin-refresh', onRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onRefresh);
   }, []);
 
   const openDetail = async (id) => {
@@ -138,18 +146,25 @@ export function TasksPage() {
         title="Project Tasks"
         description="Granular deliverables assigned across delivery leads and specialists."
         actions={
-          isInternal && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
+          <div className="flex flex-wrap items-center gap-2">
+            {user?.role === ROLES.ADMIN && (
+              <Button variant="secondary" size="sm" onClick={load} disabled={loading}>
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+            )}
+            {isInternal && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
                 setForm((f) => (f.projectId || !projects[0]?._id ? f : { ...f, projectId: projects[0]._id }));
                 setCreateOpen(true);
               }}
             >
-              <Plus className="h-4 w-4" /> New Task
-            </Button>
-          )
+                <Plus className="h-4 w-4" /> New Task
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -307,6 +322,12 @@ export function SpecialistsPage() {
     load();
   }, []);
 
+  useEffect(() => {
+    const onRefresh = () => load();
+    window.addEventListener('lch:admin-refresh', onRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onRefresh);
+  }, []);
+
   const openSpecialist = async (id) => {
     try {
       const res = await specialistsApi.get(id);
@@ -328,11 +349,16 @@ export function SpecialistsPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    const phoneCheck = validatePhoneNumber(form.phone, { required: false });
+    if (!phoneCheck.valid) {
+      toast.error('Invalid phone number', phoneCheck.error);
+      return;
+    }
     try {
       await specialistsApi.create({
         name: form.name,
         email: form.email,
-        phone: form.phone || undefined,
+        phone: phoneCheck.normalized || undefined,
         type: form.type,
         verticals: [form.vertical],
         skills: form.skills.split(',').map((s) => s.trim()).filter(Boolean),
@@ -429,9 +455,16 @@ export function SpecialistsPage() {
         description="Vetted salaried resources and specialist partners—verified prior to client assignment."
         actions={
           canManage && (
-            <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus className="h-4 w-4" /> Register Specialist
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {user?.role === ROLES.ADMIN && (
+                <Button variant="secondary" size="sm" onClick={load} disabled={loading}>
+                  <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+                </Button>
+              )}
+              <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="h-4 w-4" /> Register Specialist
+              </Button>
+            </div>
           )
         }
       />
@@ -491,7 +524,7 @@ export function SpecialistsPage() {
             <Input label="Email *" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Input label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <PhoneInput label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             <Select label="Engagement Type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
               <option value="freelancer">Freelancer</option>
               <option value="partner">Partner</option>
@@ -601,6 +634,12 @@ export function ServicesAdminPage() {
 
   useEffect(() => {
     load();
+  }, []);
+
+  useEffect(() => {
+    const onRefresh = () => load();
+    window.addEventListener('lch:admin-refresh', onRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onRefresh);
   }, []);
 
   const openCreate = () => {
@@ -727,9 +766,14 @@ export function ServicesAdminPage() {
         description="Configure public service verticals, deliverables, media thumbnails, and active gating."
         actions={
           isAdmin && (
-            <Button variant="primary" size="sm" onClick={openCreate}>
-              <Plus className="h-4 w-4" /> Add Service
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={load} disabled={loading}>
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+              <Button variant="primary" size="sm" onClick={openCreate}>
+                <Plus className="h-4 w-4" /> Add Service
+              </Button>
+            </div>
           )
         }
       />
@@ -818,16 +862,28 @@ export function ServicesAdminPage() {
 }
 
 export function ReportsPage() {
+  const { user } = useAuth();
   const toast = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadReports = () => {
+    setLoading(true);
     reportsApi
       .summary()
       .then((res) => setData(res.data))
       .catch((err) => toast.error('Failed to load reports', extractApiError(err)))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadReports();
+  }, []);
+
+  useEffect(() => {
+    const onRefresh = () => loadReports();
+    window.addEventListener('lch:admin-refresh', onRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onRefresh);
   }, []);
 
   const sumCounts = (arr) => (arr || []).reduce((acc, item) => acc + Number(item.count || 0), 0);
@@ -839,17 +895,24 @@ export function ReportsPage() {
         title="Pipeline Reports"
         description="Aggregated operational metrics across CRM, proposals, projects, specialists, and recruitment."
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() =>
-              reportsApi
-                .downloadInquiriesCsv()
-                .catch((err) => toast.error('Export failed', extractApiError(err)))
-            }
-          >
-            <Download className="h-4 w-4" /> Export Inquiries CSV
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {user?.role === ROLES.ADMIN && (
+              <Button variant="secondary" size="sm" onClick={loadReports} disabled={loading}>
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() =>
+                reportsApi
+                  .downloadInquiriesCsv()
+                  .catch((err) => toast.error('Export failed', extractApiError(err)))
+              }
+            >
+              <Download className="h-4 w-4" /> Export Inquiries CSV
+            </Button>
+          </div>
         }
       />
       {loading ? (

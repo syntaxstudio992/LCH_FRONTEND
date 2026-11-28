@@ -11,6 +11,7 @@ import {
   Trash2,
   Search,
   Send,
+  RefreshCw,
 } from 'lucide-react';
 import { clientsApi, inquiriesApi, publicApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
@@ -18,7 +19,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { BUDGET_RANGES, ROLES, SEGMENTS } from '../../utils/constants';
 import { formatDate, getAvatarUrl } from '../../utils/formatters';
-import { isRenderableMedia, isSafeHttpUrl, validateUploadFile } from '../../utils/security';
+import { isRenderableMedia, isSafeHttpUrl, sanitizeText, validatePhoneNumber, validateUploadFile } from '../../utils/security';
 import {
   Avatar,
   Button,
@@ -28,6 +29,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  PhoneInput,
   Select,
   StatusBadge,
   TableSkeleton,
@@ -85,6 +87,12 @@ export function InquiriesPage() {
       .catch(() => {});
   }, [statusFilter]);
 
+  useEffect(() => {
+    const onRefresh = () => load();
+    window.addEventListener('lch:admin-refresh', onRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onRefresh);
+  });
+
   const openDetail = async (id) => {
     try {
       const res = await inquiriesApi.get(id);
@@ -100,12 +108,21 @@ export function InquiriesPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    const phoneCheck = validatePhoneNumber(createForm.phone, { required: true });
+    if (!phoneCheck.valid) {
+      toast.error('Invalid phone number', phoneCheck.error);
+      return;
+    }
     if (!createForm.services.length) {
       toast.error('Select service', 'Choose at least one service vertical.');
       return;
     }
     try {
-      await inquiriesApi.create(createForm);
+      await inquiriesApi.create({
+        ...createForm,
+        name: sanitizeText(createForm.name, 120),
+        phone: phoneCheck.normalized,
+      });
       toast.success('Internal lead created');
       setCreateOpen(false);
       setCreateForm({
@@ -192,11 +209,18 @@ export function InquiriesPage() {
         title="Inquiries CRM"
         description="Track inbound website & referral leads, internal notes, and convert qualified briefs into client accounts."
         actions={
-          isAdmin && (
-            <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus className="h-4 w-4" /> New Lead
-            </Button>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <Button variant="secondary" size="sm" onClick={load} disabled={loading}>
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+            )}
+            {isAdmin && (
+              <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="h-4 w-4" /> New Lead
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -290,7 +314,7 @@ export function InquiriesPage() {
             <Input label="Email *" type="email" required value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Phone *" required value={createForm.phone} onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })} />
+            <PhoneInput label="Phone *" required value={createForm.phone} onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })} />
             <Input label="Company Name" value={createForm.companyName} onChange={(e) => setCreateForm({ ...createForm, companyName: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -443,6 +467,12 @@ export function ClientsPage() {
     load();
   }, []);
 
+  useEffect(() => {
+    const onRefresh = () => load();
+    window.addEventListener('lch:admin-refresh', onRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onRefresh);
+  });
+
   const openClient = async (id) => {
     try {
       const res = await clientsApi.get(id);
@@ -467,6 +497,11 @@ export function ClientsPage() {
       toast.error('Invalid website URL', 'Use a valid https:// (or http:// in dev) URL.');
       return;
     }
+    const phoneCheck = validatePhoneNumber(form.contactPhone, { required: false });
+    if (!phoneCheck.valid) {
+      toast.error('Invalid phone number', phoneCheck.error);
+      return;
+    }
     try {
       await clientsApi.create({
         companyName: form.companyName,
@@ -477,7 +512,7 @@ export function ClientsPage() {
           {
             name: form.contactName,
             email: form.contactEmail,
-            phone: form.contactPhone || undefined,
+            phone: phoneCheck.normalized || undefined,
             isPrimary: true,
           },
         ],
@@ -563,11 +598,18 @@ export function ClientsPage() {
             : 'Active corporate clients, primary contacts, company branding, and industry segments.'
         }
         actions={
-          isAdmin && (
-            <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
-              <UserPlus className="h-4 w-4" /> Add Client
-            </Button>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <Button variant="secondary" size="sm" onClick={load} disabled={loading}>
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+            )}
+            {isAdmin && (
+              <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
+                <UserPlus className="h-4 w-4" /> Add Client
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -638,7 +680,7 @@ export function ClientsPage() {
             <Input label="Primary Contact Email *" type="email" required value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Phone" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} />
+            <PhoneInput label="Phone" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} />
             <Input label="GSTIN" value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value })} />
           </div>
           <Input label="Website" type="url" placeholder="https://company.in" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />

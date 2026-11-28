@@ -4,19 +4,19 @@ const rawAppUrl = (import.meta.env.VITE_APP_URL || '').trim();
 const isProd = Boolean(import.meta.env.PROD);
 const isDev = Boolean(import.meta.env.DEV);
 
-const isLocalProxyHost =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+const isLocalProxyHost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+const isVercelProxyHost = hostname.endsWith('.vercel.app');
 
 function resolveBackendUrl() {
-  if (isDev || isLocalProxyHost) {
+  if (isDev || isLocalProxyHost || isVercelProxyHost) {
     return '';
   }
   return rawBackendUrl.replace(/\/+$/, '');
 }
 
 function resolveApiBaseUrl() {
-  if (isDev || isLocalProxyHost) {
+  if (isDev || isLocalProxyHost || isVercelProxyHost) {
     return '/api/v1';
   }
 

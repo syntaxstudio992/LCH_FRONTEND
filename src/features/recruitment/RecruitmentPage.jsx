@@ -11,6 +11,7 @@ import {
   MessageSquare,
   BarChart3,
   UserPlus,
+  RefreshCw,
 } from 'lucide-react';
 import { clientsApi, recruitmentApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
@@ -18,7 +19,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { ROLES } from '../../utils/constants';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
-import { isSafeDownloadUrl, isSafeHttpUrl, validateUploadFile } from '../../utils/security';
+import { isSafeDownloadUrl, isSafeHttpUrl, validatePhoneNumber, validateUploadFile } from '../../utils/security';
 import {
   Button,
   Card,
@@ -27,6 +28,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  PhoneInput,
   Select,
   StatusBadge,
   TableSkeleton,
@@ -133,6 +135,12 @@ export function RecruitmentPage() {
     }
   }, [isClient]);
 
+  useEffect(() => {
+    const onRefresh = () => load();
+    window.addEventListener('lch:admin-refresh', onRefresh);
+    return () => window.removeEventListener('lch:admin-refresh', onRefresh);
+  }, [isClient]);
+
   const openJob = async (id) => {
     try {
       const [jRes, rRes] = await Promise.all([
@@ -193,11 +201,16 @@ export function RecruitmentPage() {
 
   const handleCreateCandidate = async (e) => {
     e.preventDefault();
+    const phoneCheck = validatePhoneNumber(candForm.phone, { required: true });
+    if (!phoneCheck.valid) {
+      toast.error('Invalid phone number', phoneCheck.error);
+      return;
+    }
     try {
       await recruitmentApi.createCandidate({
         name: candForm.name,
         email: candForm.email || undefined,
-        phone: candForm.phone || undefined,
+        phone: phoneCheck.normalized,
         currentLocation: candForm.currentLocation,
         currentTitle: candForm.currentTitle,
         totalExperienceYears: Number(candForm.totalExperienceYears || 0),
@@ -414,6 +427,11 @@ export function RecruitmentPage() {
         actions={
           isStaff && (
             <div className="flex flex-wrap gap-2">
+              {user?.role === ROLES.ADMIN && (
+                <Button size="sm" variant="secondary" onClick={load} disabled={loading}>
+                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+                </Button>
+              )}
               <Button size="sm" variant="secondary" onClick={() => setAppModalOpen(true)}>
                 <UserPlus className="h-3.5 w-3.5" /> Add to Pipeline
               </Button>
@@ -635,7 +653,7 @@ export function RecruitmentPage() {
             <Input label="Email *" type="email" required value={candForm.email} onChange={(e) => setCandForm({ ...candForm, email: e.target.value })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Phone *" required value={candForm.phone} onChange={(e) => setCandForm({ ...candForm, phone: e.target.value })} />
+            <PhoneInput label="Phone *" required value={candForm.phone} onChange={(e) => setCandForm({ ...candForm, phone: e.target.value })} />
             <Input label="Current Title" value={candForm.currentTitle} onChange={(e) => setCandForm({ ...candForm, currentTitle: e.target.value })} />
           </div>
           <Input label="Skills (comma-separated)" value={candForm.skillsText} onChange={(e) => setCandForm({ ...candForm, skillsText: e.target.value })} />

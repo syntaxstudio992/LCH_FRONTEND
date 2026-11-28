@@ -6,9 +6,9 @@ import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { BUDGET_RANGES, SEGMENTS, VERTICALS } from '../../utils/constants';
-import { isValidEmail, isValidPhone, sanitizeText } from '../../utils/security';
+import { isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
-import { Button, Card, Input, Select, Textarea } from '../../components/ui/Primitives';
+import { Button, Card, Input, PhoneInput, Select, Textarea } from '../../components/ui/Primitives';
 
 export function ContactPage() {
   const { user } = useAuth();
@@ -79,7 +79,7 @@ export function ContactPage() {
     e.preventDefault();
     const cleanName = sanitizeText(form.name, 120);
     const cleanEmail = String(form.email || '').trim().toLowerCase();
-    const cleanPhone = sanitizeText(form.phone, 30);
+    const phoneCheck = validatePhoneNumber(form.phone, { required: true });
     const cleanMessage = sanitizeText(form.message, 2000);
 
     if (cleanName.length < 2) {
@@ -90,10 +90,11 @@ export function ContactPage() {
       toast.error('Invalid email', 'Please provide a valid work email address.');
       return;
     }
-    if (!isValidPhone(cleanPhone)) {
-      toast.error('Invalid phone number', 'Please enter a valid 7–15 digit phone number.');
+    if (!phoneCheck.valid) {
+      toast.error('Invalid phone number', phoneCheck.error);
       return;
     }
+    const cleanPhone = phoneCheck.normalized;
     if (form.services.length === 0) {
       toast.error('Select at least one service', 'Please choose one or more LCH service verticals.');
       return;
@@ -216,10 +217,9 @@ export function ContactPage() {
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                   />
-                  <Input
+                  <PhoneInput
                     label="Phone Number *"
                     required
-                    minLength={6}
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   />
