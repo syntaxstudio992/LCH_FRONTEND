@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, ChevronDown, MapPin } from 'lucide-react';
 import { publicApi } from '../../services/endpoints';
-import { isSafeHttpUrl } from '../../utils/security';
+import { isRenderableMedia } from '../../utils/security';
 import { Button, Skeleton } from '../../components/ui/Primitives';
 import { DELIVERY_STEPS, ENGAGEMENT_CHECKPOINTS, VERTICALS } from '../../utils/constants';
+import { sortServicesList } from '../../data/serviceCatalogMeta';
 import {
   EASE_OUT_EXPO,
   FadeInUp,
@@ -39,13 +40,18 @@ export function LandingPage() {
 
   const websiteContent = content || overview?.websiteContent;
   const hero = websiteContent?.hero;
+  const heroBg = isRenderableMedia(hero?.bannerImage);
   const about = websiteContent?.about;
   const profile = overview?.company || overview?.companyProfile;
-  const services = overview?.activeServices || overview?.services || [];
+  const services = sortServicesList(overview?.activeServices || overview?.services || []);
   const processSteps = overview?.process?.length ? overview.process : DELIVERY_STEPS;
   const faqs = websiteContent?.faqs || [];
-  const testimonials = websiteContent?.testimonials || [];
-  const portfolio = websiteContent?.portfolio || [];
+  const testimonials = (websiteContent?.testimonials || []).filter(
+    (t) => !(t.avatar && t.avatar.sizeBytes != null && Number(t.avatar.sizeBytes) < 256)
+  );
+  const portfolio = (websiteContent?.portfolio || []).filter(
+    (p) => !(p.thumbnail && p.thumbnail.sizeBytes != null && Number(p.thumbnail.sizeBytes) < 256)
+  );
   const activeService = services[activeTab] || services[0];
 
   return (
@@ -208,7 +214,7 @@ export function LandingPage() {
                     </div>
                   )}
                 </AnimatePresence>
-                {hero?.bannerImage?.url && isSafeHttpUrl(hero.bannerImage.url) && (
+                {heroBg && (
                   <img
                     src={hero.bannerImage.url}
                     alt={hero.headline || 'LCH Practice Showcase'}

@@ -1,8 +1,47 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2, X } from 'lucide-react';
-import { formatStatusLabel, getStatusStyle } from '../../utils/formatters';
+import { formatStatusLabel, getInitials, getStatusStyle } from '../../utils/formatters';
+import { isSafeHttpUrl } from '../../utils/security';
 import { EASE_OUT_EXPO } from '../motion/MotionPrimitives';
+
+export function Avatar({ src, name = '', size = 'md', rounded = 'rounded-xl', className = '' }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  const sizes = {
+    xs: 'h-7 w-7 text-[10px]',
+    sm: 'h-8 w-8 text-[11px]',
+    md: 'h-9 w-9 text-xs',
+    lg: 'h-12 w-12 text-sm',
+    xl: 'h-16 w-16 text-lg',
+  };
+
+  const showImg = src && isSafeHttpUrl(src) && !failed;
+
+  if (showImg) {
+    return (
+      <img
+        src={src}
+        alt={name || 'User avatar'}
+        onError={() => setFailed(true)}
+        className={`shrink-0 object-cover border border-brand-cyan/30 bg-surface-muted dark:bg-obsidian-800 ${rounded} ${sizes[size]} ${className}`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`flex shrink-0 items-center justify-center bg-brand-cyan/15 font-display font-bold text-brand-azure dark:text-brand-sky border border-brand-cyan/25 ${rounded} ${sizes[size]} ${className}`}
+      aria-label={name || 'Avatar initials'}
+    >
+      {getInitials(name)}
+    </div>
+  );
+}
 
 export function Button({
   children,

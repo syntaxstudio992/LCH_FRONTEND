@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, MapPin, Send } from 'lucide-react';
+import { Check, Mail, MapPin, Phone, Send } from 'lucide-react';
 import { publicApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
-import { BUDGET_RANGES, SEGMENTS } from '../../utils/constants';
+import { BUDGET_RANGES, SEGMENTS, VERTICALS } from '../../utils/constants';
 import { isValidEmail, isValidPhone, sanitizeText } from '../../utils/security';
+import { sortServicesList } from '../../data/serviceCatalogMeta';
 import { Button, Card, Input, Select, Textarea } from '../../components/ui/Primitives';
 
 export function ContactPage() {
@@ -15,6 +16,7 @@ export function ContactPage() {
   const [searchParams] = useSearchParams();
   const preselectedService = searchParams.get('service');
   const [services, setServices] = useState([]);
+  const [companyInfo, setCompanyInfo] = useState(null);
   const [submittedCode, setSubmittedCode] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -33,23 +35,24 @@ export function ContactPage() {
   });
 
   useEffect(() => {
-    publicApi
-      .getServices()
-      .then((res) => {
-        const list = res.data?.services || res.data || [];
-        setServices(list);
-        if (preselectedService && list.length > 0) {
-          const matched = list.find((s) => s._id === preselectedService || s.slug === preselectedService);
-          if (matched) {
-            setForm((prev) =>
-              prev.services.includes(matched._id)
-                ? prev
-                : { ...prev, services: [...prev.services.filter((id) => id !== preselectedService), matched._id] }
-            );
-          }
+    Promise.all([
+      publicApi.getServices().catch(() => null),
+      publicApi.getOverview().catch(() => null),
+    ]).then(([svcRes, ovRes]) => {
+      if (ovRes?.data?.company) setCompanyInfo(ovRes.data.company);
+      const list = sortServicesList(svcRes?.data?.services || svcRes?.data || []);
+      setServices(list);
+      if (preselectedService && list.length > 0) {
+        const matched = list.find((s) => s._id === preselectedService || s.slug === preselectedService);
+        if (matched) {
+          setForm((prev) =>
+            prev.services.includes(matched._id)
+              ? prev
+              : { ...prev, services: [...prev.services.filter((id) => id !== preselectedService), matched._id] }
+          );
         }
-      })
-      .catch(() => {});
+      }
+    });
   }, [preselectedService]);
 
   useEffect(() => {
@@ -113,7 +116,7 @@ export function ContactPage() {
         message: cleanMessage,
         source: 'website',
       });
-      setSubmittedCode(res.data?.inquiry?.code || res.data?.code || 'LCH-L-NEW');
+      setSubmittedCode(res.data?.inquiry?.code || res.data?.code || 'RECEIVED');
       toast.success('Inquiry submitted', 'Our team will review your brief and respond shortly.');
     } catch (err) {
       toast.error('Submission failed', extractApiError(err));
@@ -141,16 +144,33 @@ export function ContactPage() {
           <div className="rounded-xl bg-brand-navy p-6 text-white space-y-4 text-sm dark:bg-obsidian-900 dark:border dark:border-white/10">
             <div>
               <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Founder</p>
-              <p className="font-semibold mt-0.5">Lakshya Sharma</p>
+              <p className="font-semibold mt-0.5">{companyInfo?.founderName || 'Lakshya Sharma'}</p>
             </div>
             <div>
               <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Operating Region</p>
               <p className="mt-0.5 inline-flex items-center gap-1.5 text-slate-200">
-                <MapPin className="h-4 w-4 text-sky-300" /> Greater Noida / Noida, Uttar Pradesh
+                <MapPin className="h-4 w-4 text-sky-300 shrink-0" /> {companyInfo?.operatingRegion || 'Greater Noida / Noida, Uttar Pradesh'}
               </p>
             </div>
+            {companyInfo?.contact?.email && (
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Email</p>
+                <a href={`mailto:${companyInfo.contact.email}`} className="mt-0.5 inline-flex items-center gap-1.5 text-slate-200 hover:text-sky-300">
+                  <Mail className="h-3.5 w-3.5 text-sky-300 shrink-0" /> {companyInfo.contact.email}
+                </a>
+              </div>
+            )}
+            {companyInfo?.contact?.phone && (
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Phone</p>
+                <a href={`tel:${companyInfo.contact.phone}`} className="mt-0.5 inline-flex items-center gap-1.5 text-slate-200 hover:text-sky-300">
+                  <Phone className="h-3.5 w-3.5 text-sky-300 shrink-0" /> {companyInfo.contact.phone}
+                </a>
+              </div>
+            )}
             <div className="border-t border-white/10 pt-3 text-xs text-slate-300">
-              Profile status: Business planning / pre-launch draft. Official phone, email, and office address will be updated upon finalisation.
+              {companyInfo?.profileStatus || 'Profile status: Business planning / pre-launch draft.'}{' '}
+              {!companyInfo?.contact?.email && 'Official phone, email, and office address will be updated upon finalisation.'}
             </div>
           </div>
         </div>
@@ -163,9 +183,11 @@ export function ContactPage() {
                   <Check className="h-6 w-6" />
                 </div>
                 <h2 className="font-display text-2xl font-bold text-obsidian-900 dark:text-white">Requirement Received</h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Reference ID: <span className="font-mono font-semibold text-obsidian-900 dark:text-white">{submittedCode}</span>
-                </p>
+                {submittedCode !== 'RECEIVED' && (
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    Reference ID: <span className="font-mono font-semibold text-obsidian-900 dark:text-white">{submittedCode}</span>
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <Button variant="secondary" onClick={() => setSubmittedCode(null)}>
                     Submit Another Inquiry
@@ -184,7 +206,6 @@ export function ContactPage() {
                     label="Full Name *"
                     required
                     minLength={2}
-                    placeholder="e.g. Priya Nair"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                   />
@@ -192,7 +213,6 @@ export function ContactPage() {
                     label="Work Email *"
                     type="email"
                     required
-                    placeholder="name@company.in"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                   />
@@ -200,13 +220,11 @@ export function ContactPage() {
                     label="Phone Number *"
                     required
                     minLength={6}
-                    placeholder="+91 98XXX XXXXX"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   />
                   <Input
                     label="Organisation / Company"
-                    placeholder="Company Name"
                     value={form.companyName}
                     onChange={(e) => setForm({ ...form, companyName: e.target.value })}
                   />
@@ -233,7 +251,6 @@ export function ContactPage() {
                   </Select>
                   <Input
                     label="Expected Timeline"
-                    placeholder="e.g. 4–6 weeks"
                     value={form.expectedTimeline}
                     onChange={(e) => setForm({ ...form, expectedTimeline: e.target.value })}
                   />
@@ -243,21 +260,29 @@ export function ContactPage() {
                   <label className="block text-xs font-medium text-obsidian-700 dark:text-slate-300 mb-2">
                     Select Required Service Verticals *
                   </label>
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-2.5 sm:grid-cols-2">
                     {services.map((srv) => {
                       const active = form.services.includes(srv._id);
+                      const vMeta = VERTICALS[srv.vertical];
                       return (
                         <button
                           key={srv._id}
                           type="button"
                           onClick={() => toggleService(srv._id)}
-                          className={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                          className={`flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-left text-xs font-semibold transition ${
                             active
                               ? 'border-brand-cyan bg-brand-cyan/10 text-obsidian-900 dark:text-white'
                               : 'border-surface-border bg-white text-slate-600 hover:bg-surface-muted dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300'
                           }`}
                         >
-                          <span className="truncate">{srv.name}</span>
+                          <div className="min-w-0">
+                            {vMeta && (
+                              <span className="block font-mono text-[9px] uppercase tracking-wider text-slate-400">
+                                {vMeta.number} • {vMeta.shortLabel}
+                              </span>
+                            )}
+                            <span className="block truncate">{srv.name}</span>
+                          </div>
                           {active && <Check className="h-4 w-4 shrink-0 text-brand-cyan" />}
                         </button>
                       );

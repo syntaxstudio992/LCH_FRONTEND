@@ -52,6 +52,16 @@ export function isSafeHttpUrl(url) {
   }
 }
 
+export function isRenderableMedia(asset) {
+  if (!asset) return false;
+  const url = typeof asset === 'string' ? asset : asset.url;
+  if (!url || !isSafeHttpUrl(url)) return false;
+  if (typeof asset === 'object' && asset.sizeBytes != null && Number(asset.sizeBytes) < 256) {
+    return false;
+  }
+  return true;
+}
+
 export function isSafeDownloadUrl(url) {
   if (!url) return false;
   try {

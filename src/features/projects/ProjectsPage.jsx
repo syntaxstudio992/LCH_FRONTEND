@@ -34,8 +34,8 @@ export function ProjectsPage() {
     title: '',
     vertical: 'it',
     description: '',
-    milestoneTitle: 'Initial Milestone',
-    milestoneAmount: 50000,
+    milestoneTitle: '',
+    milestoneAmount: '',
     milestoneDueDate: '',
     supportTerms: '',
   });
@@ -82,8 +82,8 @@ export function ProjectsPage() {
         title: '',
         vertical: 'it',
         description: '',
-        milestoneTitle: 'Initial Milestone',
-        milestoneAmount: 50000,
+        milestoneTitle: '',
+        milestoneAmount: '',
         milestoneDueDate: '',
         supportTerms: '',
       });

@@ -1,4 +1,4 @@
-import { Component, useEffect } from 'react';
+import { Component, Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './hooks/useAuth';
@@ -7,41 +7,57 @@ import { ThemeProvider } from './hooks/useTheme';
 import { PublicLayout } from './components/layout/PublicLayout';
 import { AppShell } from './components/layout/AppShell';
 import { LandingPage } from './features/public/LandingPage';
-import { ServicesPage } from './features/public/ServicesPage';
-import { ServiceDetailPage } from './features/public/ServiceDetailPage';
-import { AboutPage } from './features/public/AboutPage';
-import { ContactPage } from './features/public/ContactPage';
-import {
-  AcceptInvitePage,
-  AdminLoginPage,
-  ForgotPasswordPage,
-  LoginPage,
-  ResetPasswordPage,
-  SignupPage,
-  VerifyEmailPage,
-} from './features/auth/AuthPages';
-import { DashboardPage } from './features/dashboard/DashboardPage';
-import { ProposalsPage } from './features/proposals/ProposalsPage';
-import { ProjectsPage } from './features/projects/ProjectsPage';
-import { ProjectDetailPage } from './features/projects/ProjectDetailPage';
-import { ClientsPage, InquiriesPage } from './features/crm/CrmPages';
-import {
-  ReportsPage,
-  ServicesAdminPage,
-  SpecialistsPage,
-  TasksPage,
-} from './features/operations/OperationsPages';
-import { RecruitmentPage } from './features/recruitment/RecruitmentPage';
-import { InvoicesPage, TicketsPage } from './features/billing/BillingAndTicketsPages';
-import {
-  AdminAuditLogsPage,
-  AdminSettingsPage,
-  AdminUsersPage,
-  NotificationsPage,
-  ProfilePage,
-} from './features/admin/AdminPages';
 import { Skeleton } from './components/ui/Primitives';
 import { INTERNAL_ROLES, ROLES } from './utils/constants';
+
+const lazyNamed = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
+
+const ServicesPage = lazyNamed(() => import('./features/public/ServicesPage'), 'ServicesPage');
+const ServiceDetailPage = lazyNamed(() => import('./features/public/ServiceDetailPage'), 'ServiceDetailPage');
+const AboutPage = lazyNamed(() => import('./features/public/AboutPage'), 'AboutPage');
+const ContactPage = lazyNamed(() => import('./features/public/ContactPage'), 'ContactPage');
+
+const WorkspaceOverviewPage = lazyNamed(() => import('./features/portal/WorkspacePages'), 'WorkspaceOverviewPage');
+const WorkspaceServicesPage = lazyNamed(() => import('./features/portal/WorkspacePages'), 'WorkspaceServicesPage');
+const WorkspaceServiceDetailPage = lazyNamed(() => import('./features/portal/WorkspacePages'), 'WorkspaceServiceDetailPage');
+const WorkspaceAboutPage = lazyNamed(() => import('./features/portal/WorkspacePages'), 'WorkspaceAboutPage');
+const WorkspaceConversationPage = lazyNamed(() => import('./features/portal/WorkspacePages'), 'WorkspaceConversationPage');
+
+const LoginPage = lazyNamed(() => import('./features/auth/AuthPages'), 'LoginPage');
+const AdminLoginPage = lazyNamed(() => import('./features/auth/AuthPages'), 'AdminLoginPage');
+const SignupPage = lazyNamed(() => import('./features/auth/AuthPages'), 'SignupPage');
+const VerifyEmailPage = lazyNamed(() => import('./features/auth/AuthPages'), 'VerifyEmailPage');
+const AcceptInvitePage = lazyNamed(() => import('./features/auth/AuthPages'), 'AcceptInvitePage');
+const ForgotPasswordPage = lazyNamed(() => import('./features/auth/AuthPages'), 'ForgotPasswordPage');
+const ResetPasswordPage = lazyNamed(() => import('./features/auth/AuthPages'), 'ResetPasswordPage');
+
+const DashboardPage = lazyNamed(() => import('./features/dashboard/DashboardPage'), 'DashboardPage');
+const ProposalsPage = lazyNamed(() => import('./features/proposals/ProposalsPage'), 'ProposalsPage');
+const ProjectsPage = lazyNamed(() => import('./features/projects/ProjectsPage'), 'ProjectsPage');
+const ProjectDetailPage = lazyNamed(() => import('./features/projects/ProjectDetailPage'), 'ProjectDetailPage');
+const InquiriesPage = lazyNamed(() => import('./features/crm/CrmPages'), 'InquiriesPage');
+const ClientsPage = lazyNamed(() => import('./features/crm/CrmPages'), 'ClientsPage');
+const TasksPage = lazyNamed(() => import('./features/operations/OperationsPages'), 'TasksPage');
+const SpecialistsPage = lazyNamed(() => import('./features/operations/OperationsPages'), 'SpecialistsPage');
+const ServicesAdminPage = lazyNamed(() => import('./features/operations/OperationsPages'), 'ServicesAdminPage');
+const ReportsPage = lazyNamed(() => import('./features/operations/OperationsPages'), 'ReportsPage');
+const RecruitmentPage = lazyNamed(() => import('./features/recruitment/RecruitmentPage'), 'RecruitmentPage');
+const InvoicesPage = lazyNamed(() => import('./features/billing/BillingAndTicketsPages'), 'InvoicesPage');
+const TicketsPage = lazyNamed(() => import('./features/billing/BillingAndTicketsPages'), 'TicketsPage');
+const AdminAuditLogsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminAuditLogsPage');
+const AdminSettingsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminSettingsPage');
+const AdminUsersPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminUsersPage');
+const NotificationsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'NotificationsPage');
+const ProfilePage = lazyNamed(() => import('./features/admin/AdminPages'), 'ProfilePage');
+
+function RouteLoader() {
+  return (
+    <div className="mx-auto max-w-6xl p-6 sm:p-8 space-y-4">
+      <Skeleton className="h-10 w-56" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  );
+}
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -88,17 +104,21 @@ function ScrollToTop() {
 function ProtectedRoute({ children, allowedRoles = null }) {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="p-8 max-w-4xl mx-auto">
-        <Skeleton className="h-48 w-full" />
-      </div>
-    );
+    return <RouteLoader />;
   }
   if (!user) return <Navigate to="/login" replace />;
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to="/app" replace />;
   }
   return children;
+}
+
+function RoleServicesRoute() {
+  const { user } = useAuth();
+  if (INTERNAL_ROLES.includes(user?.role)) {
+    return <ServicesAdminPage />;
+  }
+  return <WorkspaceServicesPage />;
 }
 
 export default function App() {
@@ -110,144 +130,144 @@ export default function App() {
             <AuthProvider>
               <BrowserRouter>
                 <ScrollToTop />
-                <Routes>
-                  <Route element={<PublicLayout />}>
-                    <Route path="/" element={<LandingPage />} />
-                    <Route path="/services" element={<ServicesPage />} />
-                    <Route path="/services/:slug" element={<ServiceDetailPage />} />
-                    <Route path="/about" element={<AboutPage />} />
-                    <Route path="/contact" element={<ContactPage />} />
-                  </Route>
+                <Suspense fallback={<RouteLoader />}>
+                  <Routes>
+                    <Route element={<PublicLayout />}>
+                      <Route path="/" element={<LandingPage />} />
+                      <Route path="/services" element={<ServicesPage />} />
+                      <Route path="/services/:slug" element={<ServiceDetailPage />} />
+                      <Route path="/about" element={<AboutPage />} />
+                      <Route path="/contact" element={<ContactPage />} />
+                    </Route>
 
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/admin/login" element={<AdminLoginPage />} />
-                  <Route path="/signup" element={<SignupPage />} />
-                  <Route path="/verify-email" element={<VerifyEmailPage />} />
-                  <Route path="/accept-invite" element={<AcceptInvitePage />} />
-                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                  <Route path="/reset-password" element={<ResetPasswordPage />} />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/admin/login" element={<AdminLoginPage />} />
+                    <Route path="/signup" element={<SignupPage />} />
+                    <Route path="/verify-email" element={<VerifyEmailPage />} />
+                    <Route path="/accept-invite" element={<AcceptInvitePage />} />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-                  <Route
-                    path="/app"
-                    element={
-                      <ProtectedRoute>
-                        <AppShell />
-                      </ProtectedRoute>
-                    }
-                  >
-                    <Route index element={<DashboardPage />} />
                     <Route
-                      path="proposals"
+                      path="/app"
                       element={
-                        <ProtectedRoute allowedRoles={[...INTERNAL_ROLES, ROLES.CLIENT]}>
-                          <ProposalsPage />
+                        <ProtectedRoute>
+                          <AppShell />
                         </ProtectedRoute>
                       }
-                    />
-                    <Route path="projects" element={<ProjectsPage />} />
-                    <Route path="projects/:id" element={<ProjectDetailPage />} />
-                    <Route
-                      path="inquiries"
-                      element={
-                        <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.DELIVERY_LEAD]}>
-                          <InquiriesPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="clients"
-                      element={
-                        <ProtectedRoute allowedRoles={[...INTERNAL_ROLES, ROLES.CLIENT]}>
-                          <ClientsPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="tasks"
-                      element={
-                        <ProtectedRoute allowedRoles={[...INTERNAL_ROLES, ROLES.SPECIALIST]}>
-                          <TasksPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="specialists"
-                      element={
-                        <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.DELIVERY_LEAD]}>
-                          <SpecialistsPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="recruitment"
-                      element={
-                        <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.RECRUITER, ROLES.CLIENT]}>
-                          <RecruitmentPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="services"
-                      element={
-                        <ProtectedRoute allowedRoles={INTERNAL_ROLES}>
-                          <ServicesAdminPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="tickets"
-                      element={
-                        <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.DELIVERY_LEAD, ROLES.CLIENT]}>
-                          <TicketsPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="invoices"
-                      element={
-                        <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.CLIENT]}>
-                          <InvoicesPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="reports"
-                      element={
-                        <ProtectedRoute allowedRoles={INTERNAL_ROLES}>
-                          <ReportsPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route path="notifications" element={<NotificationsPage />} />
-                    <Route path="profile" element={<ProfilePage />} />
-                    <Route
-                      path="admin/users"
-                      element={
-                        <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-                          <AdminUsersPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="admin/settings"
-                      element={
-                        <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-                          <AdminSettingsPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="admin/audit-logs"
-                      element={
-                        <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-                          <AdminAuditLogsPage />
-                        </ProtectedRoute>
-                      }
-                    />
-                  </Route>
+                    >
+                      <Route index element={<DashboardPage />} />
+                      <Route path="overview" element={<WorkspaceOverviewPage />} />
+                      <Route path="explore-services" element={<WorkspaceServicesPage />} />
+                      <Route path="explore-services/:slug" element={<WorkspaceServiceDetailPage />} />
+                      <Route path="about" element={<WorkspaceAboutPage />} />
+                      <Route path="conversation" element={<WorkspaceConversationPage />} />
+                      <Route
+                        path="proposals"
+                        element={
+                          <ProtectedRoute allowedRoles={[...INTERNAL_ROLES, ROLES.CLIENT]}>
+                            <ProposalsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route path="projects" element={<ProjectsPage />} />
+                      <Route path="projects/:id" element={<ProjectDetailPage />} />
+                      <Route
+                        path="inquiries"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.DELIVERY_LEAD]}>
+                            <InquiriesPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="clients"
+                        element={
+                          <ProtectedRoute allowedRoles={[...INTERNAL_ROLES, ROLES.CLIENT]}>
+                            <ClientsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="tasks"
+                        element={
+                          <ProtectedRoute allowedRoles={[...INTERNAL_ROLES, ROLES.SPECIALIST]}>
+                            <TasksPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="specialists"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.DELIVERY_LEAD]}>
+                            <SpecialistsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="recruitment"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.RECRUITER, ROLES.CLIENT]}>
+                            <RecruitmentPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route path="services" element={<RoleServicesRoute />} />
+                      <Route
+                        path="tickets"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.DELIVERY_LEAD, ROLES.CLIENT]}>
+                            <TicketsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="invoices"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.CLIENT]}>
+                            <InvoicesPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="reports"
+                        element={
+                          <ProtectedRoute allowedRoles={INTERNAL_ROLES}>
+                            <ReportsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route path="notifications" element={<NotificationsPage />} />
+                      <Route path="profile" element={<ProfilePage />} />
+                      <Route
+                        path="admin/users"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                            <AdminUsersPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="admin/settings"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                            <AdminSettingsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="admin/audit-logs"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                            <AdminAuditLogsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                    </Route>
 
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </Suspense>
               </BrowserRouter>
             </AuthProvider>
           </ToastProvider>

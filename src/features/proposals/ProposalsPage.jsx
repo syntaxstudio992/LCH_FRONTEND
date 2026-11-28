@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   FileText,
   Download,
@@ -42,6 +42,7 @@ export function ProposalsPage() {
   const [builderOpen, setBuilderOpen] = useState(false);
   const [builderMode, setBuilderMode] = useState('create');
   const [targetId, setTargetId] = useState(null);
+  const sendOnSaveRef = useRef(false);
   const [detail, setDetail] = useState(null);
   const [respondTarget, setRespondTarget] = useState(null);
   const [clientNotes, setClientNotes] = useState('');
@@ -89,13 +90,13 @@ export function ProposalsPage() {
       title: '',
       services: services[0]?._id ? [services[0]._id] : [],
       brief: '',
-      scopeText: 'Architecture & UX Design\nCore Engineering & QA',
+      scopeText: '',
       exclusionsText: '',
-      deliverableTitle: 'Production Delivery',
-      deliverableCriteria: 'Signed milestone checklist',
+      deliverableTitle: '',
+      deliverableCriteria: '',
       timelineDays: 30,
       model: 'fixed',
-      amount: 75000,
+      amount: '',
       taxPercent: 18,
     });
     setBuilderOpen(true);
@@ -129,6 +130,8 @@ export function ProposalsPage() {
 
   const handleSaveProposal = async (e) => {
     e.preventDefault();
+    const sendImmediately = sendOnSaveRef.current;
+    sendOnSaveRef.current = false;
     const scopeLines = form.scopeText
       .split('\n')
       .map((s) => s.trim())
@@ -137,6 +140,11 @@ export function ProposalsPage() {
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean);
+
+    if (!form.services.length) {
+      toast.error('Select service', 'Choose at least one active service vertical.');
+      return;
+    }
 
     const payload = {
       title: form.title,
@@ -153,25 +161,39 @@ export function ProposalsPage() {
       commercials: {
         model: form.model,
         currency: 'INR',
-        amount: Number(form.amount),
-        taxPercent: Number(form.taxPercent),
+        amount: Number(form.amount || 0),
+        taxPercent: Number(form.taxPercent || 18),
       },
     };
 
     try {
+      let savedProposal = null;
       if (builderMode === 'create') {
-        await proposalsApi.create({
+        const res = await proposalsApi.create({
           ...payload,
           clientId: form.clientId,
           services: form.services,
         });
-        toast.success('Draft proposal created');
+        savedProposal = res?.data?.proposal;
       } else if (builderMode === 'edit') {
-        await proposalsApi.update(targetId, payload);
-        toast.success('Draft proposal updated');
+        const res = await proposalsApi.update(targetId, payload);
+        savedProposal = res?.data?.proposal;
       } else {
-        await proposalsApi.revise(targetId, payload);
-        toast.success('New proposal revision created');
+        const res = await proposalsApi.revise(targetId, payload);
+        savedProposal = res?.data?.proposal;
+      }
+
+      if (sendImmediately && savedProposal?._id) {
+        await proposalsApi.send(savedProposal._id);
+        toast.success('Proposal saved & sent to client');
+      } else {
+        toast.success(
+          builderMode === 'create'
+            ? 'Draft proposal created'
+            : builderMode === 'edit'
+            ? 'Draft proposal updated'
+            : 'New proposal revision created'
+        );
       }
       setBuilderOpen(false);
       load();
@@ -189,15 +211,18 @@ export function ProposalsPage() {
     }
   };
 
-  const handleClientDecision = async (id, decision, notes = '') => {
+  const handleClientDecision = async (id, decision, note = '') => {
     try {
-      await proposalsApi.respond(id, { decision, clientNotes: notes || undefined });
+      const res = await proposalsApi.respond(id, { decision, note: note || undefined });
       toast.success(
         decision === 'approve' ? 'Proposal Approved' : 'Response Recorded',
         decision === 'approve' ? 'A new Project workspace has been initialized.' : undefined
       );
       setRespondTarget(null);
       setClientNotes('');
+      if (detail?._id === id) {
+        setDetail(res?.data?.proposal || null);
+      }
       load();
     } catch (err) {
       toast.error('Action failed', extractApiError(err));
@@ -346,7 +371,9 @@ export function ProposalsPage() {
               <Select label="Client Organisation *" required value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })}>
                 <option value="">Select client</option>
                 {clients.map((c) => (
-                  <option key={c._id} value={c._id}>{c.code} — {c.companyName}</option>
+                  <option key={c._id} value={c._id}>
+                    {c.code} — {c.companyName}{c.contacts?.[0]?.email ? ` (${c.contacts[0].email})` : ''}
+                  </option>
                 ))}
               </Select>
               <div>
@@ -401,19 +428,65 @@ export function ProposalsPage() {
             <Input label="Days" type="number" min={1} value={form.timelineDays} onChange={(e) => setForm({ ...form, timelineDays: e.target.value })} />
           </div>
 
-          <Button type="submit" variant="primary" className="w-full">
-            {builderMode === 'revise' ? 'Create Revision' : 'Save Proposal'}
-          </Button>
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <Button
+              type="submit"
+              variant="secondary"
+              className="w-full"
+              onClick={() => {
+                sendOnSaveRef.current = false;
+              }}
+            >
+              {builderMode === 'revise' ? 'Create Revision' : 'Save Draft'}
+            </Button>
+            {(builderMode === 'create' || builderMode === 'edit') && (
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full"
+                onClick={() => {
+                  sendOnSaveRef.current = true;
+                }}
+              >
+                <Send className="h-3.5 w-3.5" /> Save &amp; Send
+              </Button>
+            )}
+          </div>
         </form>
       </Modal>
 
       <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title={detail ? `${detail.code} (v${detail.version || 1})` : 'Proposal'}>
         {detail && (
           <div className="space-y-4 text-xs">
-            <div>
-              <h3 className="font-display text-base font-bold text-obsidian-900 dark:text-white">{detail.title}</h3>
-              <p className="mt-1 text-slate-600 dark:text-slate-300">{detail.brief}</p>
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-surface-border pb-3 dark:border-white/10">
+              <div>
+                <h3 className="font-display text-base font-bold text-obsidian-900 dark:text-white">{detail.title}</h3>
+                <p className="mt-1 text-slate-600 dark:text-slate-300">{detail.brief}</p>
+              </div>
+              <StatusBadge status={detail.status} />
             </div>
+
+            {detail.commercials && (
+              <div className="grid grid-cols-3 gap-2 rounded-lg bg-surface-canvas p-3 dark:bg-obsidian-950">
+                <div>
+                  <span className="font-mono text-[10px] uppercase text-slate-400">Commercials</span>
+                  <p className="font-bold text-obsidian-900 dark:text-white tabular-nums">
+                    {formatCurrency(detail.commercials.amount, detail.commercials.currency)}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-mono text-[10px] uppercase text-slate-400">Model &amp; Tax</span>
+                  <p className="font-semibold text-obsidian-800 dark:text-slate-200 capitalize">
+                    {detail.commercials.model?.replace('_', ' ')} (+{detail.commercials.taxPercent ?? 18}% GST)
+                  </p>
+                </div>
+                <div>
+                  <span className="font-mono text-[10px] uppercase text-slate-400">Timeline</span>
+                  <p className="font-semibold text-obsidian-800 dark:text-slate-200">{detail.timelineDays || 30} days</p>
+                </div>
+              </div>
+            )}
+
             <div>
               <p className="font-semibold uppercase text-slate-500 mb-1">Scope</p>
               <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-slate-300">
@@ -439,6 +512,31 @@ export function ProposalsPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+            {detail.paymentMilestones?.length > 0 && (
+              <div>
+                <p className="font-semibold uppercase text-slate-500 mb-1">Payment Schedule</p>
+                <div className="space-y-1">
+                  {detail.paymentMilestones.map((pm, i) => (
+                    <div key={pm._id || i} className="flex justify-between rounded border border-surface-border px-2.5 py-1.5 dark:border-white/10">
+                      <span className="font-medium text-obsidian-800 dark:text-slate-200">{pm.title} {pm.dueOn ? `(${pm.dueOn})` : ''}</span>
+                      <span className="font-mono font-semibold text-obsidian-900 dark:text-white">
+                        {pm.amount ? formatCurrency(pm.amount, detail.commercials?.currency) : `${pm.percent ?? 0}%`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {detail.clientResponseNote && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
+                <span className="font-semibold">Client Feedback Note: </span>{detail.clientResponseNote}
+              </div>
+            )}
+            {detail.disclaimers?.length > 0 && (
+              <div className="border-t border-surface-border pt-2.5 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400">
+                {detail.disclaimers.join(' ')}
               </div>
             )}
           </div>

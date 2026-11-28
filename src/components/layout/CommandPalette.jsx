@@ -13,18 +13,21 @@ import {
   ArrowRight,
   Compass,
   Info,
+  UserCircle,
+  Bell,
 } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../hooks/useAuth';
 import { INTERNAL_ROLES, ROLES } from '../../utils/constants';
 import { EASE_OUT_EXPO } from '../motion/MotionPrimitives';
 
-export function CommandPalette() {
+export function CommandPalette({ variant = 'default', className = '' }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
   const { toggleTheme, theme } = useTheme();
   const { user } = useAuth();
+  const isPortal = Boolean(user);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -43,10 +46,10 @@ export function CommandPalette() {
   const canSeeInvoices = user && [ROLES.ADMIN, ROLES.CLIENT].includes(user.role);
 
   const actions = [
-    { label: 'Overview', group: 'Public', icon: Compass, run: () => navigate('/') },
-    { label: 'Explore Service Verticals', group: 'Public', icon: Layers, run: () => navigate('/services') },
-    { label: 'About LCH & Operating Model', group: 'Public', icon: Info, run: () => navigate('/about') },
-    { label: 'Start a Conversation (Inquiry)', group: 'Public', icon: MessageSquarePlus, run: () => navigate('/contact') },
+    { label: 'Overview', group: isPortal ? 'Workspace' : 'Public', icon: Compass, run: () => navigate(isPortal ? '/app/overview' : '/') },
+    { label: 'Explore Service Verticals', group: isPortal ? 'Workspace' : 'Public', icon: Layers, run: () => navigate(isPortal ? '/app/explore-services' : '/services') },
+    { label: 'About LCH & Operating Model', group: isPortal ? 'Workspace' : 'Public', icon: Info, run: () => navigate(isPortal ? '/app/about' : '/about') },
+    { label: 'Start a Conversation (Inquiry)', group: isPortal ? 'Workspace' : 'Public', icon: MessageSquarePlus, run: () => navigate(isPortal ? '/app/conversation' : '/contact') },
     ...(user
       ? [
           { label: 'Open Executive Dashboard', group: 'Workspace', icon: LayoutDashboard, run: () => navigate('/app') },
@@ -57,6 +60,8 @@ export function CommandPalette() {
           ...(canSeeInvoices
             ? [{ label: 'Invoices & Billing', group: 'Workspace', icon: Receipt, run: () => navigate('/app/invoices') }]
             : []),
+          { label: 'Profile, Avatar & Security', group: 'Account', icon: UserCircle, run: () => navigate('/app/profile') },
+          { label: 'Notifications Inbox', group: 'Account', icon: Bell, run: () => navigate('/app/notifications') },
         ]
       : [{ label: 'Sign In to Client / Staff Portal', group: 'Account', icon: LayoutDashboard, run: () => navigate('/login') }]),
     {
@@ -74,11 +79,23 @@ export function CommandPalette() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500 transition hover:border-brand-cyan/40 hover:text-obsidian-900 dark:border-white/10 dark:bg-obsidian-800/80 dark:text-slate-400 dark:hover:text-white"
+        className={
+          variant === 'sidebar'
+            ? `flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-300 transition hover:border-brand-cyan/40 hover:bg-white/10 hover:text-white ${className}`
+            : `hidden sm:inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-500 transition hover:border-brand-cyan/40 hover:text-obsidian-900 dark:border-white/10 dark:bg-obsidian-800/80 dark:text-slate-400 dark:hover:text-white ${className}`
+        }
       >
-        <Search className="h-3.5 w-3.5" />
-        <span>Quick Jump</span>
-        <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-400 shadow-sm dark:bg-obsidian-900">
+        <span className="inline-flex items-center gap-1.5">
+          <Search className="h-3.5 w-3.5 shrink-0 text-brand-sky" />
+          <span className={variant === 'sidebar' ? '' : 'hidden xl:inline'}>Quick Jump</span>
+        </span>
+        <kbd
+          className={
+            variant === 'sidebar'
+              ? 'rounded bg-obsidian-950/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-400 border border-white/10'
+              : 'rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-400 shadow-sm dark:bg-obsidian-900'
+          }
+        >
           ⌘K
         </kbd>
       </button>

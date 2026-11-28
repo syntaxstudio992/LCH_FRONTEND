@@ -19,6 +19,7 @@ import { useToast } from '../../hooks/useToast';
 import { ThemeToggle, useTheme } from '../../hooks/useTheme';
 import { authApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
+import { ROLES } from '../../utils/constants';
 import { isStrongPassword, isValidEmail, isValidPhone, sanitizeText } from '../../utils/security';
 
 const TRUST_POINTS = [
@@ -111,7 +112,7 @@ function AuthShell({ title, subtitle, children, isAdmin = false }) {
   );
 }
 
-function PasswordInput({ label, value, onChange, placeholder = '••••••••••••', ...props }) {
+function PasswordInput({ label, value, onChange, placeholder = '', ...props }) {
   const [show, setShow] = useState(false);
   return (
     <div className="space-y-1.5">
@@ -178,7 +179,6 @@ export function LoginPage() {
           label="Work Email"
           type="email"
           required
-          placeholder="you@company.in"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
@@ -212,12 +212,16 @@ export function LoginPage() {
 }
 
 export function AdminLoginPage() {
-  const { login } = useAuth();
+  const { login, user, loading: authLoading } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+
+  if (!authLoading && user?.role === ROLES.ADMIN) {
+    return <Navigate to="/app" replace />;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -244,7 +248,6 @@ export function AdminLoginPage() {
           label="Admin Email"
           type="email"
           required
-          placeholder="admin@lakshyacorp.in"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
@@ -282,8 +285,8 @@ export function SignupPage() {
     accountType: 'client',
     companyName: '',
     country: 'India',
-    state: 'Uttar Pradesh',
-    city: 'Noida',
+    state: '',
+    city: '',
     address: '',
     referralSource: '',
     password: '',
@@ -389,14 +392,12 @@ export function SignupPage() {
           <Input
             label="Full Name *"
             required
-            placeholder="e.g. Priya Nair"
             value={form.fullName}
             onChange={(e) => setForm({ ...form, fullName: e.target.value })}
           />
           <Input
             label="Phone *"
             required
-            placeholder="+91 98XXX XXXXX"
             value={form.phone}
             onChange={(e) => setForm({ ...form, phone: e.target.value })}
           />
@@ -406,7 +407,6 @@ export function SignupPage() {
           <Input
             label="Company / Organisation Name *"
             required
-            placeholder="e.g. NovaCare Healthcare Pvt. Ltd."
             value={form.companyName}
             onChange={(e) => setForm({ ...form, companyName: e.target.value })}
           />
@@ -416,7 +416,6 @@ export function SignupPage() {
           label="Work Email *"
           type="email"
           required
-          placeholder="name@company.in"
           value={form.email}
           onChange={(e) => setForm({ ...form, email: e.target.value })}
         />
@@ -430,13 +429,11 @@ export function SignupPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
             label="Office Address"
-            placeholder="Sector 62, Noida"
             value={form.address}
             onChange={(e) => setForm({ ...form, address: e.target.value })}
           />
           <Input
             label="Referral Source"
-            placeholder="LinkedIn, Referral, Search"
             value={form.referralSource}
             onChange={(e) => setForm({ ...form, referralSource: e.target.value })}
           />
@@ -525,7 +522,6 @@ export function VerifyEmailPage() {
           label="6-Digit OTP"
           required
           maxLength={6}
-          placeholder="123456"
           className="font-mono tracking-[0.35em] text-center text-lg"
           value={otp}
           onChange={(e) => setOtp(e.target.value)}
@@ -649,7 +645,6 @@ export function AcceptInvitePage() {
         <Input
           label="Invitation Token *"
           required
-          placeholder="Paste invitation token"
           className="font-mono text-xs"
           value={token}
           onChange={(e) => setToken(e.target.value)}
@@ -751,7 +746,6 @@ export function ResetPasswordPage() {
           <Input
             label="Reset Token *"
             required
-            placeholder="Paste reset token"
             className="font-mono text-xs"
             value={token}
             onChange={(e) => setToken(e.target.value)}
@@ -769,7 +763,6 @@ export function ResetPasswordPage() {
               label="6-Digit OTP *"
               required
               maxLength={6}
-              placeholder="591024"
               className="font-mono tracking-[0.35em] text-center text-lg"
               value={otp}
               onChange={(e) => setOtp(e.target.value)}

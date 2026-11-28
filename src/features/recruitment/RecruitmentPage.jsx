@@ -59,9 +59,9 @@ export function RecruitmentPage() {
     jobDescription: '',
     criteriaText: '',
     skillsText: '',
-    location: 'Greater Noida',
-    minComp: 400000,
-    maxComp: 700000,
+    location: '',
+    minComp: '',
+    maxComp: '',
     openings: 1,
     targetCloseDate: '',
     status: 'open',
@@ -73,18 +73,18 @@ export function RecruitmentPage() {
     name: '',
     email: '',
     phone: '',
-    currentLocation: 'Noida',
+    currentLocation: '',
     currentTitle: '',
-    totalExperienceYears: 2,
-    expectedCTC: 500000,
-    noticePeriodDays: 30,
+    totalExperienceYears: '',
+    expectedCTC: '',
+    noticePeriodDays: '',
     skillsText: '',
     source: 'linkedin',
     consentGiven: true,
   });
 
   const [appModalOpen, setAppModalOpen] = useState(false);
-  const [appForm, setAppForm] = useState({ requisitionId: '', candidateId: '', matchScore: 80, screeningNotes: '' });
+  const [appForm, setAppForm] = useState({ requisitionId: '', candidateId: '', matchScore: '', screeningNotes: '' });
   const [appDetail, setAppDetail] = useState(null);
   const [stageForm, setStageForm] = useState({ stage: 'shortlisted', sharedWithClient: true, note: '' });
   const [clientFbText, setClientFbText] = useState('');
@@ -699,9 +699,30 @@ export function RecruitmentPage() {
         {appDetail && (
           <div className="space-y-4 text-xs">
             <div className="flex items-center justify-between">
-              <p className="font-bold text-sm text-obsidian-900 dark:text-white">{appDetail.candidateId?.name}</p>
+              <div>
+                <p className="font-bold text-sm text-obsidian-900 dark:text-white">{appDetail.candidateId?.name}</p>
+                {appDetail.candidateId?.currentTitle && (
+                  <p className="text-slate-500">
+                    {appDetail.candidateId.currentTitle} • {appDetail.candidateId.totalExperienceYears ?? 0} yrs exp
+                  </p>
+                )}
+              </div>
               <StatusBadge status={appDetail.stage} />
             </div>
+            {appDetail.candidateId?.skills?.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {appDetail.candidateId.skills.map((sk) => (
+                  <span key={sk} className="rounded bg-surface-muted px-2 py-0.5 text-[11px] dark:bg-obsidian-800">{sk}</span>
+                ))}
+              </div>
+            )}
+            {appDetail.candidateId?._id && (
+              <div>
+                <Button size="sm" variant="secondary" onClick={() => handleDownloadResume(appDetail.candidateId._id)}>
+                  <Download className="h-3.5 w-3.5" /> Download Candidate CV
+                </Button>
+              </div>
+            )}
             {isStaff && (
               <form onSubmit={handleStageUpdate} className="space-y-3">
                 <Select label="Advance Stage" value={stageForm.stage} onChange={(e) => setStageForm({ ...stageForm, stage: e.target.value })}>

@@ -36,9 +36,9 @@ export function InvoicesPage() {
   const [createForm, setCreateForm] = useState({
     clientId: '',
     projectId: '',
-    description: 'Milestone Deliverable',
+    description: '',
     quantity: 1,
-    rate: 25000,
+    rate: '',
     taxPercent: 18,
     dueDate: '',
     notes: '',
@@ -300,6 +300,22 @@ export function InvoicesPage() {
               ))}
             </div>
 
+            <div className="rounded-lg bg-surface-canvas p-3 space-y-1 dark:bg-obsidian-950">
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                <span>Subtotal</span>
+                <span className="font-mono">{formatCurrency(detail.subtotal ?? detail.total, detail.currency)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                <span>Tax ({detail.taxPercent ?? 18}% GST)</span>
+                <span className="font-mono">{formatCurrency(detail.taxAmount ?? 0, detail.currency)}</span>
+              </div>
+              <div className="flex justify-between border-t border-surface-border pt-1.5 font-bold text-obsidian-900 dark:border-white/10 dark:text-white">
+                <span>Remaining Balance</span>
+                <span className="font-mono">{formatCurrency(Math.max(0, Number(detail.total || 0) - Number(detail.amountPaid || 0)), detail.currency)}</span>
+              </div>
+              {detail.notes && <p className="pt-1 text-[11px] text-slate-500">Notes: {detail.notes}</p>}
+            </div>
+
             {detail.paymentHistory?.length > 0 && (
               <div className="border-t border-surface-border pt-3 dark:border-white/10 space-y-1.5">
                 <p className="font-semibold uppercase text-slate-500">Payment History</p>
@@ -329,8 +345,8 @@ export function InvoicesPage() {
       <Modal open={payOpen} onClose={() => setPayOpen(false)} title="Record Verified Payment">
         <form onSubmit={handleRecordPayment} className="space-y-3.5">
           <Input label="Amount (INR) *" type="number" min={1} required value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} />
-          <Input label="Payment Method *" required placeholder="NEFT, RTGS, UPI" value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value })} />
-          <Input label="UTR / Reference *" required placeholder="UTR9988776655" value={payForm.reference} onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })} />
+          <Input label="Payment Method *" required value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value })} />
+          <Input label="UTR / Reference *" required value={payForm.reference} onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })} />
           <Button type="submit" variant="primary" className="w-full">Record Payment</Button>
         </form>
       </Modal>
@@ -362,6 +378,7 @@ export function TicketsPage() {
   const toast = useToast();
   const [tickets, setTickets] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState(null);
@@ -372,7 +389,8 @@ export function TicketsPage() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([ticketsApi.list(), projectsApi.list()])
+    const params = statusFilter ? { status: statusFilter } : {};
+    Promise.all([ticketsApi.list(params), projectsApi.list()])
       .then(([tRes, pRes]) => {
         setTickets(tRes.data?.tickets || tRes.data || []);
         const pList = pRes.data?.projects || pRes.data || [];
@@ -385,7 +403,7 @@ export function TicketsPage() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [statusFilter]);
 
   const openTicket = async (id) => {
     try {
@@ -441,9 +459,23 @@ export function TicketsPage() {
         title="Support Tickets"
         description="Raise technical or operational requests linked directly to your project."
         actions={
-          <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
-            <Plus className="h-4 w-4" /> Raise Ticket
-          </Button>
+          <div className="flex items-center gap-2">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="rounded-lg border border-surface-border bg-white px-3 py-1.5 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+            >
+              <option value="">All Statuses</option>
+              <option value="open">Open</option>
+              <option value="in_progress">In Progress</option>
+              <option value="waiting_client">Waiting Client</option>
+              <option value="resolved">Resolved</option>
+              <option value="closed">Closed</option>
+            </select>
+            <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4" /> Raise Ticket
+            </Button>
+          </div>
         }
       />
 
@@ -460,6 +492,9 @@ export function TicketsPage() {
                   <CodeBadge code={t.code} />
                   <StatusBadge status={t.status} />
                   <span className="font-mono text-[11px] uppercase text-slate-400">{t.priority}</span>
+                  {t.projectId?.title && (
+                    <span className="text-xs text-slate-500">• {t.projectId.title}</span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-slate-400">{formatDateTime(t.createdAt)}</span>
@@ -469,6 +504,9 @@ export function TicketsPage() {
                 </div>
               </div>
               <h3 className="mt-2 font-display text-base font-bold text-obsidian-900 dark:text-white">{t.subject}</h3>
+              {t.description && (
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 line-clamp-2">{t.description}</p>
+              )}
 
               <div className="mt-4 space-y-2 border-t border-surface-border pt-3 dark:border-white/10">
                 {(t.replies || []).map((r) => (
@@ -524,7 +562,9 @@ export function TicketsPage() {
             <option value="urgent">Urgent</option>
           </Select>
           <Textarea label="Description *" required value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          <Button type="submit" variant="primary" className="w-full">Submit Ticket</Button>
+          <Button type="submit" variant="primary" disabled={projects.length === 0} className="w-full">
+            Submit Ticket
+          </Button>
         </form>
       </Modal>
 

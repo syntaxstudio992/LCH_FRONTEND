@@ -19,8 +19,9 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { INTERNAL_ROLES, ROLES, VERTICALS } from '../../utils/constants';
 import { formatDate } from '../../utils/formatters';
-import { validateUploadFile } from '../../utils/security';
+import { isRenderableMedia, validateUploadFile } from '../../utils/security';
 import {
+  Avatar,
   Button,
   Card,
   EmptyState,
@@ -286,10 +287,10 @@ export function SpecialistsPage() {
     vertical: 'it',
     skills: '',
     portfolioLink: '',
-    rateAmount: 35000,
+    rateAmount: '',
     agreementSigned: true,
   });
-  const [perfForm, setPerfForm] = useState({ projectsCompleted: 0, avgRating: 4.8, onTimePercent: 95 });
+  const [perfForm, setPerfForm] = useState({ projectsCompleted: 0, avgRating: 0, onTimePercent: 0 });
   const [availForm, setAvailForm] = useState({ availability: 'available', verificationStatus: 'verified' });
   const canManage = [ROLES.ADMIN, ROLES.DELIVERY_LEAD].includes(user?.role);
 
@@ -515,11 +516,7 @@ export function SpecialistsPage() {
           <div className="space-y-4 text-xs">
             <div className="flex items-center justify-between rounded-lg border border-surface-border p-3 dark:border-white/10">
               <div className="flex items-center gap-3">
-                {detail.photo?.url ? (
-                  <img src={detail.photo.url} alt={detail.name} className="h-12 w-12 rounded-full object-cover" />
-                ) : (
-                  <div className="h-12 w-12 rounded-full bg-surface-muted flex items-center justify-center font-mono text-slate-400">SP</div>
-                )}
+                <Avatar src={detail.photo?.url} name={detail.name} size="lg" rounded="rounded-full" />
                 <div>
                   <p className="font-bold text-obsidian-900 dark:text-white">{detail.name}</p>
                   <p className="text-slate-500">{detail.email} • {detail.type}</p>
@@ -586,6 +583,8 @@ export function ServicesAdminPage() {
     shortDescription: '',
     description: '',
     deliverablesText: '',
+    defaultExclusionsText: '',
+    disclaimer: '',
     displayOrder: 1,
     isActive: true,
   });
@@ -606,7 +605,18 @@ export function ServicesAdminPage() {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm({ vertical: 'it', name: '', slug: '', shortDescription: '', description: '', deliverablesText: '', displayOrder: services.length + 1, isActive: true });
+    setForm({
+      vertical: 'it',
+      name: '',
+      slug: '',
+      shortDescription: '',
+      description: '',
+      deliverablesText: '',
+      defaultExclusionsText: '',
+      disclaimer: '',
+      displayOrder: services.length + 1,
+      isActive: true,
+    });
     setModalOpen(true);
   };
 
@@ -622,6 +632,8 @@ export function ServicesAdminPage() {
         shortDescription: full.shortDescription || '',
         description: full.description || '',
         deliverablesText: (full.deliverables || []).join('\n'),
+        defaultExclusionsText: (full.defaultExclusions || []).join('\n'),
+        disclaimer: full.disclaimer || '',
         displayOrder: full.displayOrder ?? 1,
         isActive: Boolean(full.isActive),
       });
@@ -640,6 +652,8 @@ export function ServicesAdminPage() {
       shortDescription: form.shortDescription,
       description: form.description || undefined,
       deliverables: form.deliverablesText.split('\n').map((l) => l.trim()).filter(Boolean),
+      defaultExclusions: form.defaultExclusionsText.split('\n').map((l) => l.trim()).filter(Boolean),
+      disclaimer: form.disclaimer || undefined,
       displayOrder: Number(form.displayOrder || 0),
       isActive: Boolean(form.isActive),
     };
@@ -737,7 +751,7 @@ export function ServicesAdminPage() {
                   <h3 className="mt-2 font-display text-base font-bold text-obsidian-900 dark:text-white">{s.name}</h3>
                   <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{s.shortDescription}</p>
                 </div>
-                {s.image?.url && (
+                {isRenderableMedia(s.image) && (
                   <img src={s.image.url} alt={s.name} className="h-14 w-20 rounded-lg object-cover border border-surface-border shrink-0" />
                 )}
               </div>
@@ -780,11 +794,17 @@ export function ServicesAdminPage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Service Name *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <Input label="Slug *" required placeholder="cloud-sre-devops" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
+            <Input label="Slug *" required value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
           </div>
           <Input label="Short Description *" required value={form.shortDescription} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} />
           <Textarea label="Full Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <Textarea label="Deliverables (one per line)" value={form.deliverablesText} onChange={(e) => setForm({ ...form, deliverablesText: e.target.value })} />
+          <Textarea label="Default Exclusions (one per line)" value={form.defaultExclusionsText} onChange={(e) => setForm({ ...form, defaultExclusionsText: e.target.value })} />
+          <Textarea label="Disclaimer / Working Principle" rows={2} value={form.disclaimer} onChange={(e) => setForm({ ...form, disclaimer: e.target.value })} />
+          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+            Published / Active in Service Catalogue
+          </label>
           <div className="flex justify-between gap-2 pt-2">
             {editingId && (
               <Button type="button" size="sm" variant="danger" onClick={() => handleArchiveService(editingId)}>Archive Service</Button>

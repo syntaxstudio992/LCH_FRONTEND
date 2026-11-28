@@ -17,9 +17,10 @@ import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { BUDGET_RANGES, ROLES, SEGMENTS } from '../../utils/constants';
-import { formatDate } from '../../utils/formatters';
-import { isSafeHttpUrl, validateUploadFile } from '../../utils/security';
+import { formatDate, getAvatarUrl } from '../../utils/formatters';
+import { isRenderableMedia, isSafeHttpUrl, validateUploadFile } from '../../utils/security';
 import {
+  Avatar,
   Button,
   Card,
   CodeBadge,
@@ -570,20 +571,22 @@ export function ClientsPage() {
         }
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && load()}
-            placeholder="Search company or code..."
-            className="w-full rounded-lg border border-surface-border bg-white pl-9 pr-3 py-2 text-sm dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
-          />
+      {user?.role !== ROLES.CLIENT && (
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[220px] max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && load()}
+              placeholder="Search company or code..."
+              className="w-full rounded-lg border border-surface-border bg-white pl-9 pr-3 py-2 text-sm dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+            />
+          </div>
+          <Button size="sm" variant="secondary" onClick={load}>Search</Button>
         </div>
-        <Button size="sm" variant="secondary" onClick={load}>Search</Button>
-      </div>
+      )}
 
       {loading ? (
         <Card><TableSkeleton /></Card>
@@ -599,7 +602,7 @@ export function ClientsPage() {
                   <StatusBadge status={c.status} />
                 </div>
                 <div className="mt-3 flex items-center gap-3">
-                  {c.logo?.url ? (
+                  {isRenderableMedia(c.logo) ? (
                     <img src={c.logo.url} alt={c.companyName} className="h-10 w-10 rounded-lg object-cover border border-surface-border" />
                   ) : null}
                   <div>
@@ -648,11 +651,7 @@ export function ClientsPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3 rounded-lg border border-surface-border p-3 dark:border-white/10">
               <div className="flex items-center gap-3">
-                {detail.logo?.url ? (
-                  <img src={detail.logo.url} alt={detail.companyName} className="h-12 w-12 rounded-lg object-cover" />
-                ) : (
-                  <div className="h-12 w-12 rounded-lg bg-surface-muted flex items-center justify-center text-xs font-mono text-slate-400">LOGO</div>
-                )}
+                <Avatar src={getAvatarUrl(detail)} name={detail.companyName} size="lg" rounded="rounded-lg" />
                 <div className="text-xs">
                   <p className="font-semibold text-obsidian-900 dark:text-white">Organisation Logo</p>
                   <p className="text-slate-500">PNG, JPG, WebP up to 5 MB</p>
@@ -694,10 +693,39 @@ export function ClientsPage() {
                 </div>
               </form>
             ) : (
-              <div className="text-xs space-y-1 text-slate-600 dark:text-slate-300">
-                <p>Website: {detail.website || '—'}</p>
-                <p>GSTIN: {detail.gstin || '—'}</p>
-                <p>Notes: {detail.industryNote || '—'}</p>
+              <div className="rounded-lg border border-surface-border bg-surface-canvas/50 p-3.5 text-xs space-y-2 text-slate-600 dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-slate-400">Segment</span>
+                    <p className="font-semibold capitalize text-obsidian-900 dark:text-white">{detail.segment?.replace('_', ' ') || '—'}</p>
+                  </div>
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-slate-400">GSTIN</span>
+                    <p className="font-mono font-semibold text-obsidian-900 dark:text-white">{detail.gstin || '—'}</p>
+                  </div>
+                </div>
+                <div>
+                  <span className="font-mono text-[10px] uppercase text-slate-400">Website</span>
+                  <p>
+                    {detail.website && isSafeHttpUrl(detail.website) ? (
+                      <a href={detail.website} target="_blank" rel="noopener noreferrer" className="text-brand-cyan hover:underline">
+                        {detail.website}
+                      </a>
+                    ) : '—'}
+                  </p>
+                </div>
+                {detail.address && (
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-slate-400">Location</span>
+                    <p>{[detail.address.line1, detail.address.city, detail.address.state].filter(Boolean).join(', ') || '—'}</p>
+                  </div>
+                )}
+                {detail.industryNote && (
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-slate-400">Industry Notes</span>
+                    <p>{detail.industryNote}</p>
+                  </div>
+                )}
               </div>
             )}
           </div>

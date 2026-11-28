@@ -15,13 +15,13 @@ import {
   Handshake,
   Settings2,
 } from 'lucide-react';
-import { projectsApi, specialistsApi } from '../../services/endpoints';
+import { adminApi, projectsApi, specialistsApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { INTERNAL_ROLES, ROLES } from '../../utils/constants';
-import { formatDate, formatDateTime } from '../../utils/formatters';
-import { isSafeDownloadUrl, isSafeHttpUrl, sanitizeText, validateUploadFile } from '../../utils/security';
+import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
+import { isRenderableMedia, isSafeDownloadUrl, isSafeHttpUrl, sanitizeText, validateUploadFile } from '../../utils/security';
 import {
   Button,
   Card,
@@ -45,12 +45,16 @@ export function ProjectDetailPage() {
   const [activeTab, setActiveTab] = useState('overview');
   const [updateText, setUpdateText] = useState('');
   const [specialists, setSpecialists] = useState([]);
+  const [staffUsers, setStaffUsers] = useState([]);
 
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ status: 'in_progress', health: 'on_track', supportTerms: '' });
 
   const [teamOpen, setTeamOpen] = useState(false);
-  const [teamForm, setTeamForm] = useState({ userId: '', specialistId: '', roleOnProject: '' });
+  const [teamForm, setTeamForm] = useState({ userId: '', specialistId: '', roleOnProject: '', overrideReason: '' });
+
+  const [milestoneModal, setMilestoneModal] = useState(null);
+  const [milestoneFeedback, setMilestoneFeedback] = useState('');
 
   const [handoverNotes, setHandoverNotes] = useState('');
   const [handoverOpen, setHandoverOpen] = useState(false);
@@ -72,7 +76,7 @@ export function ProjectDetailPage() {
     category: 'marketing_campaign',
     periodLabel: '',
     summaryText: '',
-    metricKey: 'leads',
+    metricKey: '',
     metricVal: '',
   });
 
@@ -114,12 +118,20 @@ export function ProjectDetailPage() {
     if (isInternal) {
       specialistsApi.list({ limit: 50 }).then((res) => setSpecialists(res.data?.specialists || [])).catch(() => {});
     }
-  }, [id]);
+    if (isAdmin) {
+      adminApi.listUsers({ limit: 100 }).then((res) => setStaffUsers(res.data?.users || [])).catch(() => {});
+    }
+  }, [id, isInternal, isAdmin]);
 
-  const handleMilestone = async (milestoneId, status) => {
+  const handleMilestone = async (milestoneId, status, clientFeedback) => {
     try {
-      await projectsApi.updateMilestone(id, milestoneId, { status });
-      toast.success('Milestone updated');
+      await projectsApi.updateMilestone(id, milestoneId, {
+        status,
+        clientFeedback: clientFeedback || undefined,
+      });
+      toast.success(`Milestone ${status.replace('_', ' ')}`);
+      setMilestoneModal(null);
+      setMilestoneFeedback('');
       load();
     } catch (err) {
       toast.error('Update failed', extractApiError(err));
@@ -172,10 +184,11 @@ export function ProjectDetailPage() {
         userId: teamForm.userId,
         specialistId: teamForm.specialistId || null,
         roleOnProject: teamForm.roleOnProject,
+        overrideReason: teamForm.overrideReason || undefined,
       });
       toast.success('Team member assigned');
       setTeamOpen(false);
-      setTeamForm({ userId: '', specialistId: '', roleOnProject: '' });
+      setTeamForm({ userId: '', specialistId: '', roleOnProject: '', overrideReason: '' });
       load();
     } catch (err) {
       toast.error('Assignment failed', extractApiError(err));
@@ -390,17 +403,36 @@ export function ProjectDetailPage() {
                   <div key={ms._id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-obsidian-900 dark:text-white">{ms.title}</p>
-                      <p className="text-xs text-slate-500">Due: {formatDate(ms.dueDate)}</p>
+                      <p className="text-xs text-slate-500">
+                        Due: {formatDate(ms.dueDate)}
+                        {ms.amount > 0 ? ` • ${formatCurrency(ms.amount)}` : ''}
+                      </p>
+                      {ms.acceptanceCriteria && (
+                        <p className="mt-0.5 text-[11px] text-slate-400">Criteria: {ms.acceptanceCriteria}</p>
+                      )}
+                      {ms.clientFeedback && (
+                        <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-300">Feedback: {ms.clientFeedback}</p>
+                      )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <StatusBadge status={ms.status} />
                       {isClient && ms.status === 'submitted' && (
-                        <Button size="sm" variant="primary" onClick={() => handleMilestone(ms._id, 'approved')}>
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                        <>
+                          <Button size="sm" variant="primary" onClick={() => handleMilestone(ms._id, 'approved')}>
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                          </Button>
+                          <Button size="sm" variant="secondary" onClick={() => setMilestoneModal({ id: ms._id, title: ms.title })}>
+                            Changes
+                          </Button>
+                        </>
+                      )}
+                      {isInternal && ms.status === 'pending' && (
+                        <Button size="sm" variant="secondary" onClick={() => handleMilestone(ms._id, 'in_progress')}>
+                          Start
                         </Button>
                       )}
-                      {!isClient && ms.status === 'pending' && (
-                        <Button size="sm" variant="secondary" onClick={() => handleMilestone(ms._id, 'submitted')}>
+                      {isInternal && ['pending', 'in_progress', 'changes_requested'].includes(ms.status) && (
+                        <Button size="sm" variant="primary" onClick={() => handleMilestone(ms._id, 'submitted')}>
                           Submit for Review
                         </Button>
                       )}
@@ -532,8 +564,8 @@ export function ProjectDetailPage() {
                     {item.captionOrBrief && <p className="text-xs text-slate-600 dark:text-slate-300">{item.captionOrBrief}</p>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {item.creativeUrl && isSafeHttpUrl(item.creativeUrl) && (
-                      <a href={item.creativeUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand-cyan underline">Creative</a>
+                    {isRenderableMedia(item.creativeAsset || item.creativeUrl) && (
+                      <a href={item.creativeAsset?.url || item.creativeUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand-cyan underline">Creative</a>
                     )}
                     {isClient && item.status !== 'approved' && (
                       <>
@@ -574,7 +606,7 @@ export function ProjectDetailPage() {
                   <option value="ecommerce_orders">E-Commerce Orders</option>
                   <option value="hr_pipeline">HR Pipeline</option>
                 </Select>
-                <Input label="Period Label *" required placeholder="Nov Week 4" value={opsForm.periodLabel} onChange={(e) => setOpsForm({ ...opsForm, periodLabel: e.target.value })} />
+                <Input label="Period Label *" required value={opsForm.periodLabel} onChange={(e) => setOpsForm({ ...opsForm, periodLabel: e.target.value })} />
                 <div className="grid gap-2 grid-cols-2">
                   <Input label="Metric Name" value={opsForm.metricKey} onChange={(e) => setOpsForm({ ...opsForm, metricKey: e.target.value })} />
                   <Input label="Metric Value" value={opsForm.metricVal} onChange={(e) => setOpsForm({ ...opsForm, metricVal: e.target.value })} />
@@ -637,8 +669,24 @@ export function ProjectDetailPage() {
 
       <Modal open={teamOpen} onClose={() => setTeamOpen(false)} title="Assign Verified Team Member">
         <form onSubmit={handleAssignTeam} className="space-y-3.5">
+          {staffUsers.length > 0 && (
+            <Select
+              label="Select Staff / Specialist User"
+              value={teamForm.userId}
+              onChange={(e) => setTeamForm({ ...teamForm, userId: e.target.value })}
+            >
+              <option value="">Select user account...</option>
+              {staffUsers
+                .filter((u) => u.role !== 'client' && u.role !== 'user')
+                .map((u) => (
+                  <option key={u._id} value={u._id}>
+                    {u.name} ({u.role.replace('_', ' ')})
+                  </option>
+                ))}
+            </Select>
+          )}
           <Select
-            label="Select Specialist (links User & Specialist ID)"
+            label="Link Specialist Profile (Optional)"
             value={teamForm.specialistId}
             onChange={(e) => {
               const sp = specialists.find((item) => item._id === e.target.value);
@@ -649,15 +697,44 @@ export function ProjectDetailPage() {
               });
             }}
           >
-            <option value="">Manual User ID entry</option>
+            <option value="">None / Direct User</option>
             {specialists.map((sp) => (
               <option key={sp._id} value={sp._id}>{sp.name} ({sp.verificationStatus})</option>
             ))}
           </Select>
           <Input label="User ID *" required value={teamForm.userId} onChange={(e) => setTeamForm({ ...teamForm, userId: e.target.value })} />
-          <Input label="Role on Project *" required placeholder="Lead Developer" value={teamForm.roleOnProject} onChange={(e) => setTeamForm({ ...teamForm, roleOnProject: e.target.value })} />
+          <Input label="Role on Project *" required value={teamForm.roleOnProject} onChange={(e) => setTeamForm({ ...teamForm, roleOnProject: e.target.value })} />
+          {isAdmin && teamForm.specialistId && (
+            <Input
+              label="Override Reason (if unverified)"
+              placeholder="Required only if specialist is unverified"
+              value={teamForm.overrideReason}
+              onChange={(e) => setTeamForm({ ...teamForm, overrideReason: e.target.value })}
+            />
+          )}
           <Button type="submit" variant="primary" className="w-full">Assign Member</Button>
         </form>
+      </Modal>
+
+      <Modal open={Boolean(milestoneModal)} onClose={() => setMilestoneModal(null)} title={milestoneModal ? `Request Changes — ${milestoneModal.title}` : 'Request Changes'}>
+        {milestoneModal && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleMilestone(milestoneModal.id, 'changes_requested', milestoneFeedback);
+            }}
+            className="space-y-4"
+          >
+            <Textarea
+              label="Feedback / Change Request *"
+              required
+              value={milestoneFeedback}
+              onChange={(e) => setMilestoneFeedback(e.target.value)}
+              placeholder="Specify requested revisions for this milestone..."
+            />
+            <Button type="submit" variant="primary" className="w-full">Send Change Request</Button>
+          </form>
+        )}
       </Modal>
 
       <Modal open={handoverOpen} onClose={() => setHandoverOpen(false)} title="Complete Project Handover">
@@ -665,7 +742,6 @@ export function ProjectDetailPage() {
           <Textarea
             label="Handover Notes *"
             required
-            placeholder="All repositories, credentials, and runbooks delivered."
             value={handoverNotes}
             onChange={(e) => setHandoverNotes(e.target.value)}
           />
