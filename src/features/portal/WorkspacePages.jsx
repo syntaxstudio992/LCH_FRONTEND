@@ -312,8 +312,8 @@ export function WorkspaceServicesPage() {
             const meta = VERTICALS[s.vertical] || VERTICALS.it;
             const rich = SERVICE_CATALOG_META[s.vertical] || SERVICE_CATALOG_META.it;
             return (
-              <Card key={s._id} className={`p-6 border-l-4 ${meta.borderAccent} space-y-5`}>
-                <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 border-b border-surface-border pb-4 dark:border-white/10">
+              <Card key={s._id} className={`p-6 border-l-4 ${meta.borderAccent}`}>
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="max-w-2xl">
                     <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-azure dark:text-brand-sky">
                       SERVICE LINE {meta.number} • {meta.label}
@@ -340,15 +340,6 @@ export function WorkspaceServicesPage() {
                       </Button>
                     </Link>
                   </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {rich.areas.map((area) => (
-                    <div key={area.title} className="rounded-lg border border-surface-border bg-surface-canvas/60 p-3 dark:border-white/10 dark:bg-obsidian-950/50">
-                      <p className="font-display text-xs font-bold text-obsidian-900 dark:text-white">{area.title}</p>
-                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{area.detail}</p>
-                    </div>
-                  ))}
                 </div>
               </Card>
             );
@@ -578,7 +569,7 @@ export function WorkspaceConversationPage() {
     services: preselectedService ? [preselectedService] : [],
     budgetRange: 'undecided',
     expectedTimeline: '',
-    location: [user?.city, user?.state].filter(Boolean).join(', ') || 'Noida / Greater Noida',
+    location: [user?.city, user?.state].filter(Boolean).join(', '),
     message: '',
     consent: true,
   });
@@ -633,7 +624,14 @@ export function WorkspaceConversationPage() {
       return;
     }
     const cleanPhone = phoneCheck.normalized;
-    if (form.services.length === 0) {
+    const validServices = form.services
+      .map((id) => {
+        const matched = services.find((s) => s._id === id || s.slug === id);
+        return matched ? matched._id : id;
+      })
+      .filter((id) => /^[0-9a-fA-F]{24}$/.test(String(id || '')));
+
+    if (validServices.length === 0) {
       toast.error('Select at least one service', 'Choose one or more LCH service verticals.');
       return;
     }
@@ -645,15 +643,18 @@ export function WorkspaceConversationPage() {
     setSubmitting(true);
     try {
       const res = await publicApi.submitInquiry({
-        ...form,
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone,
-        companyName: sanitizeText(form.companyName, 180),
-        expectedTimeline: sanitizeText(form.expectedTimeline, 120),
-        location: sanitizeText(form.location, 150),
+        companyName: sanitizeText(form.companyName, 180) || undefined,
+        segment: form.segment || 'other',
+        services: validServices,
+        budgetRange: form.budgetRange || 'undecided',
+        expectedTimeline: sanitizeText(form.expectedTimeline, 120) || undefined,
+        location: sanitizeText(form.location, 150) || undefined,
         message: cleanMessage,
-        source: 'portal',
+        consent: true,
+        source: 'direct',
       });
       setSubmittedCode(res.data?.inquiry?.code || res.data?.code || 'RECEIVED');
       setForm((prev) => ({ ...prev, message: '', expectedTimeline: '' }));

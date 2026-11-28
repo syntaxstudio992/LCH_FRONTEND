@@ -274,7 +274,7 @@ export function TasksPage() {
                   type="text"
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
-                  placeholder="Write task comment..."
+                  aria-label="Task comment"
                   className="flex-1 rounded-lg border border-surface-border px-3 py-1.5 text-xs dark:bg-obsidian-950 dark:border-white/15 dark:text-white"
                 />
                 <Button type="submit" size="sm" variant="primary"><Send className="h-3.5 w-3.5" /></Button>
@@ -535,7 +535,7 @@ export function SpecialistsPage() {
               {Object.values(VERTICALS).map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
             </Select>
           </div>
-          <Input label="Skills (comma-separated) *" required placeholder="React, Node.js, AWS" value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} />
+          <Input label="Skills (comma-separated) *" required value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Portfolio URL" type="url" value={form.portfolioLink} onChange={(e) => setForm({ ...form, portfolioLink: e.target.value })} />
             <Input label="Rate (INR)" type="number" min={0} value={form.rateAmount} onChange={(e) => setForm({ ...form, rateAmount: e.target.value })} />
@@ -888,15 +888,21 @@ export function ReportsPage() {
 
   const sumCounts = (arr) => (arr || []).reduce((acc, item) => acc + Number(item.count || 0), 0);
 
+  const isAdmin = user?.role === ROLES.ADMIN;
+
   return (
     <div>
       <PageHeader
         badge="ANALYTICS & EXPORTS"
         title="Pipeline Reports"
-        description="Aggregated operational metrics across CRM, proposals, projects, specialists, and recruitment."
+        description={
+          isAdmin
+            ? 'Aggregated operational metrics across CRM, proposals, projects, specialists, and recruitment.'
+            : 'Aggregated operational metrics across CRM, proposals, projects, and specialists.'
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {user?.role === ROLES.ADMIN && (
+            {isAdmin && (
               <Button variant="secondary" size="sm" onClick={loadReports} disabled={loading}>
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
               </Button>
@@ -919,12 +925,12 @@ export function ReportsPage() {
         <Skeleton className="h-44 w-full" />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={`grid gap-4 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
             {[
               { label: 'Total Inquiries', val: sumCounts(data?.inquiriesByStatus) },
               { label: 'Total Proposals', val: sumCounts(data?.proposalsByStatus) },
               { label: 'Tracked Projects', val: sumCounts(data?.projectsByHealth) },
-              { label: 'Open Requisitions', val: data?.openJobsCount ?? 0 },
+              ...(isAdmin ? [{ label: 'Open Requisitions', val: data?.openJobsCount ?? 0 }] : []),
             ].map((m) => (
               <Card key={m.label} className="p-5">
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
@@ -940,7 +946,9 @@ export function ReportsPage() {
             {[
               { title: 'Inquiries by Status', list: data?.inquiriesByStatus },
               { title: 'Projects by Health', list: data?.projectsByHealth },
-              { title: 'Applications by Stage', list: data?.applicationsByStage },
+              ...(isAdmin
+                ? [{ title: 'Applications by Stage', list: data?.applicationsByStage }]
+                : [{ title: 'Proposals by Status', list: data?.proposalsByStatus }]),
               { title: 'Specialists Verification', list: data?.specialistsByVerification },
             ].map((group) => (
               <Card key={group.title} className="p-5">

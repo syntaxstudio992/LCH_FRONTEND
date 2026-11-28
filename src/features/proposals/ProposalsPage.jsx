@@ -561,7 +561,6 @@ export function ProposalsPage() {
               required
               value={clientNotes}
               onChange={(e) => setClientNotes(e.target.value)}
-              placeholder="Explain scope adjustments or reason..."
             />
             <Button type="submit" variant="primary" className="w-full">Submit Response</Button>
           </form>

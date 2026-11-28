@@ -207,7 +207,7 @@ export default function App() {
                       <Route
                         path="recruitment"
                         element={
-                          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.RECRUITER, ROLES.CLIENT]}>
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
                             <RecruitmentPage />
                           </ProtectedRoute>
                         }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Layers, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Layers, ShieldCheck } from 'lucide-react';
 import { publicApi } from '../../services/endpoints';
 import { isRenderableMedia } from '../../utils/security';
 import { Skeleton, Button } from '../../components/ui/Primitives';
@@ -92,14 +92,14 @@ export function ServicesPage() {
                 key={s._id}
                 className={`rounded-xl border border-surface-border bg-white p-6 sm:p-8 border-l-4 ${meta.borderAccent} shadow-card transition-all hover:shadow-elevated dark:border-white/10 dark:bg-obsidian-900`}
               >
-                <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 border-b border-surface-border pb-6 dark:border-white/10">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                   <div className="max-w-2xl">
                     <div className="flex items-center gap-2.5">
                       <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-azure dark:text-brand-sky">
                         SERVICE LINE {meta.number} • {meta.label}
                       </span>
                     </div>
-                    <div className="mt-2 flex items-start gap-3.5">
+                    <Link to={`/services/${s.slug}`} className="mt-2 flex items-start gap-3.5 group">
                       {showImage && (
                         <img
                           src={s.image.url}
@@ -108,7 +108,7 @@ export function ServicesPage() {
                         />
                       )}
                       <div>
-                        <h2 className="font-display text-2xl font-bold text-obsidian-900 dark:text-white">
+                        <h2 className="font-display text-2xl font-bold text-obsidian-900 group-hover:text-brand-azure dark:text-white dark:group-hover:text-brand-sky transition">
                           {s.name}
                         </h2>
                         <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -120,7 +120,7 @@ export function ServicesPage() {
                           </p>
                         )}
                       </div>
-                    </div>
+                    </Link>
                   </div>
 
                   <div className="flex flex-wrap lg:flex-col gap-2.5 shrink-0 lg:items-end">
@@ -134,50 +134,6 @@ export function ServicesPage() {
                         Request Proposal
                       </Button>
                     </Link>
-                  </div>
-                </div>
-
-                <div className="mt-6 grid gap-6 lg:grid-cols-12">
-                  <div className="lg:col-span-8">
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">
-                      Proposed Service Areas
-                    </p>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      {rich.areas.map((area) => (
-                        <div
-                          key={area.title}
-                          className="rounded-lg border border-surface-border bg-surface-canvas/70 p-3.5 dark:border-white/10 dark:bg-obsidian-950/60"
-                        >
-                          <h3 className="font-display text-xs font-bold text-obsidian-900 dark:text-white">
-                            {area.title}
-                          </h3>
-                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                            {area.detail}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="lg:col-span-4 flex flex-col justify-between rounded-lg border border-surface-border bg-surface-muted/40 p-4 dark:border-white/10 dark:bg-obsidian-950/40">
-                    <div>
-                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
-                        Key Deliverables
-                      </p>
-                      <ul className="space-y-2">
-                        {(s.deliverables || []).map((d) => (
-                          <li key={d} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
-                            <Check className="h-3.5 w-3.5 shrink-0 text-brand-cyan mt-0.5" />
-                            <span>{d}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <p className="mt-4 border-t border-surface-border pt-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400 leading-relaxed">
-                      <strong className="text-obsidian-800 dark:text-slate-200">Working principle:</strong>{' '}
-                      {s.disclaimer || rich.workingPrinciple}
-                    </p>
                   </div>
                 </div>
               </div>

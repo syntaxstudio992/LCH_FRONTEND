@@ -1490,7 +1490,7 @@ export function ProfilePage() {
   const handleChangePassword = async (e) => {
     e.preventDefault();
     if (!isStrongPassword(pwForm.newPassword)) {
-      toast.error('Weak password', 'Use 10+ chars with upper, lower, number, and symbol.');
+      toast.error('Weak password', 'Use 6+ chars with upper, lower, number, and symbol.');
       return;
     }
     if (pwForm.newPassword !== pwForm.confirmPassword) {
@@ -1656,7 +1656,7 @@ export function ProfilePage() {
             </p>
             <form onSubmit={handleChangePassword} className="space-y-3">
               <Input label="Current Password *" type="password" required value={pwForm.currentPassword} onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })} />
-              <Input label="New Password *" type="password" required minLength={10} value={pwForm.newPassword} onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })} />
+              <Input label="New Password *" type="password" required minLength={6} value={pwForm.newPassword} onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })} />
               <Input label="Confirm Password *" type="password" required value={pwForm.confirmPassword} onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })} />
               <Button type="submit" variant="secondary" loading={changingPw}>Update Password</Button>
             </form>

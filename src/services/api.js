@@ -169,6 +169,13 @@ export function extractApiError(err, fallback = 'Request could not be completed.
   if (status && status >= 500) {
     return fallback;
   }
+  const details = err?.response?.data?.error?.details;
+  if (Array.isArray(details) && details.length > 0 && details[0]?.message) {
+    const firstMsg = String(details[0].message).trim();
+    if (firstMsg && firstMsg.length <= 220) {
+      return details[0]?.path ? `${details[0].path}: ${firstMsg}` : firstMsg;
+    }
+  }
   const apiMessage = err?.response?.data?.error?.message || err?.response?.data?.message;
   if (typeof apiMessage === 'string' && apiMessage.trim().length > 0 && apiMessage.length <= 220) {
     return apiMessage;

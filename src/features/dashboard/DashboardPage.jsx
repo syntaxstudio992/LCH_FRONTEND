@@ -124,7 +124,7 @@ export function DashboardPage() {
     ? [
         { label: 'Active Projects', value: summary?.activeProjects ?? projects.length, icon: FolderKanban, to: '/app/projects', accent: 'text-brand-cyan' },
         { label: 'New Inquiries', value: summary?.newInquiries ?? 0, icon: Inbox, to: '/app/inquiries', accent: 'text-amber-500' },
-        { label: 'Open Requisitions', value: summary?.openJobs ?? 0, icon: Users, to: '/app/recruitment', accent: 'text-emerald-500' },
+        { label: 'Pending Proposals', value: proposals.filter((p) => p.status === 'sent').length, icon: FileText, to: '/app/proposals', accent: 'text-emerald-500' },
         { label: 'Open Tickets', value: summary?.openTickets ?? 0, icon: LifeBuoy, to: '/app/tickets', accent: 'text-sky-500' },
       ]
     : user?.role === ROLES.USER
@@ -405,20 +405,12 @@ export function DashboardPage() {
                 </Link>
               </div>
               {isClient && (
-                <>
-                  <div className="flex items-center justify-between py-2 border-b border-surface-border dark:border-white/10">
-                    <span className="text-slate-500 dark:text-slate-400">Pending Proposals</span>
-                    <Link to="/app/proposals" className="font-semibold tabular-nums text-obsidian-900 dark:text-white hover:text-brand-cyan">
-                      {summary?.pendingProposals ?? proposals.filter((p) => p.status === 'sent').length}
-                    </Link>
-                  </div>
-                  <div className="flex items-center justify-between py-2 border-b border-surface-border dark:border-white/10">
-                    <span className="text-slate-500 dark:text-slate-400">Shortlisted Candidates</span>
-                    <Link to="/app/recruitment" className="font-semibold tabular-nums text-obsidian-900 dark:text-white hover:text-brand-cyan">
-                      {summary?.shortlistedCandidates ?? 0}
-                    </Link>
-                  </div>
-                </>
+                <div className="flex items-center justify-between py-2 border-b border-surface-border dark:border-white/10">
+                  <span className="text-slate-500 dark:text-slate-400">Pending Proposals</span>
+                  <Link to="/app/proposals" className="font-semibold tabular-nums text-obsidian-900 dark:text-white hover:text-brand-cyan">
+                    {summary?.pendingProposals ?? proposals.filter((p) => p.status === 'sent').length}
+                  </Link>
+                </div>
               )}
               {isClientOrUser && (
                 <div className="flex items-center justify-between py-2 border-b border-surface-border dark:border-white/10">

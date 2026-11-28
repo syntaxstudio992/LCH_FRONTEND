@@ -280,14 +280,6 @@ export function PublicLayout() {
                     <ShieldCheck className="h-3.5 w-3.5 text-brand-cyan" /> Admin Console
                   </Link>
                 </li>
-                <li className="pt-1 flex items-center gap-3 text-xs text-slate-500">
-                  <a href={publicApi.sitemapUrl} target="_blank" rel="noopener noreferrer" className="hover:text-brand-sky transition">
-                    sitemap.xml
-                  </a>
-                  <a href={publicApi.robotsUrl} target="_blank" rel="noopener noreferrer" className="hover:text-brand-sky transition">
-                    robots.txt
-                  </a>
-                </li>
               </ul>
             </div>
           </div>

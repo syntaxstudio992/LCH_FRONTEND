@@ -9,8 +9,6 @@ import {
   Eye,
   EyeOff,
   Check,
-  Building2,
-  User,
 } from 'lucide-react';
 import { LchLogo } from '../../components/brand/LchLogo';
 import { Button, Input, PhoneInput } from '../../components/ui/Primitives';
@@ -39,7 +37,7 @@ function AuthShell({ title, subtitle, children, isAdmin = false }) {
           </div>
           <div className="mt-14">
             <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-sky-300">
-              {isAdmin ? 'ADMINISTRATION GATEWAY' : 'CLIENT & OPERATIONS PORTAL'}
+              {isAdmin ? 'ADMINISTRATION GATEWAY' : 'WORKSPACE PORTAL'}
             </span>
             <h2 className="mt-3 font-display text-3xl font-bold leading-snug tracking-tight">
               One coordinated hub for teams, technology, and growth.
@@ -172,7 +170,7 @@ export function LoginPage() {
   return (
     <AuthShell
       title="Sign in to LCH"
-      subtitle="Access your client portal, proposals, or internal operations workspace."
+      subtitle="Access your Lakshya Corporate Hub workspace."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
@@ -202,9 +200,9 @@ export function LoginPage() {
       </form>
 
       <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
-        New organisation?{' '}
+        New to LCH?{' '}
         <Link to="/signup" className="font-semibold text-brand-cyan hover:underline">
-          Register an account
+          Create an account
         </Link>
       </p>
     </AuthShell>
@@ -284,7 +282,7 @@ export function SignupPage() {
     phone: '',
     accountType: 'client',
     companyName: '',
-    country: 'India',
+    country: '',
     state: '',
     city: '',
     address: '',
@@ -298,7 +296,7 @@ export function SignupPage() {
   }
 
   const pwChecks = [
-    { label: '10+ chars', ok: form.password.length >= 10 },
+    { label: '6+ chars', ok: form.password.length >= 6 },
     { label: 'Uppercase', ok: /[A-Z]/.test(form.password) },
     { label: 'Lowercase', ok: /[a-z]/.test(form.password) },
     { label: 'Number', ok: /\d/.test(form.password) },
@@ -321,7 +319,7 @@ export function SignupPage() {
     }
     const cleanPhone = phoneCheck.normalized;
     if (!isStrongPassword(form.password)) {
-      toast.error('Weak password', 'Use 10+ chars with uppercase, lowercase, number, and symbol.');
+      toast.error('Weak password', 'Use 6+ chars with uppercase, lowercase, number, and symbol.');
       return;
     }
     if (form.password !== form.confirmPassword) {
@@ -360,39 +358,9 @@ export function SignupPage() {
   return (
     <AuthShell
       title="Create your LCH account"
-      subtitle="Onboard your organisation to review proposals, milestones, and invoices."
+      subtitle="Create your account to collaborate on proposals, milestones, and services."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-xs font-medium text-obsidian-700 dark:text-slate-300 mb-2">
-            Account Type
-          </label>
-          <div className="grid grid-cols-2 gap-2.5">
-            {[
-              { key: 'client', label: 'Client Organisation', icon: Building2 },
-              { key: 'user', label: 'Individual User', icon: User },
-            ].map((opt) => {
-              const Icon = opt.icon;
-              const active = form.accountType === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setForm({ ...form, accountType: opt.key })}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${
-                    active
-                      ? 'border-brand-cyan bg-brand-cyan/10 text-brand-navy dark:text-white'
-                      : 'border-surface-border bg-white text-slate-600 hover:bg-surface-muted dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 text-brand-cyan shrink-0" />
-                  <span className="truncate">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
             label="Full Name *"
@@ -408,14 +376,11 @@ export function SignupPage() {
           />
         </div>
 
-        {form.accountType === 'client' && (
-          <Input
-            label="Company / Organisation Name *"
-            required
-            value={form.companyName}
-            onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-          />
-        )}
+        <Input
+          label="Company / Organisation Name"
+          value={form.companyName}
+          onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+        />
 
         <Input
           label="Work Email *"
@@ -448,7 +413,7 @@ export function SignupPage() {
           <PasswordInput
             label="Password *"
             required
-            minLength={10}
+            minLength={6}
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
@@ -622,7 +587,7 @@ export function AcceptInvitePage() {
       return;
     }
     if (!isStrongPassword(password)) {
-      toast.error('Weak password', 'Use 10+ chars with uppercase, lowercase, number, and symbol.');
+      toast.error('Weak password', 'Use 6+ chars with uppercase, lowercase, number, and symbol.');
       return;
     }
     if (password !== confirmPassword) {
@@ -657,7 +622,7 @@ export function AcceptInvitePage() {
         <PasswordInput
           label="Create Password *"
           required
-          minLength={10}
+          minLength={6}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
@@ -698,7 +663,7 @@ export function ResetPasswordPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!isStrongPassword(password)) {
-      toast.error('Weak password', 'Use 10+ chars with uppercase, lowercase, number, and symbol.');
+      toast.error('Weak password', 'Use 6+ chars with uppercase, lowercase, number, and symbol.');
       return;
     }
     if (password !== confirmPassword) {
@@ -777,7 +742,7 @@ export function ResetPasswordPage() {
         <PasswordInput
           label="New Password *"
           required
-          minLength={10}
+          minLength={6}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />

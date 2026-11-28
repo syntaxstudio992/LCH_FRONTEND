@@ -449,7 +449,7 @@ export function ProjectDetailPage() {
               <form onSubmit={handlePostUpdate} className="mb-5 space-y-2.5">
                 <Textarea
                   rows={2}
-                  placeholder="Share a progress update..."
+                  aria-label="Progress update"
                   value={updateText}
                   onChange={(e) => setUpdateText(e.target.value)}
                 />
@@ -707,7 +707,6 @@ export function ProjectDetailPage() {
           {isAdmin && teamForm.specialistId && (
             <Input
               label="Override Reason (if unverified)"
-              placeholder="Required only if specialist is unverified"
               value={teamForm.overrideReason}
               onChange={(e) => setTeamForm({ ...teamForm, overrideReason: e.target.value })}
             />
@@ -730,7 +729,6 @@ export function ProjectDetailPage() {
               required
               value={milestoneFeedback}
               onChange={(e) => setMilestoneFeedback(e.target.value)}
-              placeholder="Specify requested revisions for this milestone..."
             />
             <Button type="submit" variant="primary" className="w-full">Send Change Request</Button>
           </form>

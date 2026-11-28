@@ -9,7 +9,7 @@ const INDIA_E164_REGEX = /^\+91[6-9]\d{9}$/;
 const US_CA_E164_REGEX = /^\+1[2-9]\d{2}[2-9]\d{6}$/;
 const INTL_E164_REGEX = /^\+[2-9]\d{7,13}$/;
 const REPEATED_DIGIT_REGEX = /^(\d)\1+$/;
-const STRONG_PW_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,128}$/;
+const STRONG_PW_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,128}$/;
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 

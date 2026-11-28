@@ -518,7 +518,7 @@ export function TicketsPage() {
                 <div className="flex flex-wrap items-center gap-2 pt-2">
                   <input
                     type="text"
-                    placeholder="Write a reply..."
+                    aria-label="Reply text"
                     value={replyText[t._id] || ''}
                     onChange={(e) => setReplyText({ ...replyText, [t._id]: e.target.value })}
                     className="flex-1 min-w-[200px] rounded-xl border border-surface-border px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-brand-cyan/30 dark:bg-obsidian-950 dark:border-white/15 dark:text-white"

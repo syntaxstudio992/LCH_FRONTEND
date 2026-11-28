@@ -145,7 +145,7 @@ export function AppShell() {
         { to: '/app/clients', label: 'Clients', icon: Building2, show: isInternal && role !== ROLES.SPECIALIST },
         { to: '/app/tasks', label: 'Tasks', icon: CheckSquare, show: isInternal },
         { to: '/app/specialists', label: 'Specialists', icon: Users, show: isAdmin || role === ROLES.DELIVERY_LEAD },
-        { to: '/app/recruitment', label: 'Recruitment ATS', icon: Briefcase, show: isAdmin || role === ROLES.RECRUITER || isClientOrg },
+        { to: '/app/recruitment', label: 'Recruitment ATS', icon: Briefcase, show: isAdmin },
         { to: '/app/services', label: 'Service Catalogue', icon: Layers, show: isInternal && role !== ROLES.SPECIALIST },
         { to: '/app/reports', label: 'Reports & Export', icon: BarChart3, show: isInternal },
       ],

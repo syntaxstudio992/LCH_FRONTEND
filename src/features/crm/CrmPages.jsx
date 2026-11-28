@@ -61,7 +61,7 @@ export function InquiriesPage() {
     services: [],
     budgetRange: 'undecided',
     expectedTimeline: '',
-    location: 'Noida / Greater Noida',
+    location: '',
     source: 'referral',
     message: '',
   });
@@ -416,7 +416,7 @@ export function InquiriesPage() {
                     type="text"
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
-                    placeholder="Add internal note..."
+                    aria-label="Internal note"
                     className="flex-1 rounded-lg border border-surface-border px-3 py-1.5 text-xs dark:bg-obsidian-950 dark:border-white/15 dark:text-white"
                   />
                   <Button type="submit" size="sm" variant="secondary">
@@ -683,7 +683,7 @@ export function ClientsPage() {
             <PhoneInput label="Phone" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} />
             <Input label="GSTIN" value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value })} />
           </div>
-          <Input label="Website" type="url" placeholder="https://company.in" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
+          <Input label="Website" type="url" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
           <Button type="submit" variant="primary" className="w-full">Create Client</Button>
         </form>
       </Modal>

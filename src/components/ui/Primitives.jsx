@@ -151,7 +151,7 @@ export function PhoneInput({
   onChange,
   required = false,
   error,
-  placeholder = '9876543210 or +91 9876543210',
+  placeholder = '',
   ...props
 }) {
   const [touched, setTouched] = useState(false);

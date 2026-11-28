@@ -29,7 +29,7 @@ export function ContactPage() {
     services: preselectedService ? [preselectedService] : [],
     budgetRange: 'undecided',
     expectedTimeline: '',
-    location: [user?.city, user?.state].filter(Boolean).join(', ') || 'Noida / Greater Noida',
+    location: [user?.city, user?.state].filter(Boolean).join(', '),
     message: '',
     consent: true,
   });
@@ -95,7 +95,14 @@ export function ContactPage() {
       return;
     }
     const cleanPhone = phoneCheck.normalized;
-    if (form.services.length === 0) {
+    const validServices = form.services
+      .map((id) => {
+        const matched = services.find((s) => s._id === id || s.slug === id);
+        return matched ? matched._id : id;
+      })
+      .filter((id) => /^[0-9a-fA-F]{24}$/.test(String(id || '')));
+
+    if (validServices.length === 0) {
       toast.error('Select at least one service', 'Please choose one or more LCH service verticals.');
       return;
     }
@@ -107,14 +114,17 @@ export function ContactPage() {
     setSubmitting(true);
     try {
       const res = await publicApi.submitInquiry({
-        ...form,
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone,
-        companyName: sanitizeText(form.companyName, 180),
-        expectedTimeline: sanitizeText(form.expectedTimeline, 120),
-        location: sanitizeText(form.location, 150),
+        companyName: sanitizeText(form.companyName, 180) || undefined,
+        segment: form.segment || 'other',
+        services: validServices,
+        budgetRange: form.budgetRange || 'undecided',
+        expectedTimeline: sanitizeText(form.expectedTimeline, 120) || undefined,
+        location: sanitizeText(form.location, 150) || undefined,
         message: cleanMessage,
+        consent: Boolean(form.consent),
         source: 'website',
       });
       setSubmittedCode(res.data?.inquiry?.code || res.data?.code || 'RECEIVED');
@@ -295,7 +305,6 @@ export function ContactPage() {
                   required
                   minLength={10}
                   rows={4}
-                  placeholder="Describe your hiring, software, marketing, or e-commerce goals..."
                   value={form.message}
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
                 />
