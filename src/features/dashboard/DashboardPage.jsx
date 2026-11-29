@@ -16,15 +16,19 @@ import {
   CheckCircle2,
   Download,
   RefreshCw,
+  ShieldCheck,
+  ShieldAlert,
+  Settings,
+  Building2,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { extractApiError } from '../../services/api';
 import { adminApi, projectsApi, proposalsApi, publicApi, reportsApi, usersApi } from '../../services/endpoints';
 import { INTERNAL_ROLES, ROLES, VERTICALS } from '../../utils/constants';
-import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
+import { formatCurrency, formatDate, formatDateTime, getAvatarUrl } from '../../utils/formatters';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
-import { Button, Card, CodeBadge, PageHeader, Skeleton, StatusBadge } from '../../components/ui/Primitives';
+import { Avatar, Button, Card, CodeBadge, PageHeader, Skeleton, StatusBadge } from '../../components/ui/Primitives';
 import { AnimatedNumber, SpotlightCard, StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
 
 export function DashboardPage() {
@@ -111,10 +115,42 @@ export function DashboardPage() {
 
   const kpis = isAdmin
     ? [
-        { label: 'Total Users', value: adminData?.users?.total ?? 0, icon: Users, to: '/app/admin/users', accent: 'text-brand-cyan' },
-        { label: 'Total Inquiries', value: sumByStatus(adminData?.inquiries?.byStatus), icon: Inbox, to: '/app/inquiries', accent: 'text-amber-500' },
-        { label: 'Active Clients', value: adminData?.clients?.total ?? 0, icon: Users, to: '/app/clients', accent: 'text-emerald-500' },
-        { label: 'Active Services', value: adminData?.services?.byActiveState?.find((s) => s._id === true)?.count ?? 0, icon: Layers, to: '/app/services', accent: 'text-indigo-400' },
+        {
+          label: 'Total Users',
+          sublabel: 'Platform accounts',
+          value: adminData?.users?.total ?? 0,
+          icon: Users,
+          to: '/app/admin/users',
+          accent: 'text-brand-cyan',
+          badgeBg: 'bg-brand-cyan/10 border-brand-cyan/20',
+        },
+        {
+          label: 'Total Inquiries',
+          sublabel: 'CRM intake pipeline',
+          value: sumByStatus(adminData?.inquiries?.byStatus),
+          icon: Inbox,
+          to: '/app/inquiries',
+          accent: 'text-amber-500',
+          badgeBg: 'bg-amber-500/10 border-amber-500/20',
+        },
+        {
+          label: 'Active Clients',
+          sublabel: 'Client organisations',
+          value: adminData?.clients?.total ?? 0,
+          icon: Building2,
+          to: '/app/clients',
+          accent: 'text-emerald-500',
+          badgeBg: 'bg-emerald-500/10 border-emerald-500/20',
+        },
+        {
+          label: 'Active Services',
+          sublabel: 'Live catalogue lines',
+          value: adminData?.services?.byActiveState?.find((s) => s._id === true)?.count ?? 0,
+          icon: Layers,
+          to: '/app/services',
+          accent: 'text-indigo-500 dark:text-indigo-400',
+          badgeBg: 'bg-indigo-500/10 border-indigo-500/20',
+        },
       ]
     : user?.role === ROLES.SPECIALIST
     ? [
@@ -175,6 +211,22 @@ export function DashboardPage() {
                 </Button>
               </Link>
             </div>
+          ) : isAdmin ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={loadDashboard} disabled={loading}>
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+              <Link to="/app/admin/settings">
+                <Button variant="secondary" size="sm">
+                  <Settings className="h-4 w-4" /> CMS &amp; Settings
+                </Button>
+              </Link>
+              <Link to="/app/admin/users">
+                <Button variant="primary" size="sm">
+                  <Users className="h-4 w-4" /> Manage Users
+                </Button>
+              </Link>
+            </div>
           ) : (
             <Button variant="secondary" size="sm" onClick={loadDashboard} disabled={loading}>
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
@@ -195,17 +247,26 @@ export function DashboardPage() {
             const Icon = kpi.icon;
             return (
               <StaggerItem key={kpi.label}>
-                <Link to={kpi.to}>
-                  <SpotlightCard className="p-5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{kpi.label}</span>
-                      <Icon className={`h-4 w-4 ${kpi.accent}`} />
+                <Link to={kpi.to} className="block group">
+                  <SpotlightCard className="p-5 transition-all duration-200 group-hover:-translate-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{kpi.label}</span>
+                        {kpi.sublabel && (
+                          <p className="font-mono text-[10px] text-slate-400 mt-0.5">{kpi.sublabel}</p>
+                        )}
+                      </div>
+                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${kpi.badgeBg || 'border-surface-border bg-surface-canvas dark:border-white/10 dark:bg-obsidian-800'}`}>
+                        <Icon className={`h-4 w-4 ${kpi.accent}`} />
+                      </div>
                     </div>
-                    <div className="mt-3 flex items-end justify-between">
-                      <span className="font-display text-2xl font-bold text-obsidian-900 dark:text-white tabular-nums">
+                    <div className="mt-4 flex items-end justify-between">
+                      <span className="font-display text-2xl sm:text-3xl font-bold text-obsidian-900 dark:text-white tabular-nums">
                         <AnimatedNumber value={kpi.value} prefix={kpi.isMoney ? '₹' : ''} />
                       </span>
-                      <ArrowUpRight className="h-4 w-4 text-slate-300 dark:text-slate-500" />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 group-hover:text-brand-azure dark:group-hover:text-brand-sky transition">
+                        Open <ArrowUpRight className="h-3.5 w-3.5" />
+                      </span>
                     </div>
                   </SpotlightCard>
                 </Link>
@@ -213,6 +274,96 @@ export function DashboardPage() {
             );
           })}
         </StaggerContainer>
+      )}
+
+      {isAdmin && (
+        <div className="mt-6 grid gap-6 lg:grid-cols-3">
+          <Card className="p-5 lg:col-span-2">
+            <div className="flex items-center justify-between mb-3.5">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-brand-cyan" />
+                <h2 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
+                  Administration &amp; Operations Quick Access
+                </h2>
+              </div>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Governance</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {[
+                { label: 'User Lifecycle', desc: 'Roles & 360° profiles', to: '/app/admin/users', icon: Users },
+                { label: 'Site Settings & CMS', desc: 'Copy, SEO & partners', to: '/app/admin/settings', icon: Settings },
+                { label: 'Audit Logs', desc: 'Compliance trail', to: '/app/admin/audit-logs', icon: ShieldAlert },
+                { label: 'Inquiries CRM', desc: 'Leads & intake queue', to: '/app/inquiries', icon: Inbox },
+                { label: 'Organisations', desc: 'Client roster', to: '/app/clients', icon: Building2 },
+                { label: 'Service Catalogue', desc: 'Vertical offerings', to: '/app/services', icon: Layers },
+              ].map((item) => {
+                const QIcon = item.icon;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className="group flex items-start gap-2.5 rounded-xl border border-surface-border bg-surface-canvas/60 p-3 transition hover:border-brand-cyan/40 hover:bg-white dark:border-white/10 dark:bg-obsidian-950/60 dark:hover:bg-obsidian-800/70"
+                  >
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-cyan/10 text-brand-cyan">
+                      <QIcon className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-obsidian-900 dark:text-white group-hover:text-brand-azure dark:group-hover:text-brand-sky truncate">
+                        {item.label}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{item.desc}</p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between mb-3.5">
+              <div className="flex items-center gap-2">
+                <Inbox className="h-4 w-4 text-amber-500" />
+                <h2 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
+                  Inquiry Status Breakdown
+                </h2>
+              </div>
+              <Link to="/app/inquiries" className="text-[11px] font-semibold text-brand-azure dark:text-brand-sky hover:underline">
+                CRM →
+              </Link>
+            </div>
+            {loading ? (
+              <Skeleton className="h-28 w-full" />
+            ) : !(adminData?.inquiries?.byStatus?.length) ? (
+              <p className="py-6 text-center text-xs text-slate-400">No inquiry status distribution available yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {(() => {
+                  const list = adminData.inquiries.byStatus;
+                  const total = Math.max(1, sumByStatus(list));
+                  return list.map((row) => {
+                    const pct = Math.round(((row.count || 0) / total) * 100);
+                    return (
+                      <div key={row._id || 'unknown'} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <StatusBadge status={row._id || 'new'} />
+                          <span className="font-mono text-[11px] font-semibold text-obsidian-900 dark:text-white tabular-nums">
+                            {row.count || 0} ({pct}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted dark:bg-obsidian-800">
+                          <div
+                            className="h-full rounded-full bg-brand-cyan transition-all duration-500"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            )}
+          </Card>
+        </div>
       )}
 
       {canSeeProposals && proposals.length > 0 && (
@@ -305,15 +456,18 @@ export function DashboardPage() {
                   <Link
                     key={reg._id}
                     to="/app/admin/users"
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-3.5 hover:bg-surface-canvas/70 dark:hover:bg-white/5 -mx-2 px-2 rounded-xl transition"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 py-3.5 hover:bg-surface-canvas/70 dark:hover:bg-white/5 -mx-2 px-2 rounded-xl transition"
                   >
-                    <div className="min-w-0">
-                      <p className="font-display text-sm font-bold text-obsidian-900 dark:text-white truncate">{reg.name}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                        {reg.email} • {formatDate(reg.createdAt)}
-                      </p>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar src={getAvatarUrl(reg)} name={reg.name} size="sm" />
+                      <div className="min-w-0">
+                        <p className="font-display text-sm font-bold text-obsidian-900 dark:text-white truncate">{reg.name}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {reg.email} • {formatDate(reg.createdAt)}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 pl-11 sm:pl-0">
                       <CodeBadge code={reg.role?.replace('_', ' ')} />
                       <StatusBadge status={reg.accountStatus} />
                     </div>
@@ -382,26 +536,39 @@ export function DashboardPage() {
         </Card>
 
         <Card className="p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Activity className="h-4 w-4 text-brand-cyan" />
-            <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">
-              {isAdmin ? 'Recent Audit Activity' : 'Workspace Summary'}
-            </h2>
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2">
+              <Activity className="h-4 w-4 text-brand-cyan" />
+              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">
+                {isAdmin ? 'Recent Audit Activity' : 'Workspace Summary'}
+              </h2>
+            </div>
+            {isAdmin && (
+              <Link to="/app/admin/audit-logs" className="text-xs font-semibold text-brand-azure dark:text-brand-sky hover:underline">
+                Full log →
+              </Link>
+            )}
           </div>
 
           {isAdmin ? (
             (adminData?.recentActivities || []).length === 0 ? (
               <p className="text-xs text-slate-500 dark:text-slate-400 py-4">No recent audit events logged.</p>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 {adminData.recentActivities.map((act) => (
-                  <div key={act._id} className="border-l-2 border-brand-cyan/40 pl-3">
-                    <p className="text-xs font-semibold text-obsidian-900 dark:text-slate-100">
+                  <div key={act._id} className="relative border-l-2 border-brand-cyan/40 pl-3.5 py-0.5">
+                    <span className="absolute -left-[5px] top-1.5 h-2 w-2 rounded-full bg-brand-cyan" />
+                    <p className="text-xs font-semibold text-obsidian-900 dark:text-slate-100 leading-snug">
                       {act.summary || `${act.action}${act.actor?.name ? ` • ${act.actor.name}` : ''}`}
                     </p>
-                    <p className="mt-0.5 font-mono text-[10px] text-slate-400">
-                      {act.entityType} • {formatDateTime(act.createdAt)}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-400">
+                      {act.entityType && (
+                        <span className="rounded bg-surface-muted px-1.5 py-0.5 text-slate-600 dark:bg-obsidian-800 dark:text-slate-300">
+                          {act.entityType}
+                        </span>
+                      )}
+                      <span>{formatDateTime(act.createdAt)}</span>
+                    </div>
                   </div>
                 ))}
               </div>

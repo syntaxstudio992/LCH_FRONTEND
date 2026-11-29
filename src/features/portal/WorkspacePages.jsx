@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   Compass,
   Layers,
-  MapPin,
   MessageSquarePlus,
   Send,
   Shield,
@@ -28,6 +26,9 @@ import {
 import { formatDate } from '../../utils/formatters';
 import { isRenderableMedia, isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
 import { SERVICE_CATALOG_META, STRATEGIC_OBJECTIVES, sortServicesList } from '../../data/serviceCatalogMeta';
+import { stripProfileYear } from '../../data/companyInfo';
+import { FoundingPartnersSection } from '../../components/public/FoundingPartnersSection';
+import { WhyChooseLchSection } from '../../components/public/WhyChooseLchSection';
 import {
   Button,
   Card,
@@ -54,33 +55,29 @@ export function WorkspaceOverviewPage() {
   const [overview, setOverview] = useState(null);
   const [content, setContent] = useState(null);
   const [industries, setIndustries] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState(0);
 
   useEffect(() => {
     Promise.all([
       publicApi.getOverview().catch(() => null),
       publicApi.getContent().catch(() => null),
       publicApi.getIndustries().catch(() => null),
-    ])
-      .then(([ovRes, cRes, indRes]) => {
-        setOverview(ovRes?.data || null);
-        setContent(cRes?.data?.websiteContent || ovRes?.data?.websiteContent || null);
-        const indList = indRes?.data?.industries ?? indRes?.data;
-        setIndustries(Array.isArray(indList) ? indList : []);
-      })
-      .finally(() => setLoading(false));
+    ]).then(([ovRes, cRes, indRes]) => {
+      setOverview(ovRes?.data || null);
+      setContent(cRes?.data?.websiteContent || ovRes?.data?.websiteContent || null);
+      const indList = indRes?.data?.industries ?? indRes?.data;
+      setIndustries(Array.isArray(indList) ? indList : []);
+    });
   }, []);
 
-  const services = sortServicesList(overview?.activeServices || overview?.services || []);
-  const activeService = services[activeTab] || services[0];
   const processSteps = overview?.process?.length ? overview.process : DELIVERY_STEPS;
   const about = content?.about;
+
+  const company = overview?.company || overview?.companyProfile;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        badge="COMPANY OVERVIEW"
+        badge={stripProfileYear(content?.hero?.announcementBanner) || 'COMPANY PROFILE'}
         title={content?.hero?.headline || 'One hub. Multiple business solutions.'}
         description={
           content?.hero?.subheadline ||
@@ -102,107 +99,28 @@ export function WorkspaceOverviewPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7 p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Practice Index
-            </span>
-            <span className="font-mono text-[11px] text-brand-cyan">
-              01 — {String(services.length || 4).padStart(2, '0')}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5 rounded-lg border border-surface-border bg-surface-canvas p-1 dark:border-white/10 dark:bg-obsidian-950">
-            {services.map((srv, idx) => {
-              const selected = idx === activeTab;
-              return (
-                <button
-                  key={srv._id || idx}
-                  type="button"
-                  onClick={() => setActiveTab(idx)}
-                  className={`relative flex-1 min-w-[44px] rounded-md px-3 py-2 text-xs font-semibold transition-colors ${
-                    selected
-                      ? 'text-white'
-                      : 'text-slate-600 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white'
-                  }`}
-                >
-                  {selected && (
-                    <motion.div
-                      layoutId="portalPracticeTab"
-                      className="absolute inset-0 rounded-md bg-brand-navy dark:bg-brand-cyan"
-                    />
-                  )}
-                  <span className="relative z-10 font-mono">{String(idx + 1).padStart(2, '0')}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {loading ? (
-            <Skeleton className="h-44 w-full" />
-          ) : activeService ? (
-            <div className="space-y-4">
-              <div>
-                <Link to={`/app/explore-services/${activeService.slug}`} className="group inline-block">
-                  <h2 className="font-display text-lg font-bold text-obsidian-900 group-hover:text-brand-azure dark:text-white dark:group-hover:text-brand-sky transition">
-                    {activeService.name}
-                  </h2>
-                </Link>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {activeService.description || activeService.shortDescription}
-                </p>
-              </div>
-              <ul className="grid gap-2 sm:grid-cols-2 border-t border-surface-border pt-4 dark:border-white/10">
-                {(activeService.deliverables || []).map((d) => (
-                  <li key={d} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
-                    <Check className="h-3.5 w-3.5 shrink-0 text-brand-cyan mt-0.5" />
-                    <span>{d}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border pt-4 dark:border-white/10">
-                <Link
-                  to={`/app/explore-services/${activeService.slug}`}
-                  className="text-xs font-semibold text-brand-azure dark:text-brand-sky hover:underline"
-                >
-                  View Full Scope &amp; Areas →
-                </Link>
-                <Link to={`/app/conversation?service=${activeService._id}`}>
-                  <Button size="sm" variant="primary">
-                    Request Proposal <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs text-slate-500 py-6">Loading practice areas...</p>
-          )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Card className="p-6 border-t-2 border-t-brand-navy dark:border-t-brand-cyan">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Our Purpose</p>
+          <p className="mt-2 text-sm text-obsidian-900 dark:text-slate-200 leading-relaxed">
+            {about?.purpose || 'Help businesses build capable teams, improve digital systems and strengthen their presence in the market.'}
+          </p>
         </Card>
-
-        <div className="lg:col-span-5 space-y-4">
-          <Card className="p-6 border-t-2 border-t-brand-navy dark:border-t-brand-cyan">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Our Purpose</p>
-            <p className="mt-2 text-sm text-obsidian-900 dark:text-slate-200 leading-relaxed">
-              {about?.purpose || 'Help businesses build capable teams, improve digital systems and strengthen their presence in the market.'}
-            </p>
-          </Card>
-          <Card className="p-6 border-t-2 border-t-brand-cyan">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Our Approach</p>
-            <p className="mt-2 text-sm text-obsidian-900 dark:text-slate-200 leading-relaxed">
-              {about?.approach || 'Understand the requirement, define the scope, assign the right skills and deliver against agreed timelines.'}
-            </p>
-          </Card>
-          <Card className="p-5 bg-surface-canvas/70 dark:bg-obsidian-950/60">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Market Focus</p>
-            <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-obsidian-900 dark:text-white">
-              <MapPin className="h-4 w-4 text-brand-cyan" /> Noida, Greater Noida &amp; Greater Noida West
-            </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Assignments across other locations evaluated based on project requirements.
-            </p>
-          </Card>
-        </div>
+        <Card className="p-6 border-t-2 border-t-brand-cyan">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Our Approach</p>
+          <p className="mt-2 text-sm text-obsidian-900 dark:text-slate-200 leading-relaxed">
+            {about?.approach || 'Understand the requirement, define the scope, assign the right skills and deliver against agreed timelines.'}
+          </p>
+        </Card>
+        <Card className="p-6 sm:col-span-2 lg:col-span-1 bg-surface-canvas/70 dark:bg-obsidian-950/60">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Delivery Standard</p>
+          <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-obsidian-900 dark:text-white">
+            <Shield className="h-4 w-4 text-brand-cyan shrink-0" /> Scoped &amp; Capability-Verified
+          </p>
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Every engagement starts with written scope, realistic timelines, and qualified specialists.
+          </p>
+        </Card>
       </div>
 
       <Card className="p-6">
@@ -242,6 +160,16 @@ export function WorkspaceOverviewPage() {
           </div>
         </Card>
       )}
+
+      <WhyChooseLchSection id="why-choose-lch" compact />
+
+      <Card className="p-6 sm:p-8">
+        <FoundingPartnersSection
+          id="founding-partners"
+          compact
+          partners={content?.foundingPartners || company?.foundingPartners}
+        />
+      </Card>
     </div>
   );
 }
@@ -478,7 +406,7 @@ export function WorkspaceAboutPage() {
       <PageHeader
         badge="ABOUT LCH & OPERATING MODEL"
         title="A practical partner for growing organisations"
-        description={`${company?.name || 'Lakshya Corporate Hub (LCH)'} — Founded by ${company?.founderName || 'Lakshya Sharma'} in ${company?.operatingRegion || 'Greater Noida / Noida, Uttar Pradesh'}.`}
+        description={`${company?.name || 'Lakshya Corporate Hub (LCH)'} — Coordinated corporate solutions led by four founding partners.`}
         actions={
           <Link to="/app/conversation">
             <Button variant="primary" size="sm">
@@ -521,7 +449,7 @@ export function WorkspaceAboutPage() {
         </ul>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div id="working-principles" className="scroll-mt-20 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {PRINCIPLES.map((p) => (
           <Card key={p.title} className="p-5">
             <span className="font-mono text-xs font-semibold text-brand-cyan">{p.num}</span>
@@ -531,6 +459,12 @@ export function WorkspaceAboutPage() {
         ))}
       </div>
 
+      <FoundingPartnersSection
+        id="founding-partners"
+        compact
+        partners={content?.foundingPartners || company?.foundingPartners}
+      />
+
       <Card className="p-6 space-y-4">
         <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase text-brand-cyan">
           <Shield className="h-4 w-4" /> Capability-Led Team Model
@@ -539,13 +473,13 @@ export function WorkspaceAboutPage() {
           <div className="rounded-lg border border-surface-border p-4 dark:border-white/10">
             <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">Business &amp; Client Operations</h3>
             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
-              Founder-led focus: client acquisition, HR and recruitment coordination, operations, administration and business development.
+              Partner-led focus: client acquisition, HR and recruitment coordination, operations, administration, and account governance.
             </p>
           </div>
           <div className="rounded-lg border border-surface-border p-4 dark:border-white/10">
-            <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">Technology &amp; Delivery</h3>
+            <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">Technology &amp; Digital Delivery</h3>
             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
-              Technology partner focus: IT requirements, coding, website/software delivery, trial evaluations, and technical coordination.
+              Technical and growth execution: IT requirements, software/web delivery, digital marketing, e-commerce support, and quality reviews.
             </p>
           </div>
         </div>
@@ -577,6 +511,20 @@ export function WorkspaceConversationPage() {
     message: '',
     consent: true,
   });
+
+  useEffect(() => {
+    if (!user) return;
+    const derivedLoc = [user.city, user.state].filter(Boolean).join(', ');
+    const resolvedCompany = user.companyName || user.client?.companyName || '';
+    setForm((prev) => ({
+      ...prev,
+      name: prev.name || user.name || '',
+      email: prev.email || user.email || '',
+      phone: prev.phone || user.phone || '',
+      companyName: prev.companyName || resolvedCompany,
+      location: prev.location || derivedLoc,
+    }));
+  }, [user]);
 
   const loadInquiries = () => {
     usersApi.getMyInquiries().then((res) => setMyInquiries(res.data?.inquiries || [])).catch(() => {});
@@ -715,14 +663,15 @@ export function WorkspaceConversationPage() {
                 <Input label="Organisation" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Select label="Industry Segment" value={form.segment} onChange={(e) => setForm({ ...form, segment: e.target.value })}>
                   {SEGMENTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </Select>
                 <Select label="Estimated Budget" value={form.budgetRange} onChange={(e) => setForm({ ...form, budgetRange: e.target.value })}>
                   {BUDGET_RANGES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
                 </Select>
-                <Input label="Expected Timeline" value={form.expectedTimeline} onChange={(e) => setForm({ ...form, expectedTimeline: e.target.value })} />
+                <Input label="Expected Timeline" maxLength={120} placeholder="e.g. 4–6 weeks" value={form.expectedTimeline} onChange={(e) => setForm({ ...form, expectedTimeline: e.target.value })} />
+                <Input label="City / Location" maxLength={150} placeholder="e.g. Bengaluru, Mumbai" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
               </div>
 
               <div>

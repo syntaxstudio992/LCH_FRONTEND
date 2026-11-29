@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutDashboard,
   Inbox,
@@ -17,8 +16,6 @@ import {
   ShieldAlert,
   Bell,
   LogOut,
-  Menu,
-  X,
   UserCircle,
   Layers,
   Compass,
@@ -32,13 +29,16 @@ import {
 import { LchLogo } from '../brand/LchLogo';
 import { Avatar } from '../ui/Primitives';
 import { OfflineBanner } from './OfflineBanner';
+import { FullscreenMenu, HamburgerButton } from './FullscreenMenu';
+import { SiteFooter } from './SiteFooter';
 import { useAuth } from '../../hooks/useAuth';
 import { ThemeToggle, useTheme } from '../../hooks/useTheme';
 import { CommandPalette } from './CommandPalette';
-import { healthApi, notificationsApi } from '../../services/endpoints';
+import { healthApi, notificationsApi, publicApi } from '../../services/endpoints';
 import { INTERNAL_ROLES, ROLES, STAFF_ROLES } from '../../utils/constants';
 import { getAvatarUrl } from '../../utils/formatters';
-import { EASE_OUT_EXPO, PageTransition } from '../motion/MotionPrimitives';
+import { sortServicesList } from '../../data/serviceCatalogMeta';
+import { PageTransition, ScrollProgressBar } from '../motion/MotionPrimitives';
 
 const ROUTE_TITLES = [
   { prefix: '/app/overview', label: 'Company Overview' },
@@ -66,9 +66,12 @@ const ROUTE_TITLES = [
 ];
 
 export function AppShell() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [apiReady, setApiReady] = useState(true);
+  const [services, setServices] = useState([]);
+  const [company, setCompany] = useState(null);
+  const [hasPortfolio, setHasPortfolio] = useState(false);
   const { user, logout } = useAuth();
   const { theme } = useTheme();
   const navigate = useNavigate();
@@ -78,10 +81,28 @@ export function AppShell() {
   const pageTitle = ROUTE_TITLES.find((r) => location.pathname.startsWith(r.prefix))?.label || 'Workspace';
 
   useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
     healthApi
       .checkV1()
       .then((res) => setApiReady(Boolean(res?.success)))
       .catch(() => setApiReady(false));
+    publicApi
+      .getServices()
+      .then((res) => setServices(sortServicesList(res?.data?.services || [])))
+      .catch(() => {});
+    publicApi
+      .getOverview()
+      .then((res) => {
+        setCompany(res?.data?.company || null);
+        const portfolioItems = (res?.data?.websiteContent?.portfolio || []).filter(
+          (p) => !(p.thumbnail && p.thumbnail.sizeBytes != null && Number(p.thumbnail.sizeBytes) < 256)
+        );
+        setHasPortfolio(portfolioItems.length > 0);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -167,6 +188,7 @@ export function AppShell() {
 
   const handleLogout = async () => {
     await logout();
+    setMenuOpen(false);
     navigate(isAdmin ? '/admin/login' : '/login');
   };
 
@@ -175,14 +197,6 @@ export function AppShell() {
       {/* Primary Brand Header inside Obsidian Left Sidebar */}
       <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-4">
         <LchLogo to="/app" variant="dark" size="sm" showTagline={true} />
-        <button
-          type="button"
-          onClick={() => setSidebarOpen(false)}
-          className="lg:hidden shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
-          aria-label="Close sidebar"
-        >
-          <X className="h-5 w-5" />
-        </button>
         {isServiceFocusRoute && (
           <button
             type="button"
@@ -219,7 +233,6 @@ export function AppShell() {
             <ThemeToggle className="!h-8 !w-8 !border-white/15 !bg-white/5 !text-slate-200 hover:!bg-white/10 hover:!text-white" />
             <NavLink
               to="/app/notifications"
-              onClick={() => setSidebarOpen(false)}
               className={({ isActive }) =>
                 `relative flex h-8 w-8 items-center justify-center rounded-lg border transition ${
                   isActive
@@ -248,11 +261,19 @@ export function AppShell() {
         {navGroups.map((group) => {
           const visibleItems = group.items.filter((i) => i.show);
           if (visibleItems.length === 0) return null;
+          const isGovernanceGroup = group.label === 'Admin Governance';
           return (
-            <div key={group.label}>
-              <p className="px-3 mb-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                {group.label}
-              </p>
+            <div key={group.label} className={isGovernanceGroup ? 'border-t border-white/10 pt-4' : ''}>
+              <div className="px-3 mb-2 flex items-center justify-between">
+                <p className={`font-mono text-[10px] font-semibold uppercase tracking-widest ${isGovernanceGroup ? 'text-brand-sky' : 'text-slate-500'}`}>
+                  {group.label}
+                </p>
+                {isGovernanceGroup && (
+                  <span className="rounded bg-brand-cyan/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-brand-sky border border-brand-cyan/25">
+                    Admin
+                  </span>
+                )}
+              </div>
               <nav className="space-y-1">
                 {visibleItems.map((item) => {
                   const Icon = item.icon;
@@ -261,7 +282,6 @@ export function AppShell() {
                       key={item.to}
                       to={item.to}
                       end={item.end}
-                      onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) =>
                         `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
                           isActive
@@ -287,7 +307,6 @@ export function AppShell() {
       <div className="border-t border-white/10 p-3 space-y-2">
         <NavLink
           to="/app/profile"
-          onClick={() => setSidebarOpen(false)}
           className={({ isActive }) =>
             `flex items-center gap-3 rounded-xl p-2 transition ${
               isActive ? 'bg-white/10' : 'hover:bg-white/5'
@@ -305,7 +324,6 @@ export function AppShell() {
         <div className="grid grid-cols-2 gap-1.5">
           <Link
             to="/"
-            onClick={() => setSidebarOpen(false)}
             className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition"
           >
             <ExternalLink className="h-3.5 w-3.5" /> Public Site
@@ -323,109 +341,114 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface-canvas dark:bg-obsidian-950 transition-colors duration-300">
+    <div className="min-h-dvh flex flex-col overflow-x-clip bg-surface-canvas dark:bg-obsidian-950 transition-colors duration-300">
+      <ScrollProgressBar />
       <OfflineBanner />
       <div className="flex flex-1 min-h-0">
         {/* Single Desktop Left Navigation Sidebar (hidden automatically on client service focus views) */}
         {!hideDesktopSidebar && (
           <aside className="hidden lg:block w-72 shrink-0 border-r border-obsidian-800">
-            <div className="sticky top-0 h-screen">
+            <div className="sticky top-0 h-dvh min-h-0">
               <SidebarContent />
             </div>
           </aside>
         )}
 
-        {/* Mobile Slide-Over Sidebar Drawer */}
-        <AnimatePresence>
-          {sidebarOpen && (
-            <div className="fixed inset-0 z-50 flex lg:hidden">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-obsidian-950/60 backdrop-blur-sm"
-                onClick={() => setSidebarOpen(false)}
-              />
-              <motion.div
-                initial={{ x: '-100%' }}
-                animate={{ x: 0 }}
-                exit={{ x: '-100%' }}
-                transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
-                className="relative w-72 max-w-[85vw]"
-              >
-                <SidebarContent />
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
-
-        {/* Main Workspace Canvas (Mobile-only compact drawer trigger bar, ZERO desktop top navbar) */}
+        {/* Main Workspace Canvas */}
         <div className="flex flex-1 flex-col min-w-0">
-          <header className="lg:hidden sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-surface-border bg-white/95 px-4 backdrop-blur-xl dark:border-white/10 dark:bg-obsidian-900/95">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(true)}
-                className="rounded-lg p-1.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
-                aria-label="Open menu"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <LchLogo
-                to="/app"
-                variant={theme === 'dark' ? 'dark' : 'light'}
-                compact={true}
-                showTagline={false}
-              />
-              <span className="truncate text-xs font-semibold text-obsidian-900 dark:text-white">
-                {pageTitle}
-              </span>
-            </div>
+          {/* Unified Responsive Top Header Bar matching PublicLayout */}
+          <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-obsidian-900/95">
+            <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 lg:px-8">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className={hideDesktopSidebar ? 'block' : 'lg:hidden'}>
+                  <LchLogo to="/app" variant={theme === 'dark' ? 'dark' : 'light'} className="shrink-0" />
+                </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <ThemeToggle className="!h-8 !w-8" />
-              <NavLink
-                to="/app/notifications"
-                className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-surface-border text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:bg-obsidian-800 dark:text-slate-300"
-                aria-label="Notifications"
-              >
-                <Bell className="h-4 w-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-cyan px-1 font-mono text-[9px] font-bold text-white">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
+                {hideDesktopSidebar && (
+                  <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-surface-border dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setSidebarHiddenInFocus(false)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-xs font-semibold text-obsidian-800 hover:border-brand-cyan/40 hover:text-brand-azure dark:border-white/10 dark:bg-obsidian-800 dark:text-slate-200 dark:hover:text-brand-sky transition"
+                    >
+                      <PanelLeftOpen className="h-3.5 w-3.5 text-brand-cyan" /> Sidebar
+                    </button>
+                    <Link
+                      to="/app"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-surface-muted hover:text-obsidian-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white transition"
+                    >
+                      <LayoutDashboard className="h-3.5 w-3.5" /> Dashboard
+                    </Link>
+                  </div>
                 )}
-              </NavLink>
+
+                {!hideDesktopSidebar && (
+                  <div className="hidden lg:flex items-center gap-3 min-w-0">
+                    <span className={`font-mono text-[11px] font-medium uppercase tracking-[0.14em] ${isAdmin ? 'rounded-md bg-brand-cyan/10 px-2 py-0.5 text-brand-azure dark:text-brand-sky border border-brand-cyan/20' : 'text-brand-cyan dark:text-brand-sky'}`}>
+                      {isAdmin ? 'Admin Console' : 'Workspace'}
+                    </span>
+                    <span className="text-slate-300 dark:text-white/15">/</span>
+                    <span className="truncate font-display text-sm font-semibold text-obsidian-900 dark:text-white">
+                      {pageTitle}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <div className="hidden lg:flex items-center gap-2">
+                  <CommandPalette />
+                  <Link
+                    to="/app/profile"
+                    className="inline-flex items-center gap-2 rounded-xl border border-surface-border bg-surface-canvas/70 px-2.5 py-1 text-xs font-medium text-obsidian-800 hover:border-brand-cyan/40 transition dark:border-white/10 dark:bg-obsidian-800 dark:text-slate-200"
+                    title="Profile & Settings"
+                  >
+                    <Avatar src={avatarSrc} name={user?.name} size="xs" rounded="rounded-lg" />
+                    <span className="max-w-[90px] truncate">{user?.name?.split(' ')[0] || 'Account'}</span>
+                  </Link>
+                </div>
+
+                <NavLink
+                  to="/app/notifications"
+                  className="relative flex h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg border border-slate-200/80 bg-white/80 text-slate-600 transition-colors hover:border-brand-cyan/50 hover:bg-slate-100 dark:border-white/15 dark:bg-obsidian-800/80 dark:text-slate-300 dark:hover:bg-white/10"
+                  aria-label="Notifications"
+                  title="Notifications"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-cyan px-1 font-mono text-[9px] font-bold text-white">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </NavLink>
+
+                <ThemeToggle />
+
+                <HamburgerButton open={menuOpen} onClick={() => setMenuOpen((v) => !v)} />
+              </div>
             </div>
           </header>
 
+          <FullscreenMenu
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            services={services}
+            user={user}
+            onSignOut={handleLogout}
+            hasPortfolio={hasPortfolio}
+          />
+
           <main className="flex-1 p-4 sm:p-6 lg:p-8 xl:px-10 max-w-7xl w-full mx-auto">
-            {hideDesktopSidebar && (
-              <div className="hidden lg:flex items-center justify-between gap-3 mb-5 pb-3 border-b border-surface-border dark:border-white/10">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSidebarHiddenInFocus(false)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-surface-border bg-white px-3 py-1.5 text-xs font-semibold text-obsidian-800 shadow-sm hover:border-brand-cyan/40 hover:text-brand-azure dark:border-white/10 dark:bg-obsidian-900 dark:text-slate-200 dark:hover:text-brand-sky transition"
-                  >
-                    <PanelLeftOpen className="h-3.5 w-3.5 text-brand-cyan" /> Show Menu
-                  </button>
-                  <Link
-                    to="/app"
-                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-surface-muted hover:text-obsidian-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white transition"
-                  >
-                    <LayoutDashboard className="h-3.5 w-3.5" /> Back to Dashboard
-                  </Link>
-                </div>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                  {pageTitle}
-                </span>
-              </div>
-            )}
             <PageTransition key={location.pathname}>
               <Outlet />
             </PageTransition>
           </main>
+
+          <SiteFooter
+            services={services}
+            company={company}
+            user={user}
+          />
         </div>
       </div>
     </div>

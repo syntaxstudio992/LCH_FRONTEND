@@ -13,12 +13,12 @@ import {
   Send,
   RefreshCw,
 } from 'lucide-react';
-import { clientsApi, inquiriesApi, publicApi } from '../../services/endpoints';
+import { adminApi, clientsApi, inquiriesApi, publicApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { BUDGET_RANGES, ROLES, SEGMENTS } from '../../utils/constants';
-import { formatDate, getAvatarUrl } from '../../utils/formatters';
+import { formatDate, formatDateTime, getAvatarUrl } from '../../utils/formatters';
 import { isRenderableMedia, isSafeHttpUrl, sanitizeText, validatePhoneNumber, validateUploadFile } from '../../utils/security';
 import {
   Avatar,
@@ -37,14 +37,29 @@ import {
 } from '../../components/ui/Primitives';
 
 const INQUIRY_STATUSES = ['new', 'contacted', 'discovery', 'proposal_sent', 'won', 'lost', 'on_hold'];
+const INQUIRY_SOURCES = [
+  { value: 'website', label: 'Website' },
+  { value: 'referral', label: 'Referral' },
+  { value: 'social', label: 'Social' },
+  { value: 'direct', label: 'Direct' },
+  { value: 'other', label: 'Other' },
+];
+
+const getBudgetLabel = (val) => BUDGET_RANGES.find((b) => b.value === val)?.label || val || '—';
+const getSegmentLabel = (val) => SEGMENTS.find((s) => s.value === val)?.label || val?.replace(/_/g, ' ') || '—';
 
 export function InquiriesPage() {
   const { user } = useAuth();
   const toast = useToast();
   const [items, setItems] = useState([]);
+  const [meta, setMeta] = useState({ page: 1, totalPages: 1, total: 0, hasNext: false, hasPrev: false });
+  const [page, setPage] = useState(1);
   const [servicesList, setServicesList] = useState([]);
+  const [staffList, setStaffList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
+  const [segmentFilter, setSegmentFilter] = useState('');
+  const [includeArchived, setIncludeArchived] = useState(false);
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState(null);
@@ -52,6 +67,9 @@ export function InquiriesPage() {
   const [editStatus, setEditStatus] = useState('');
   const [lostReason, setLostReason] = useState('');
   const [followUpAt, setFollowUpAt] = useState('');
+  const [editBudgetRange, setEditBudgetRange] = useState('undecided');
+  const [editTimeline, setEditTimeline] = useState('');
+  const [editAssignedTo, setEditAssignedTo] = useState('');
   const [createForm, setCreateForm] = useState({
     name: '',
     email: '',
@@ -67,34 +85,49 @@ export function InquiriesPage() {
   });
   const isAdmin = user?.role === ROLES.ADMIN;
 
-  const load = () => {
+  const load = (nextPage = page) => {
     setLoading(true);
-    const params = {};
+    const params = { page: nextPage, limit: 20 };
     if (statusFilter) params.status = statusFilter;
+    if (segmentFilter) params.segment = segmentFilter;
+    if (includeArchived) params.includeArchived = 'true';
     if (search.trim()) params.search = search.trim();
     inquiriesApi
       .list(params)
       .then((res) => {
         const list = res.data?.inquiries ?? res.data;
         setItems(Array.isArray(list) ? list : []);
+        if (res.meta) setMeta(res.meta);
       })
       .catch((err) => toast.error('Failed to load inquiries', extractApiError(err)))
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
-    load();
+    load(page);
+  }, [page, statusFilter, segmentFilter, includeArchived]);
+
+  useEffect(() => {
     publicApi
       .getServices()
       .then((res) => setServicesList(Array.isArray(res.data?.services) ? res.data.services : []))
       .catch(() => {});
-  }, [statusFilter]);
+    if (isAdmin) {
+      adminApi
+        .listUsers({ limit: 100 })
+        .then((res) => {
+          const all = Array.isArray(res.data?.users) ? res.data.users : [];
+          setStaffList(all.filter((u) => ['admin', 'delivery_lead', 'recruiter'].includes(u.role)));
+        })
+        .catch(() => {});
+    }
+  }, [isAdmin]);
 
   useEffect(() => {
-    const onRefresh = () => load();
+    const onRefresh = () => load(page);
     window.addEventListener('lch:admin-refresh', onRefresh);
     return () => window.removeEventListener('lch:admin-refresh', onRefresh);
-  }, [statusFilter, search]);
+  }, [page, statusFilter, segmentFilter, includeArchived, search]);
 
   const openDetail = async (id) => {
     try {
@@ -104,6 +137,9 @@ export function InquiriesPage() {
       setEditStatus(inq.status || 'new');
       setLostReason(inq.lostReason || '');
       setFollowUpAt(inq.followUpAt ? String(inq.followUpAt).slice(0, 10) : '');
+      setEditBudgetRange(inq.budgetRange || 'undecided');
+      setEditTimeline(inq.expectedTimeline || '');
+      setEditAssignedTo(inq.assignedTo?._id || inq.assignedTo || '');
     } catch (err) {
       toast.error('Unable to load inquiry', extractApiError(err));
     }
@@ -158,7 +194,8 @@ export function InquiriesPage() {
         source: 'referral',
         message: '',
       });
-      load();
+      setPage(1);
+      load(1);
     } catch (err) {
       toast.error('Lead creation failed', extractApiError(err));
     }
@@ -184,10 +221,13 @@ export function InquiriesPage() {
         status: editStatus,
         lostReason: editStatus === 'lost' ? lostReason.trim() : undefined,
         followUpAt: followUpIso,
+        budgetRange: editBudgetRange || undefined,
+        expectedTimeline: editTimeline.trim() || undefined,
+        assignedTo: editAssignedTo || null,
       });
       setDetail((prev) => ({ ...(prev || {}), ...(res.data?.inquiry || {}) }));
       toast.success('Inquiry updated');
-      load();
+      load(page);
     } catch (err) {
       toast.error('Update failed', extractApiError(err));
     }
@@ -214,7 +254,7 @@ export function InquiriesPage() {
       });
       toast.success('Converted to Client', 'A new Client organisation record has been created.');
       setDetail(null);
-      load();
+      load(page);
     } catch (err) {
       toast.error('Conversion failed', extractApiError(err));
     }
@@ -225,7 +265,7 @@ export function InquiriesPage() {
       await inquiriesApi.archive(id);
       toast.success('Inquiry archived');
       setDetail(null);
-      load();
+      load(page);
     } catch (err) {
       toast.error('Archive failed', extractApiError(err));
     }
@@ -240,7 +280,7 @@ export function InquiriesPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {isAdmin && (
-              <Button variant="secondary" size="sm" onClick={load} disabled={loading}>
+              <Button variant="secondary" size="sm" onClick={() => load(page)} disabled={loading}>
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
               </Button>
             )}
@@ -254,21 +294,29 @@ export function InquiriesPage() {
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px] max-w-sm">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
             type="text"
             maxLength={100}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && load()}
-            placeholder="Search name, company, code..."
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                setPage(1);
+                load(1);
+              }
+            }}
+            placeholder="Search name, company, email, code..."
             className="w-full rounded-lg border border-surface-border bg-white pl-9 pr-3 py-2 text-sm dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
           />
         </div>
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
           className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
         >
           <option value="">All Statuses</option>
@@ -276,7 +324,40 @@ export function InquiriesPage() {
             <option key={st} value={st}>{st.replace('_', ' ')}</option>
           ))}
         </select>
-        <Button size="sm" variant="secondary" onClick={load}>Apply</Button>
+        <select
+          value={segmentFilter}
+          onChange={(e) => {
+            setSegmentFilter(e.target.value);
+            setPage(1);
+          }}
+          className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+        >
+          <option value="">All Segments</option>
+          {SEGMENTS.map((s) => (
+            <option key={s.value} value={s.value}>{s.label}</option>
+          ))}
+        </select>
+        <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={includeArchived}
+            onChange={(e) => {
+              setIncludeArchived(e.target.checked);
+              setPage(1);
+            }}
+          />
+          Include archived
+        </label>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            setPage(1);
+            load(1);
+          }}
+        >
+          Apply
+        </Button>
       </div>
 
       {loading ? (
@@ -289,8 +370,9 @@ export function InquiriesPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-surface-border bg-surface-canvas text-xs font-semibold uppercase text-slate-500 dark:border-white/10 dark:bg-obsidian-950">
                 <tr>
-                  <th className="px-5 py-3.5">Lead</th>
-                  <th className="px-5 py-3.5">Segment</th>
+                  <th className="px-5 py-3.5">Lead &amp; Contact</th>
+                  <th className="px-5 py-3.5">Segment &amp; Source</th>
+                  <th className="px-5 py-3.5">Budget &amp; Timeline</th>
                   <th className="px-5 py-3.5">Services</th>
                   <th className="px-5 py-3.5">Status</th>
                   <th className="px-5 py-3.5">Received</th>
@@ -301,13 +383,30 @@ export function InquiriesPage() {
                 {items.map((inq) => (
                   <tr key={inq._id} className="hover:bg-surface-canvas/60 dark:hover:bg-white/5">
                     <td className="px-5 py-4">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {inq.code && <CodeBadge code={inq.code} />}
                         <p className="font-semibold text-obsidian-900 dark:text-white">{inq.companyName || inq.name}</p>
+                        {inq.isArchived && (
+                          <span className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-obsidian-800 dark:text-slate-300">
+                            Archived
+                          </span>
+                        )}
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">{inq.name} • {inq.email}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {inq.name} • {inq.email}{inq.phone ? ` • ${inq.phone}` : ''}
+                      </p>
+                      {inq.location && (
+                        <p className="text-[11px] text-slate-400 mt-0.5">{inq.location}</p>
+                      )}
                     </td>
-                    <td className="px-5 py-4 text-xs capitalize text-slate-600 dark:text-slate-300">{inq.segment?.replace('_', ' ')}</td>
+                    <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-300">
+                      <p className="font-medium">{getSegmentLabel(inq.segment)}</p>
+                      <p className="font-mono text-[10px] uppercase text-slate-400 mt-0.5">{inq.source || 'website'}</p>
+                    </td>
+                    <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-300">
+                      <p className="font-medium">{getBudgetLabel(inq.budgetRange)}</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">{inq.expectedTimeline || 'Timeline flexible'}</p>
+                    </td>
                     <td className="px-5 py-4">
                       <div className="flex flex-wrap gap-1">
                         {(inq.services || []).map((s, idx) => (
@@ -318,7 +417,7 @@ export function InquiriesPage() {
                       </div>
                     </td>
                     <td className="px-5 py-4"><StatusBadge status={inq.status} /></td>
-                    <td className="px-5 py-4 text-xs text-slate-500 tabular-nums">{formatDate(inq.createdAt)}</td>
+                    <td className="px-5 py-4 text-xs text-slate-500 tabular-nums whitespace-nowrap">{formatDate(inq.createdAt)}</td>
                     <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
                       <Button size="sm" variant="secondary" onClick={() => openDetail(inq._id)}>
                         <Eye className="h-3.5 w-3.5" /> Inspect
@@ -334,11 +433,24 @@ export function InquiriesPage() {
               </tbody>
             </table>
           </div>
+          {meta.totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border px-5 py-3 text-xs text-slate-500 dark:border-white/10">
+              <span>Page {meta.page} of {meta.totalPages} ({meta.total} total)</span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="secondary" disabled={!meta.hasPrev} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+                  Previous
+                </Button>
+                <Button size="sm" variant="secondary" disabled={!meta.hasNext} onClick={() => setPage((p) => p + 1)}>
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Internal Lead">
-        <form onSubmit={handleCreate} className="space-y-3.5">
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Internal Lead" maxWidth="max-w-2xl">
+        <form onSubmit={handleCreate} className="space-y-3.5 max-h-[75vh] overflow-y-auto pr-1">
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Contact Name *" required minLength={2} maxLength={120} value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} />
             <Input label="Email *" type="email" required value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} />
@@ -353,6 +465,13 @@ export function InquiriesPage() {
             </Select>
             <Select label="Budget Range" value={createForm.budgetRange} onChange={(e) => setCreateForm({ ...createForm, budgetRange: e.target.value })}>
               {BUDGET_RANGES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+            </Select>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Input label="Expected Timeline" maxLength={120} placeholder="e.g. 6 weeks" value={createForm.expectedTimeline} onChange={(e) => setCreateForm({ ...createForm, expectedTimeline: e.target.value })} />
+            <Input label="City / Location" maxLength={150} placeholder="e.g. Mumbai" value={createForm.location} onChange={(e) => setCreateForm({ ...createForm, location: e.target.value })} />
+            <Select label="Lead Source" value={createForm.source} onChange={(e) => setCreateForm({ ...createForm, source: e.target.value })}>
+              {INQUIRY_SOURCES.map((src) => <option key={src.value} value={src.value}>{src.label}</option>)}
             </Select>
           </div>
           <div>
@@ -389,43 +508,161 @@ export function InquiriesPage() {
         </form>
       </Modal>
 
-      <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title={detail ? `Inquiry ${detail.code || ''}` : 'Inquiry'}>
+      <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title={detail ? `Inquiry ${detail.code || ''}` : 'Inquiry'} maxWidth="max-w-3xl">
         {detail && (
-          <div className="space-y-4 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border pb-3 dark:border-white/10">
+          <div className="space-y-4 text-sm max-h-[75vh] overflow-y-auto pr-1">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-surface-border pb-3 dark:border-white/10">
               <div>
-                <p className="font-bold text-obsidian-900 dark:text-white">{detail.companyName || detail.name}</p>
-                <p className="text-xs text-slate-500">{detail.name} • {detail.email} • {detail.phone}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {detail.code && <CodeBadge code={detail.code} />}
+                  <p className="font-bold text-base text-obsidian-900 dark:text-white">{detail.companyName || detail.name}</p>
+                  {detail.isArchived && (
+                    <span className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-obsidian-800 dark:text-slate-300">
+                      Archived
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  {detail.name} • {detail.email} • {detail.phone}
+                </p>
               </div>
               <StatusBadge status={detail.status} />
             </div>
-            <p className="rounded-lg bg-surface-canvas p-3 text-xs text-slate-700 dark:bg-obsidian-950 dark:text-slate-300">
-              {detail.message}
-            </p>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 rounded-xl border border-surface-border bg-surface-canvas/60 p-3.5 text-xs dark:border-white/10 dark:bg-obsidian-950/60">
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Contact Name</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">{detail.name || '—'}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Work Email</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white break-all">{detail.email || '—'}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Phone</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">{detail.phone || '—'}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Company</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">{detail.companyName || '—'}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Industry Segment</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">{getSegmentLabel(detail.segment)}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Estimated Budget</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">{getBudgetLabel(detail.budgetRange)}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Expected Timeline</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">{detail.expectedTimeline || '—'}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Location</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">{detail.location || '—'}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Lead Source</span>
+                <p className="mt-0.5 font-medium capitalize text-obsidian-900 dark:text-white">{detail.source || '—'}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Assigned To</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">
+                  {detail.assignedTo?.name ? `${detail.assignedTo.name} (${detail.assignedTo.role || detail.assignedTo.email})` : 'Unassigned'}
+                </p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Account / Client Link</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">
+                  {detail.clientId ? 'Converted to Client' : detail.submittedBy ? 'Signed-in User' : 'Guest / Lead'}
+                </p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-400">Consent &amp; Received</span>
+                <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">
+                  {detail.consent ? 'Consent: Yes' : 'Consent: No'} • {formatDateTime(detail.createdAt)}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Requested Service Verticals ({detail.services?.length || 0})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {(detail.services || []).length === 0 ? (
+                  <span className="text-xs text-slate-400">No services attached</span>
+                ) : (
+                  detail.services.map((srv, idx) => (
+                    <span
+                      key={srv._id || idx}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-brand-cyan/30 bg-brand-cyan/10 px-2.5 py-1 text-xs font-semibold text-obsidian-900 dark:text-white"
+                    >
+                      {srv.vertical && (
+                        <span className="font-mono text-[10px] uppercase text-brand-azure dark:text-brand-sky">
+                          {srv.vertical}
+                        </span>
+                      )}
+                      <span>{srv.name || srv}</span>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Requirement Brief
+              </p>
+              <p className="rounded-lg border border-surface-border bg-surface-canvas p-3 text-xs leading-relaxed text-slate-700 whitespace-pre-wrap dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300">
+                {detail.message}
+              </p>
+            </div>
+
+            {detail.lostReason && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200">
+                <span className="font-semibold">Lost Reason:</span> {detail.lostReason}
+              </div>
+            )}
 
             {isAdmin && (
               <form onSubmit={handleUpdateStatus} className="space-y-3 border-t border-surface-border pt-3 dark:border-white/10">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Select label="Update Status" value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Select label="Status" value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
                     {INQUIRY_STATUSES.map((st) => (
                       <option key={st} value={st}>{st.replace('_', ' ')}</option>
                     ))}
                   </Select>
                   <Input label="Follow-Up Date" type="date" value={followUpAt} onChange={(e) => setFollowUpAt(e.target.value)} />
+                  <Select label="Budget Range" value={editBudgetRange} onChange={(e) => setEditBudgetRange(e.target.value)}>
+                    {BUDGET_RANGES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+                  </Select>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input label="Expected Timeline" maxLength={120} value={editTimeline} onChange={(e) => setEditTimeline(e.target.value)} />
+                  <Select label="Assign To" value={editAssignedTo} onChange={(e) => setEditAssignedTo(e.target.value)}>
+                    <option value="">Unassigned</option>
+                    {staffList.map((stf) => (
+                      <option key={stf._id} value={stf._id}>{stf.name} ({stf.role?.replace('_', ' ')})</option>
+                    ))}
+                  </Select>
                 </div>
                 {editStatus === 'lost' && (
                   <Input label="Lost Reason *" required value={lostReason} onChange={(e) => setLostReason(e.target.value)} />
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button type="submit" size="sm" variant="primary">Save Status</Button>
+                  <Button type="submit" size="sm" variant="primary">Save Inquiry Updates</Button>
                   {!detail.clientId && (
                     <Button type="button" size="sm" variant="secondary" onClick={() => handleConvert(detail)}>
                       <ArrowRightLeft className="h-3.5 w-3.5" /> Convert to Client
                     </Button>
                   )}
-                  <Button type="button" size="sm" variant="danger" onClick={() => handleArchive(detail._id)}>
-                    <Archive className="h-3.5 w-3.5" /> Archive
-                  </Button>
+                  {!detail.isArchived && (
+                    <Button type="button" size="sm" variant="danger" onClick={() => handleArchive(detail._id)}>
+                      <Archive className="h-3.5 w-3.5" /> Archive
+                    </Button>
+                  )}
                 </div>
               </form>
             )}
@@ -436,7 +673,9 @@ export function InquiriesPage() {
                 {(detail.notes || []).map((n, idx) => (
                   <div key={n._id || idx} className="rounded-lg border border-surface-border p-2.5 text-xs dark:border-white/10">
                     <p className="text-obsidian-800 dark:text-slate-200">{n.text}</p>
-                    <p className="mt-1 text-[10px] text-slate-400">{formatDate(n.at)}</p>
+                    <p className="mt-1 text-[10px] text-slate-400">
+                      {n.by?.name ? `${n.by.name} • ` : ''}{formatDateTime(n.at)}
+                    </p>
                   </div>
                 ))}
               </div>

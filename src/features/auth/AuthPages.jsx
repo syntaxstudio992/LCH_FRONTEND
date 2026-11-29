@@ -61,7 +61,7 @@ function AuthShell({ title, subtitle, children, isAdmin = false }) {
         </div>
 
         <div className="flex items-center justify-between border-t border-white/10 pt-6 text-xs text-slate-400">
-          <span>Greater Noida / Noida, Uttar Pradesh</span>
+          <span>Lakshya Corporate Hub (LCH)</span>
           <Link to="/" className="inline-flex items-center gap-1.5 font-medium text-sky-300 hover:text-white transition">
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Overview
           </Link>
@@ -239,7 +239,7 @@ export function AdminLoginPage() {
     <AuthShell
       isAdmin
       title="Admin Console Sign In"
-      subtitle="Dedicated authentication scope (/api/v1/admin/auth/login)."
+      subtitle="Restricted governance access for authorized platform administrators."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
@@ -296,7 +296,7 @@ export function SignupPage() {
   }
 
   const pwChecks = [
-    { label: '6+ chars', ok: form.password.length >= 6 },
+    { label: '10+ chars', ok: form.password.length >= 10 },
     { label: 'Uppercase', ok: /[A-Z]/.test(form.password) },
     { label: 'Lowercase', ok: /[a-z]/.test(form.password) },
     { label: 'Number', ok: /\d/.test(form.password) },
@@ -326,7 +326,7 @@ export function SignupPage() {
     }
     const cleanPhone = phoneCheck.normalized;
     if (!isStrongPassword(form.password)) {
-      toast.error('Weak password', 'Use 6+ chars with uppercase, lowercase, number, and symbol.');
+      toast.error('Weak password', 'Use 10–128 chars with uppercase, lowercase, number, and symbol.');
       return;
     }
     if (form.password !== form.confirmPassword) {
@@ -420,7 +420,7 @@ export function SignupPage() {
           <PasswordInput
             label="Password *"
             required
-            minLength={6}
+            minLength={10}
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
@@ -615,7 +615,7 @@ export function AcceptInvitePage() {
       return;
     }
     if (!isStrongPassword(password)) {
-      toast.error('Weak password', 'Use 6+ chars with uppercase, lowercase, number, and symbol.');
+      toast.error('Weak password', 'Use 10–128 chars with uppercase, lowercase, number, and symbol.');
       return;
     }
     if (password !== confirmPassword) {
@@ -650,7 +650,7 @@ export function AcceptInvitePage() {
         <PasswordInput
           label="Create Password *"
           required
-          minLength={6}
+          minLength={10}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
@@ -709,7 +709,7 @@ export function ResetPasswordPage() {
       }
     }
     if (!isStrongPassword(password)) {
-      toast.error('Weak password', 'Use 6+ chars with uppercase, lowercase, number, and symbol.');
+      toast.error('Weak password', 'Use 10–128 chars with uppercase, lowercase, number, and symbol.');
       return;
     }
     if (password !== confirmPassword) {
@@ -788,7 +788,7 @@ export function ResetPasswordPage() {
         <PasswordInput
           label="New Password *"
           required
-          minLength={6}
+          minLength={10}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />

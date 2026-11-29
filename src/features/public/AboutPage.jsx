@@ -6,6 +6,7 @@ import { publicApi } from '../../services/endpoints';
 import { isRenderableMedia } from '../../utils/security';
 import { DELIVERY_STEPS } from '../../utils/constants';
 import { STRATEGIC_OBJECTIVES } from '../../data/serviceCatalogMeta';
+import { FoundingPartnersSection } from '../../components/public/FoundingPartnersSection';
 import { FadeInUp } from '../../components/motion/MotionPrimitives';
 
 const PRINCIPLES = [
@@ -46,9 +47,7 @@ export function AboutPage() {
             One hub. Multiple business solutions.
           </h1>
           <p className="mt-4 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-            {company?.name || 'LCH – Lakshya Corporate Hub'} is a corporate-solutions venture founded by{' '}
-            <strong className="text-obsidian-900 dark:text-white">{company?.founderName || 'Lakshya Sharma'}</strong>{' '}
-            in {company?.operatingRegion || 'Greater Noida / Noida, Uttar Pradesh'}. Designed around one coordinated point of contact across HR &amp; Recruitment, IT &amp; Software Development, Digital Marketing, and E-Commerce support, LCH begins with a focused scope and expands through qualified team members and specialist partners.
+            {company?.name || 'LCH – Lakshya Corporate Hub'} is a corporate-solutions venture led by four founding partners. Designed around one coordinated point of contact across HR &amp; Recruitment, IT &amp; Software Development, Digital Marketing, and E-Commerce support, LCH begins with a focused scope and expands through qualified team members and specialist partners.
           </p>
         </div>
 
@@ -104,16 +103,16 @@ export function AboutPage() {
         </ul>
       </Card>
 
-      <div>
+      <div id="working-principles" className="scroll-mt-20">
         <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
           09 | WORKING PRINCIPLES
         </span>
         <h2 className="mt-2 font-display text-2xl font-bold text-obsidian-900 dark:text-white">
           What LCH stands for
         </h2>
-        <div className="mt-6 grid divide-y divide-surface-border rounded-xl border border-surface-border bg-white sm:grid-cols-2 sm:divide-x lg:grid-cols-3 dark:divide-white/10 dark:border-white/10 dark:bg-obsidian-900">
+        <div className="mt-6 grid gap-px overflow-hidden rounded-xl border border-surface-border bg-surface-border sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10 dark:bg-white/10">
           {PRINCIPLES.map((p) => (
-            <div key={p.title} className="p-6">
+            <div key={p.title} className="bg-white p-6 dark:bg-obsidian-900">
               <span className="font-mono text-xs font-semibold text-brand-cyan">{p.num}</span>
               <h3 className="mt-2 font-display text-sm font-bold text-obsidian-900 dark:text-white">
                 {p.title}
@@ -124,28 +123,33 @@ export function AboutPage() {
         </div>
       </div>
 
+      <FoundingPartnersSection
+        id="founding-partners"
+        compact
+        partners={content?.foundingPartners || company?.foundingPartners}
+      />
+
       <Card className="p-6 sm:p-8 bg-surface-muted/60 dark:bg-obsidian-900">
         <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase text-brand-cyan">
           <Shield className="h-4 w-4" /> 10 | CAPABILITY-LED TEAM MODEL
         </div>
         <h2 className="mt-2 font-display text-xl font-bold text-obsidian-900 dark:text-white">
-          Equal Partner &amp; Verified Specialist Governance
+          Founding Partners &amp; Verified Specialist Governance
         </h2>
         <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 max-w-3xl">
-          {company?.partnerStatusNote ||
-            'LCH is planned around an equal partner model with both partners contributing to investment and delivery. Specific capabilities are offered only where verified expertise and capacity are in place.'}
+          LCH operates through a four-partner leadership team supported by capability-verified specialists. Specific services are undertaken only where relevant expertise, ownership, and delivery capacity are in place.
         </p>
         <div className="mt-5 grid gap-6 md:grid-cols-2 text-sm">
           <div className="rounded-xl bg-white p-6 border border-surface-border dark:bg-obsidian-950 dark:border-white/10">
             <h3 className="font-display font-bold text-obsidian-900 dark:text-white">Business &amp; Client Operations</h3>
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Founder-led focus: client acquisition, HR and recruitment coordination, operations, administration and business development.
+              Partner-led focus: client acquisition, HR and recruitment coordination, operations, administration, and structured account governance.
             </p>
           </div>
           <div className="rounded-xl bg-white p-6 border border-surface-border dark:bg-obsidian-950 dark:border-white/10">
-            <h3 className="font-display font-bold text-obsidian-900 dark:text-white">Technology &amp; Delivery</h3>
+            <h3 className="font-display font-bold text-obsidian-900 dark:text-white">Technology &amp; Digital Delivery</h3>
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Technology partner focus: IT requirements, coding, website/software delivery, trial evaluations, and technical coordination.
+              Technical and growth execution: IT requirements, software &amp; web delivery, digital marketing campaigns, e-commerce operations, and quality reviews.
             </p>
           </div>
         </div>

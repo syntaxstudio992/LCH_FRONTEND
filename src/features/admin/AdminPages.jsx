@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bell,
   CheckCheck,
   ShieldAlert,
   UserPlus,
+  Users,
   Upload,
   Trash2,
   Eye,
@@ -20,6 +21,26 @@ import {
   SlidersHorizontal,
   FileText,
   RefreshCw,
+  Filter,
+  UserCheck,
+  Activity,
+  Building2,
+  Star,
+  AlertTriangle,
+  Lock,
+  Unlock,
+  Mail,
+  Tag,
+  Shield,
+  CheckCircle2,
+  FolderKanban,
+  Receipt,
+  Layers,
+  HelpCircle,
+  Quote,
+  Briefcase,
+  Settings,
+  X,
 } from 'lucide-react';
 import {
   adminApi,
@@ -34,6 +55,7 @@ import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { ROLES, VERTICALS, SEGMENTS } from '../../utils/constants';
+import { resolveFoundingPartners } from '../../data/companyInfo';
 import { formatDate, formatDateTime, getAvatarUrl } from '../../utils/formatters';
 import {
   isRenderableMedia,
@@ -73,6 +95,7 @@ export function AdminUsersPage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [detailData, setDetailData] = useState(null);
+  const [confirmAnonymize, setConfirmAnonymize] = useState(false);
   const [uploadingAvatarId, setUploadingAvatarId] = useState(null);
   const [editUserForm, setEditUserForm] = useState({ name: '', role: 'client', designation: '' });
   const [inviteForm, setInviteForm] = useState({ name: '', email: '', phone: '', role: 'delivery_lead', clientId: '' });
@@ -86,12 +109,16 @@ export function AdminUsersPage() {
     sendEmail: false,
   });
 
-  const load = (nextPage = page) => {
+  const load = (nextPage = page, overrides = null) => {
     setLoading(true);
+    const activeSearch = overrides && 'search' in overrides ? overrides.search : search;
+    const activeRole = overrides && 'roleFilter' in overrides ? overrides.roleFilter : roleFilter;
+    const activeStatus = overrides && 'statusFilter' in overrides ? overrides.statusFilter : statusFilter;
+
     const params = { page: nextPage, limit: 20 };
-    if (search.trim()) params.search = search.trim();
-    if (roleFilter) params.role = roleFilter;
-    if (statusFilter) params.accountStatus = statusFilter;
+    if (activeSearch.trim()) params.search = activeSearch.trim();
+    if (activeRole) params.role = activeRole;
+    if (activeStatus) params.accountStatus = activeStatus;
 
     adminApi
       .listUsers(params)
@@ -122,6 +149,7 @@ export function AdminUsersPage() {
   }, []);
 
   const openUserDetail = async (id) => {
+    setConfirmAnonymize(false);
     try {
       const res = await adminApi.getUser(id);
       setDetailData(res.data);
@@ -295,12 +323,34 @@ export function AdminUsersPage() {
     }
   };
 
+  /* ─── role / status colour helpers ─── */
+  const ROLE_COLOURS = {
+    admin: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300',
+    delivery_lead: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300',
+    recruiter: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
+    specialist: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300',
+    client: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+    user: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  };
+  const ROLE_ICON = {
+    admin: ShieldAlert,
+    delivery_lead: UserCheck,
+    recruiter: Star,
+    specialist: Tag,
+    client: Building2,
+    user: Users,
+  };
+
+  const activeOnPage = users.filter((u) => (u.accountStatus || 'active') === 'active').length;
+  const attentionOnPage = users.filter((u) => u.accountStatus === 'pending_verification' || u.accountStatus === 'suspended').length;
+
   return (
-    <div>
+    <div className="space-y-6">
+      {/* ── Page Header ── */}
       <PageHeader
         badge="ADMIN GOVERNANCE"
         title="User Lifecycle & Broadcasts"
-        description="Invite staff or client users, inspect 360-degree user records, manage avatars, and broadcast announcements."
+        description="Invite staff or client users, inspect 360° user records, manage avatars, and broadcast announcements."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={() => load(page)} disabled={loading}>
@@ -316,126 +366,214 @@ export function AdminUsersPage() {
         }
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                setPage(1);
-                load(1);
-              }
-            }}
-            placeholder="Search name, email..."
-            className="w-full rounded-lg border border-surface-border bg-white pl-9 pr-3 py-2 text-sm dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
-          />
-        </div>
-        <select
-          value={roleFilter}
-          onChange={(e) => {
-            setRoleFilter(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
-        >
-          <option value="">All Roles</option>
-          <option value="admin">Admin</option>
-          <option value="delivery_lead">Delivery Lead</option>
-          <option value="recruiter">Recruiter</option>
-          <option value="specialist">Specialist</option>
-          <option value="client">Client</option>
-          <option value="user">User</option>
-        </select>
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
-        >
-          <option value="">All Statuses</option>
-          <option value="active">Active</option>
-          <option value="pending_verification">Pending Verification</option>
-          <option value="suspended">Suspended</option>
-          <option value="inactive">Inactive</option>
-        </select>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => {
-            setPage(1);
-            load(1);
-          }}
-        >
-          Apply
-        </Button>
+      {/* ── Directory Snapshot Strip ── */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Card className="p-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Directory Total</p>
+            <p className="mt-1 font-display text-xl font-bold text-obsidian-900 dark:text-white tabular-nums">{meta.total ?? users.length}</p>
+          </div>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-cyan/10 text-brand-cyan">
+            <Users className="h-4 w-4" />
+          </div>
+        </Card>
+        <Card className="p-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">On This Page</p>
+            <p className="mt-1 font-display text-xl font-bold text-obsidian-900 dark:text-white tabular-nums">{users.length}</p>
+          </div>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500">
+            <Activity className="h-4 w-4" />
+          </div>
+        </Card>
+        <Card className="p-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Active (Page)</p>
+            <p className="mt-1 font-display text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{activeOnPage}</p>
+          </div>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
+            <UserCheck className="h-4 w-4" />
+          </div>
+        </Card>
+        <Card className="p-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Pending / Suspended</p>
+            <p className="mt-1 font-display text-xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">{attentionOnPage}</p>
+          </div>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
+            <AlertTriangle className="h-4 w-4" />
+          </div>
+        </Card>
       </div>
 
+      {/* ── Filter / Search Bar ── */}
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(1); } }}
+              placeholder="Search by name or email…"
+              aria-label="Search users by name or email"
+              className="w-full rounded-xl border border-surface-border bg-surface-canvas pl-9 pr-3 py-2 text-sm transition focus:outline-none focus:ring-2 focus:ring-brand-cyan/50 dark:bg-obsidian-950 dark:border-white/15 dark:text-white placeholder:text-slate-400"
+            />
+          </div>
+          <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500">
+            <Filter className="h-3.5 w-3.5" />
+            <span>Filters:</span>
+          </div>
+          <select
+            value={roleFilter}
+            onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }}
+            aria-label="Filter by user role"
+            className="rounded-xl border border-surface-border bg-surface-canvas px-3 py-2 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-cyan/50 dark:bg-obsidian-950 dark:border-white/15 dark:text-white"
+          >
+            <option value="">All Roles</option>
+            <option value="admin">Admin</option>
+            <option value="delivery_lead">Delivery Lead</option>
+            <option value="recruiter">Recruiter</option>
+            <option value="specialist">Specialist</option>
+            <option value="client">Client</option>
+            <option value="user">User</option>
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+            aria-label="Filter by account status"
+            className="rounded-xl border border-surface-border bg-surface-canvas px-3 py-2 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-cyan/50 dark:bg-obsidian-950 dark:border-white/15 dark:text-white"
+          >
+            <option value="">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="pending_verification">Pending Verification</option>
+            <option value="suspended">Suspended</option>
+            <option value="inactive">Inactive</option>
+          </select>
+          <Button size="sm" variant="primary" onClick={() => { setPage(1); load(1); }}>
+            <Search className="h-3.5 w-3.5" /> Search
+          </Button>
+          {(search || roleFilter || statusFilter) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setSearch('');
+                setRoleFilter('');
+                setStatusFilter('');
+                setPage(1);
+                load(1, { search: '', roleFilter: '', statusFilter: '' });
+              }}
+            >
+              <X className="h-3.5 w-3.5" /> Clear
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      {/* ── User Table ── */}
       {loading ? (
         <Card><TableSkeleton /></Card>
       ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-surface-border bg-surface-canvas text-xs font-semibold uppercase text-slate-500 dark:border-white/10 dark:bg-obsidian-950">
+        <Card className="overflow-hidden shadow-sm">
+          <div className="flex items-center justify-between border-b border-surface-border px-5 py-3 dark:border-white/10">
+            <h2 id="admin-users-table-heading" className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
+              Registered Platform Users
+            </h2>
+            <span className="font-mono text-[11px] text-slate-400">
+              Page {meta.page || 1} of {meta.totalPages || 1}
+            </span>
+          </div>
+          <div
+            tabIndex={0}
+            role="region"
+            aria-labelledby="admin-users-table-heading"
+            className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/50"
+          >
+            <table className="w-full border-separate border-spacing-0 text-left text-sm">
+              <caption className="sr-only">Registered platform users directory</caption>
+              <thead className="sticky top-0 z-10 bg-surface-canvas text-xs font-semibold uppercase tracking-wider text-slate-500 dark:bg-obsidian-950">
                 <tr>
-                  <th className="px-5 py-3.5">User</th>
-                  <th className="px-5 py-3.5">Role</th>
-                  <th className="px-5 py-3.5">Organisation</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th scope="col" className="border-b border-surface-border px-5 py-3.5 dark:border-white/10">User</th>
+                  <th scope="col" className="border-b border-surface-border px-5 py-3.5 dark:border-white/10">Role</th>
+                  <th scope="col" className="border-b border-surface-border px-5 py-3.5 dark:border-white/10">Organisation</th>
+                  <th scope="col" className="border-b border-surface-border px-5 py-3.5 dark:border-white/10">Status</th>
+                  <th scope="col" className="border-b border-surface-border px-5 py-3.5 text-right dark:border-white/10">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border dark:divide-white/10">
                 {users.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-8 text-center text-xs text-slate-500">
-                      No users match your filters.
+                    <td colSpan={5} className="px-5 py-12 text-center">
+                      <div className="flex flex-col items-center gap-2">
+                        <Users className="h-8 w-8 text-slate-300 dark:text-slate-600" />
+                        <p className="text-sm font-medium text-slate-500">No users match your filters</p>
+                        <p className="text-xs text-slate-400">Try broadening your search or clearing active filters</p>
+                      </div>
                     </td>
                   </tr>
                 ) : (
-                  users.map((u) => (
-                    <tr key={u._id} className="hover:bg-surface-canvas/60 dark:hover:bg-white/5">
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <Avatar src={getAvatarUrl(u)} name={u.name} size="sm" />
-                          <div className="min-w-0">
-                            <p className="font-semibold text-obsidian-900 dark:text-white truncate">{u.name}</p>
-                            <p className="text-xs text-slate-500 truncate">{u.email}</p>
+                  users.map((u) => {
+                    const roleCls = ROLE_COLOURS[u.role] || ROLE_COLOURS.user;
+                    const RoleIcon = ROLE_ICON[u.role] || Users;
+                    return (
+                      <tr key={u._id} className="group hover:bg-brand-cyan/5 dark:hover:bg-white/5 transition">
+                        <th scope="row" className="border-b border-surface-border/70 px-5 py-3.5 font-normal dark:border-white/5">
+                          <div className="flex items-center gap-3">
+                            <Avatar src={getAvatarUrl(u)} name={u.name} size="sm" />
+                            <div className="min-w-0">
+                              <p className="font-semibold text-obsidian-900 dark:text-white truncate">{u.name}</p>
+                              <p className="text-xs text-slate-500 truncate flex items-center gap-1">
+                                <Mail className="h-3 w-3 inline shrink-0" />{u.email}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5 font-mono text-xs uppercase text-slate-600 dark:text-slate-300">
-                        {u.role?.replace('_', ' ')}
-                      </td>
-                      <td className="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-300">
-                        {u.clientId?.companyName || u.companyName || '—'}
-                      </td>
-                      <td className="px-5 py-3.5"><StatusBadge status={u.accountStatus || 'active'} /></td>
-                      <td className="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
-                        <Button size="sm" variant="secondary" onClick={() => openUserDetail(u._id)}>
-                          <Eye className="h-3.5 w-3.5" /> 360°
-                        </Button>
-                        {u.accountStatus === 'pending_verification' ? (
-                          <Button size="sm" variant="primary" onClick={() => handleLifecycle(u._id, 'activate')}>Activate</Button>
-                        ) : u.accountStatus === 'suspended' || u.accountStatus === 'inactive' ? (
-                          <Button size="sm" variant="secondary" onClick={() => handleLifecycle(u._id, 'restore')}>Restore</Button>
-                        ) : (
-                          <Button size="sm" variant="secondary" onClick={() => handleLifecycle(u._id, 'suspend')}>Suspend</Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                        </th>
+                        <td className="border-b border-surface-border/70 px-5 py-3.5 whitespace-nowrap dark:border-white/5">
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${roleCls}`}>
+                            <RoleIcon className="h-3 w-3 shrink-0" />
+                            {u.role?.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="border-b border-surface-border/70 px-5 py-3.5 text-xs text-slate-600 dark:border-white/5 dark:text-slate-300">
+                          {u.clientId?.companyName || u.companyName ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Building2 className="h-3 w-3 text-slate-400 shrink-0" />
+                              {u.clientId?.companyName || u.companyName}
+                            </span>
+                          ) : <span className="text-slate-400">—</span>}
+                        </td>
+                        <td className="border-b border-surface-border/70 px-5 py-3.5 whitespace-nowrap dark:border-white/5"><StatusBadge status={u.accountStatus || 'active'} /></td>
+                        <td className="border-b border-surface-border/70 px-5 py-3.5 text-right whitespace-nowrap dark:border-white/5">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button size="sm" variant="secondary" onClick={() => openUserDetail(u._id)}>
+                              <Eye className="h-3.5 w-3.5" /> 360°
+                            </Button>
+                            {u.accountStatus === 'pending_verification' ? (
+                              <Button size="sm" variant="primary" onClick={() => handleLifecycle(u._id, 'activate')}>
+                                <UserCheck className="h-3.5 w-3.5" /> Activate
+                              </Button>
+                            ) : u.accountStatus === 'suspended' || u.accountStatus === 'inactive' ? (
+                              <Button size="sm" variant="secondary" onClick={() => handleLifecycle(u._id, 'restore')}>
+                                <Unlock className="h-3.5 w-3.5" /> Restore
+                              </Button>
+                            ) : (
+                              <Button size="sm" variant="ghost" onClick={() => handleLifecycle(u._id, 'suspend')}>
+                                <Lock className="h-3.5 w-3.5 text-amber-500" /> Suspend
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
           {meta.totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-surface-border px-5 py-3 text-xs text-slate-500 dark:border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border px-5 py-3.5 text-xs text-slate-500 dark:border-white/10">
               <span>
                 Page {meta.page} of {meta.totalPages} ({meta.total} total)
               </span>
@@ -452,28 +590,44 @@ export function AdminUsersPage() {
         </Card>
       )}
 
-      <Modal open={Boolean(detailData)} onClose={() => setDetailData(null)} title={detailData?.user ? `User 360° — ${detailData.user.name}` : 'User Detail'}>
+      <Modal
+        open={Boolean(detailData)}
+        onClose={() => {
+          setDetailData(null);
+          setConfirmAnonymize(false);
+        }}
+        title={detailData?.user ? `User 360° — ${detailData.user.name}` : 'User Detail'}
+        subtitle={detailData?.user?.email}
+        maxWidth="max-w-2xl"
+      >
         {detailData?.user && (
-          <div className="space-y-4 text-xs">
-            <div className="flex items-center justify-between rounded-lg border border-surface-border p-3 dark:border-white/10">
-              <div className="flex items-center gap-3 min-w-0">
+          <div className="space-y-5 text-xs max-h-[75vh] overflow-y-auto pr-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-border bg-surface-canvas/70 p-4 dark:border-white/10 dark:bg-obsidian-950/70">
+              <div className="flex items-center gap-3.5 min-w-0">
                 <Avatar src={getAvatarUrl(detailData.user)} name={detailData.user.name} size="lg" />
-                <div className="min-w-0">
-                  <p className="font-bold text-obsidian-900 dark:text-white truncate">{detailData.user.name}</p>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-bold text-obsidian-900 dark:text-white truncate">{detailData.user.name}</p>
+                    <StatusBadge status={detailData.user.accountStatus || 'active'} />
+                  </div>
                   <p className="text-slate-500 truncate">{detailData.user.email}</p>
-                  <p className="text-[11px] text-slate-400">
-                    {detailData.user.phone || 'No phone'} • Verified: {detailData.user.emailVerified ? 'Yes' : 'No'}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] text-slate-400">
+                    <span>{detailData.user.phone || 'No phone on file'}</span>
+                    <span>•</span>
+                    <span className={detailData.user.emailVerified ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-amber-600 dark:text-amber-400 font-medium'}>
+                      {detailData.user.emailVerified ? 'Email Verified' : 'Unverified Email'}
+                    </span>
+                  </div>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1.5 font-semibold dark:border-white/15 dark:text-white inline-flex items-center gap-1">
+                <label className="cursor-pointer rounded-lg border border-surface-border bg-white px-3 py-1.5 font-semibold text-obsidian-800 hover:bg-surface-muted transition dark:border-white/15 dark:bg-obsidian-900 dark:text-white inline-flex items-center gap-1.5">
                   {uploadingAvatarId === detailData.user._id ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Upload className="h-3.5 w-3.5" />
+                    <Upload className="h-3.5 w-3.5 text-brand-cyan" />
                   )}
-                  Avatar
+                  Update Avatar
                   <input
                     type="file"
                     className="hidden"
@@ -491,6 +645,7 @@ export function AdminUsersPage() {
                     variant="ghost"
                     disabled={uploadingAvatarId === detailData.user._id}
                     onClick={() => handleAdminDeleteAvatar(detailData.user._id)}
+                    aria-label="Remove user avatar"
                   >
                     <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                   </Button>
@@ -498,7 +653,10 @@ export function AdminUsersPage() {
               </div>
             </div>
 
-            <form onSubmit={handleUpdateUser} className="space-y-3">
+            <form onSubmit={handleUpdateUser} className="space-y-4 rounded-xl border border-surface-border p-4 dark:border-white/10">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Identity &amp; Role Permissions
+              </p>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Input label="Name *" required minLength={2} maxLength={120} value={editUserForm.name} onChange={(e) => setEditUserForm({ ...editUserForm, name: e.target.value })} />
                 <Select label="Role" value={editUserForm.role} onChange={(e) => setEditUserForm({ ...editUserForm, role: e.target.value })}>
@@ -511,11 +669,23 @@ export function AdminUsersPage() {
                 </Select>
                 <Input label="Designation" value={editUserForm.designation} onChange={(e) => setEditUserForm({ ...editUserForm, designation: e.target.value })} />
               </div>
-              <div className="flex flex-wrap justify-between gap-2">
-                <div className="flex flex-wrap gap-1.5">
-                  <Button type="button" size="sm" variant="danger" onClick={() => handleDeleteUser(detailData.user._id)}>
-                    Anonymize Account
-                  </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-border dark:border-white/10">
+                <div className="flex flex-wrap items-center gap-2">
+                  {!confirmAnonymize ? (
+                    <Button type="button" size="sm" variant="danger" onClick={() => setConfirmAnonymize(true)}>
+                      Anonymize Account
+                    </Button>
+                  ) : (
+                    <div className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1">
+                      <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">Confirm anonymize?</span>
+                      <Button type="button" size="sm" variant="danger" onClick={() => handleDeleteUser(detailData.user._id)}>
+                        Yes, Anonymize
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmAnonymize(false)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
                   {detailData.user.accountStatus === 'active' && (
                     <Button type="button" size="sm" variant="secondary" onClick={() => handleLifecycle(detailData.user._id, 'deactivate')}>
                       Deactivate
@@ -526,37 +696,48 @@ export function AdminUsersPage() {
               </div>
             </form>
 
-            <div className="border-t border-surface-border pt-3 dark:border-white/10 grid gap-3 sm:grid-cols-3">
-              <div className="rounded bg-surface-canvas p-2.5 dark:bg-obsidian-950">
-                <p className="text-slate-400 uppercase font-mono text-[10px]">Inquiries</p>
-                <p className="font-bold text-base text-obsidian-900 dark:text-white">{detailData.associated?.inquiries?.length || 0}</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-surface-border bg-surface-canvas/70 p-3 dark:border-white/10 dark:bg-obsidian-950">
+                <div className="flex items-center justify-between text-slate-400">
+                  <span className="uppercase font-mono text-[10px]">Inquiries</span>
+                  <Inbox className="h-3.5 w-3.5 text-amber-500" />
+                </div>
+                <p className="mt-1 font-display font-bold text-lg text-obsidian-900 dark:text-white tabular-nums">{detailData.associated?.inquiries?.length || 0}</p>
               </div>
-              <div className="rounded bg-surface-canvas p-2.5 dark:bg-obsidian-950">
-                <p className="text-slate-400 uppercase font-mono text-[10px]">Projects</p>
-                <p className="font-bold text-base text-obsidian-900 dark:text-white">{detailData.associated?.projects?.length || 0}</p>
+              <div className="rounded-xl border border-surface-border bg-surface-canvas/70 p-3 dark:border-white/10 dark:bg-obsidian-950">
+                <div className="flex items-center justify-between text-slate-400">
+                  <span className="uppercase font-mono text-[10px]">Projects</span>
+                  <FolderKanban className="h-3.5 w-3.5 text-brand-cyan" />
+                </div>
+                <p className="mt-1 font-display font-bold text-lg text-obsidian-900 dark:text-white tabular-nums">{detailData.associated?.projects?.length || 0}</p>
               </div>
-              <div className="rounded bg-surface-canvas p-2.5 dark:bg-obsidian-950">
-                <p className="text-slate-400 uppercase font-mono text-[10px]">Invoices</p>
-                <p className="font-bold text-base text-obsidian-900 dark:text-white">{detailData.associated?.invoices?.length || 0}</p>
+              <div className="rounded-xl border border-surface-border bg-surface-canvas/70 p-3 dark:border-white/10 dark:bg-obsidian-950">
+                <div className="flex items-center justify-between text-slate-400">
+                  <span className="uppercase font-mono text-[10px]">Invoices</span>
+                  <Receipt className="h-3.5 w-3.5 text-emerald-500" />
+                </div>
+                <p className="mt-1 font-display font-bold text-lg text-obsidian-900 dark:text-white tabular-nums">{detailData.associated?.invoices?.length || 0}</p>
               </div>
             </div>
 
             {detailData.associated?.activities?.length > 0 && (
-              <div className="border-t border-surface-border pt-3 dark:border-white/10 space-y-1.5">
-                <p className="font-mono text-[10px] uppercase text-slate-400">Recent User Activity</p>
-                {detailData.associated.activities.slice(0, 4).map((act) => (
-                  <div key={act._id} className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300">
-                    <span className="font-mono">{act.action}</span>
-                    <span className="text-slate-400">{formatDateTime(act.createdAt)}</span>
-                  </div>
-                ))}
+              <div className="rounded-xl border border-surface-border p-3.5 dark:border-white/10 space-y-2">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Recent User Activity</p>
+                <div className="space-y-1.5">
+                  {detailData.associated.activities.slice(0, 4).map((act) => (
+                    <div key={act._id} className="flex items-center justify-between gap-2 rounded-lg bg-surface-canvas/60 px-2.5 py-1.5 text-[11px] text-slate-600 dark:bg-obsidian-950 dark:text-slate-300">
+                      <span className="font-mono truncate">{act.action}</span>
+                      <span className="text-slate-400 shrink-0">{formatDateTime(act.createdAt)}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
         )}
       </Modal>
 
-      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite Staff or Client User">
+      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite Staff or Client User" subtitle="Sends a secure 48-hour onboarding link to set credentials.">
         <form onSubmit={handleInvite} className="space-y-3.5">
           <Input label="Full Name *" required minLength={2} maxLength={120} value={inviteForm.name} onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -579,11 +760,13 @@ export function AdminUsersPage() {
               ))}
             </Select>
           )}
-          <Button type="submit" variant="primary" className="w-full">Send 48h Invite</Button>
+          <Button type="submit" variant="primary" className="w-full">
+            <UserPlus className="h-4 w-4" /> Send 48h Invite
+          </Button>
         </form>
       </Modal>
 
-      <Modal open={broadcastOpen} onClose={() => setBroadcastOpen(false)} title="Broadcast Notification">
+      <Modal open={broadcastOpen} onClose={() => setBroadcastOpen(false)} title="Broadcast Notification" subtitle="Dispatch an in-app announcement (and optional email) by role or client.">
         <form onSubmit={handleBroadcast} className="space-y-3.5">
           <Select label="Target Audience" value={broadcastForm.targetMode} onChange={(e) => setBroadcastForm({ ...broadcastForm, targetMode: e.target.value })}>
             <option value="role">By Platform Role</option>
@@ -609,11 +792,13 @@ export function AdminUsersPage() {
           <Input label="Title *" required minLength={2} maxLength={150} value={broadcastForm.title} onChange={(e) => setBroadcastForm({ ...broadcastForm, title: e.target.value })} />
           <Textarea label="Message *" required minLength={2} maxLength={2000} value={broadcastForm.message} onChange={(e) => setBroadcastForm({ ...broadcastForm, message: e.target.value })} />
           <Input label="Deep Link" value={broadcastForm.link} onChange={(e) => setBroadcastForm({ ...broadcastForm, link: e.target.value })} />
-          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <label className="flex items-center gap-2 rounded-lg border border-surface-border bg-surface-canvas px-3 py-2 text-xs text-slate-600 dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300 cursor-pointer">
             <input type="checkbox" checked={broadcastForm.sendEmail} onChange={(e) => setBroadcastForm({ ...broadcastForm, sendEmail: e.target.checked })} />
             Also dispatch transactional email notifications
           </label>
-          <Button type="submit" variant="primary" className="w-full">Dispatch Notification</Button>
+          <Button type="submit" variant="primary" className="w-full">
+            <Megaphone className="h-4 w-4" /> Dispatch Notification
+          </Button>
         </form>
       </Modal>
     </div>
@@ -622,6 +807,8 @@ export function AdminUsersPage() {
 
 export function AdminSettingsPage() {
   const toast = useToast();
+  const baseId = useId();
+  const tabRefs = useRef({});
   const [tab, setTab] = useState('settings');
   const [content, setContent] = useState({
     headline: '',
@@ -643,6 +830,9 @@ export function AdminSettingsPage() {
   const [faqs, setFaqs] = useState([]);
   const [testimonials, setTestimonials] = useState([]);
   const [portfolio, setPortfolio] = useState([]);
+  const [foundingPartners, setFoundingPartners] = useState(() => resolveFoundingPartners());
+  const [savingPartners, setSavingPartners] = useState(false);
+  const [uploadingPartnerId, setUploadingPartnerId] = useState(null);
 
   const [newFaq, setNewFaq] = useState({ question: '', answer: '', category: 'general', isPublished: true });
   const [newTestimonial, setNewTestimonial] = useState({ authorName: '', roleOrCompany: '', quote: '', rating: 5, isPublished: true });
@@ -658,7 +848,6 @@ export function AdminSettingsPage() {
   const [settings, setSettings] = useState({
     companyName: '',
     tagline: '',
-    operatingRegion: '',
     profileStatus: '',
     founderName: '',
     partnerStatusNote: '',
@@ -667,7 +856,6 @@ export function AdminSettingsPage() {
     canonicalBaseUrl: '',
     contactEmail: '',
     contactPhone: '',
-    officeAddress: '',
     inquiryOnlyMode: true,
     disclaimerGeneral: '',
     disclaimerHr: '',
@@ -712,6 +900,9 @@ export function AdminSettingsPage() {
     setFaqs(wc.faqs || []);
     setTestimonials(wc.testimonials || []);
     setPortfolio(wc.portfolio || []);
+    if (Array.isArray(wc.foundingPartners)) {
+      setFoundingPartners(resolveFoundingPartners(wc.foundingPartners));
+    }
   };
 
   const loadAll = () => {
@@ -724,7 +915,6 @@ export function AdminSettingsPage() {
           setSettings({
             companyName: s.companyName || '',
             tagline: s.tagline || '',
-            operatingRegion: s.operatingRegion || '',
             profileStatus: s.profileStatus || '',
             founderName: s.founderName || '',
             partnerStatusNote: s.partnerStatusNote || '',
@@ -733,7 +923,6 @@ export function AdminSettingsPage() {
             canonicalBaseUrl: s.seo?.canonicalBaseUrl || '',
             contactEmail: s.publicContact?.email || '',
             contactPhone: s.publicContact?.phone || '',
-            officeAddress: s.publicContact?.officeAddress || '',
             inquiryOnlyMode: s.publicContact?.inquiryOnlyMode ?? true,
             disclaimerGeneral: s.disclaimers?.general || '',
             disclaimerHr: s.disclaimers?.hr || '',
@@ -761,7 +950,6 @@ export function AdminSettingsPage() {
     const min2Checks = [
       ['Company Name', settings.companyName],
       ['Tagline', settings.tagline],
-      ['Operating Region', settings.operatingRegion],
       ['Profile Status', settings.profileStatus],
       ['Founder Name', settings.founderName],
     ];
@@ -791,14 +979,12 @@ export function AdminSettingsPage() {
       await adminApi.updateSettings({
         companyName: settings.companyName.trim(),
         tagline: settings.tagline.trim(),
-        operatingRegion: settings.operatingRegion.trim(),
         profileStatus: settings.profileStatus.trim(),
         founderName: settings.founderName.trim(),
         partnerStatusNote: settings.partnerStatusNote.trim(),
         publicContact: {
           email: cleanEmail || null,
           phone: phoneCheck.normalized || null,
-          officeAddress: settings.officeAddress.trim() || null,
           inquiryOnlyMode: Boolean(settings.inquiryOnlyMode),
         },
         disclaimers: {
@@ -823,11 +1009,18 @@ export function AdminSettingsPage() {
 
   const handleSaveCms = async (e) => {
     e.preventDefault();
-    const cleanLinkedin = String(socialLinks.linkedin || '').trim();
-    const cleanInstagram = String(socialLinks.instagram || '').trim();
-    if ((cleanLinkedin && !isSafeHttpUrl(cleanLinkedin)) || (cleanInstagram && !isSafeHttpUrl(cleanInstagram))) {
-      toast.error('Invalid Social URL', 'Use valid https:// or http:// URLs for LinkedIn and Instagram.');
-      return;
+    const cleanSocials = {
+      linkedin: String(socialLinks.linkedin || '').trim(),
+      instagram: String(socialLinks.instagram || '').trim(),
+      facebook: String(socialLinks.facebook || '').trim(),
+      x: String(socialLinks.x || '').trim(),
+      youtube: String(socialLinks.youtube || '').trim(),
+    };
+    for (const [network, url] of Object.entries(cleanSocials)) {
+      if (url && !isSafeHttpUrl(url)) {
+        toast.error('Invalid Social URL', `Use a valid https:// or http:// URL for ${network}.`);
+        return;
+      }
     }
     setSavingCms(true);
     try {
@@ -846,10 +1039,7 @@ export function AdminSettingsPage() {
           mission: aboutCms.mission.trim(),
           objectives: aboutCms.objectivesText.split('\n').map((l) => l.trim()).filter(Boolean),
         },
-        socialLinks: {
-          linkedin: cleanLinkedin,
-          instagram: cleanInstagram,
-        },
+        socialLinks: cleanSocials,
       });
       hydrateCms(res.data?.websiteContent);
       toast.success('Website Hero, About & Social updated');
@@ -888,12 +1078,55 @@ export function AdminSettingsPage() {
     }
   };
 
+  const handlePartnerPhotoUpload = async (_partnerId, file) => {
+    if (!file) return;
+    toast.error('This feature is currently unavailable.', 'Founding Partners database storage is not supported by the current backend API.');
+  };
+
+  const handleSaveFoundingPartners = async (e) => {
+    e.preventDefault();
+    toast.error('This feature is currently unavailable.', 'Founding Partners database storage is not supported by the current backend API.');
+  };
+
+  const cmsTabs = [
+    { key: 'settings', label: 'Company, SEO & Disclaimers', icon: SlidersHorizontal },
+    { key: 'content', label: 'Hero, About & Social', icon: Globe },
+    { key: 'partners', label: 'Founding Partners (4)', icon: Users },
+    { key: 'collections', label: `FAQs, Portfolio & Testimonials (${faqs.length + portfolio.length + testimonials.length})`, icon: FileText },
+  ];
+
+  const selectTab = (key, focus = false) => {
+    setTab(key);
+    const el = tabRefs.current[key];
+    if (el) {
+      if (focus) el.focus();
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  };
+
+  const handleTabKeyDown = (e, idx) => {
+    let nextIdx = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % cmsTabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + cmsTabs.length) % cmsTabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = cmsTabs.length - 1;
+    if (nextIdx !== null) {
+      e.preventDefault();
+      selectTab(cmsTabs[nextIdx].key, true);
+    }
+  };
+
+  const configuredPartnersCount = foundingPartners.filter(
+    (p) => (p.name || '').trim().length > 0 && (p.designation || '').trim().length > 0
+  ).length;
+  const objectiveLinesCount = aboutCms.objectivesText.split('\n').map((l) => l.trim()).filter(Boolean).length;
+
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         badge="ADMIN CMS & SETTINGS"
         title="Site Settings & Public Content"
-        description="Manage global company settings, disclaimers, SEO metadata, hero/about copy, FAQs, portfolio, and testimonials."
+        description="Manage global company settings, disclaimers, SEO metadata, hero/about copy, founding partners, FAQs, portfolio, and testimonials."
         actions={
           <Button variant="secondary" size="sm" onClick={loadAll} disabled={refreshing}>
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
@@ -901,297 +1134,562 @@ export function AdminSettingsPage() {
         }
       />
 
-      <div className="mb-6 flex flex-wrap gap-2 border-b border-surface-border pb-3 dark:border-white/10">
-        {[
-          { key: 'settings', label: 'Company, SEO & Disclaimers', icon: SlidersHorizontal },
-          { key: 'content', label: 'Hero, About & Social', icon: Globe },
-          { key: 'collections', label: `FAQs, Portfolio & Testimonials (${faqs.length + portfolio.length + testimonials.length})`, icon: FileText },
-        ].map((t) => {
+      <div
+        role="tablist"
+        aria-label="Site settings and public content sections"
+        className="flex flex-nowrap items-center gap-1 overflow-x-auto scrollbar-none border-b border-surface-border dark:border-white/10"
+      >
+        {cmsTabs.map((t, idx) => {
           const Icon = t.icon;
+          const isSelected = tab === t.key;
           return (
             <button
               key={t.key}
+              ref={(el) => {
+                tabRefs.current[t.key] = el;
+              }}
+              id={`${baseId}-tab-${t.key}`}
               type="button"
-              onClick={() => setTab(t.key)}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                tab === t.key
-                  ? 'bg-brand-navy text-white dark:bg-brand-cyan dark:text-obsidian-950'
-                  : 'bg-white border border-surface-border text-slate-600 hover:bg-surface-muted dark:bg-obsidian-900 dark:border-white/10 dark:text-slate-300'
+              role="tab"
+              aria-selected={isSelected}
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => selectTab(t.key)}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+              className={`relative flex-none inline-flex items-center gap-2 whitespace-nowrap px-4 py-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60 after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] ${
+                isSelected
+                  ? 'text-brand-navy dark:text-brand-sky after:border-brand-navy dark:after:border-brand-cyan'
+                  : 'text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white after:border-transparent'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" /> {t.label}
+              <Icon className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-brand-cyan' : ''}`} />
+              <span>{t.label}</span>
             </button>
           );
         })}
       </div>
 
       {tab === 'settings' && (
-        <Card className="p-6">
-          <form onSubmit={handleSaveSettings} className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Input label="Company Name" value={settings.companyName} onChange={(e) => setSettings({ ...settings, companyName: e.target.value })} />
-              <Input label="Tagline" value={settings.tagline} onChange={(e) => setSettings({ ...settings, tagline: e.target.value })} />
-              <Input label="Founder Name" value={settings.founderName} onChange={(e) => setSettings({ ...settings, founderName: e.target.value })} />
-              <Input label="Operating Region" value={settings.operatingRegion} onChange={(e) => setSettings({ ...settings, operatingRegion: e.target.value })} />
-              <Input label="Profile Status" value={settings.profileStatus} onChange={(e) => setSettings({ ...settings, profileStatus: e.target.value })} />
-              <Input label="Canonical Base URL" value={settings.canonicalBaseUrl} onChange={(e) => setSettings({ ...settings, canonicalBaseUrl: e.target.value })} />
+        <div role="tabpanel" aria-labelledby={`${baseId}-tab-settings`} tabIndex={0}>
+          <form onSubmit={handleSaveSettings} className="space-y-6">
+            <Card className="p-6 space-y-5">
+              <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
+                <div>
+                  <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">Brand Identity &amp; Leadership</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Core company metadata displayed across public headers, footers, and workspace pages.</p>
+                </div>
+                <Building2 className="h-4 w-4 text-brand-cyan shrink-0" />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Input label="Company Name *" required value={settings.companyName} onChange={(e) => setSettings({ ...settings, companyName: e.target.value })} />
+                <Input label="Tagline *" required value={settings.tagline} onChange={(e) => setSettings({ ...settings, tagline: e.target.value })} />
+                <Input label="Primary Leadership Contact *" required value={settings.founderName} onChange={(e) => setSettings({ ...settings, founderName: e.target.value })} />
+                <Input label="Profile Status *" required value={settings.profileStatus} onChange={(e) => setSettings({ ...settings, profileStatus: e.target.value })} />
+                <div className="sm:col-span-2">
+                  <Input label="Partner Model Note" value={settings.partnerStatusNote} onChange={(e) => setSettings({ ...settings, partnerStatusNote: e.target.value })} />
+                </div>
+              </div>
+            </Card>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Card className="p-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
+                  <div>
+                    <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">Public Contact &amp; Availability</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Direct contact endpoints and inquiry intake mode.</p>
+                  </div>
+                  <Mail className="h-4 w-4 text-brand-cyan shrink-0" />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Input label="Public Contact Email" type="email" value={settings.contactEmail} onChange={(e) => setSettings({ ...settings, contactEmail: e.target.value })} />
+                  <PhoneInput label="Public Contact Phone" value={settings.contactPhone} onChange={(e) => setSettings({ ...settings, contactPhone: e.target.value })} />
+                </div>
+                <label className="flex items-start gap-2.5 rounded-xl border border-surface-border bg-surface-canvas/70 p-3.5 text-xs text-slate-700 dark:border-white/10 dark:bg-obsidian-950/70 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={Boolean(settings.inquiryOnlyMode)}
+                    onChange={(e) => setSettings({ ...settings, inquiryOnlyMode: e.target.checked })}
+                  />
+                  <span>
+                    <strong className="block font-semibold text-obsidian-900 dark:text-white">Inquiry-only public mode</strong>
+                    <span className="text-slate-500 dark:text-slate-400">Routes public visitors through structured consultation intake before workspace onboarding.</span>
+                  </span>
+                </label>
+              </Card>
+
+              <Card className="p-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
+                  <div>
+                    <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">SEO &amp; Search Metadata</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Canonical domain and search snippet defaults.</p>
+                  </div>
+                  <Globe className="h-4 w-4 text-brand-cyan shrink-0" />
+                </div>
+                <Input label="SEO Site Title" value={settings.siteTitle} onChange={(e) => setSettings({ ...settings, siteTitle: e.target.value })} />
+                <Input label="Canonical Base URL" placeholder="https://example.com" value={settings.canonicalBaseUrl} onChange={(e) => setSettings({ ...settings, canonicalBaseUrl: e.target.value })} />
+                <div>
+                  <Textarea label="SEO Meta Description" rows={3} value={settings.metaDescription} onChange={(e) => setSettings({ ...settings, metaDescription: e.target.value })} />
+                  <p className="mt-1 text-right font-mono text-[10px] text-slate-400">
+                    {settings.metaDescription.length} chars {settings.metaDescription.length > 160 ? '(recommended ≤ 160)' : ''}
+                  </p>
+                </div>
+              </Card>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Input label="Public Contact Email" type="email" value={settings.contactEmail} onChange={(e) => setSettings({ ...settings, contactEmail: e.target.value })} />
-              <PhoneInput label="Public Contact Phone" value={settings.contactPhone} onChange={(e) => setSettings({ ...settings, contactPhone: e.target.value })} />
-              <Input label="Office Address" value={settings.officeAddress} onChange={(e) => setSettings({ ...settings, officeAddress: e.target.value })} />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="SEO Site Title" value={settings.siteTitle} onChange={(e) => setSettings({ ...settings, siteTitle: e.target.value })} />
-              <Input label="Partner Model Note" value={settings.partnerStatusNote} onChange={(e) => setSettings({ ...settings, partnerStatusNote: e.target.value })} />
-            </div>
-
-            <Textarea label="SEO Meta Description" rows={2} value={settings.metaDescription} onChange={(e) => setSettings({ ...settings, metaDescription: e.target.value })} />
-
-            <div className="grid gap-4 sm:grid-cols-2 border-t border-surface-border pt-4 dark:border-white/10">
-              <Textarea label="General Disclaimer" rows={2} value={settings.disclaimerGeneral} onChange={(e) => setSettings({ ...settings, disclaimerGeneral: e.target.value })} />
-              <Textarea label="HR Disclaimer" rows={2} value={settings.disclaimerHr} onChange={(e) => setSettings({ ...settings, disclaimerHr: e.target.value })} />
-              <Textarea label="Marketing Disclaimer" rows={2} value={settings.disclaimerMarketing} onChange={(e) => setSettings({ ...settings, disclaimerMarketing: e.target.value })} />
-              <Textarea label="E-Commerce Disclaimer" rows={2} value={settings.disclaimerEcommerce} onChange={(e) => setSettings({ ...settings, disclaimerEcommerce: e.target.value })} />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={Boolean(settings.inquiryOnlyMode)}
-                  onChange={(e) => setSettings({ ...settings, inquiryOnlyMode: e.target.checked })}
-                />
-                Inquiry-only public mode (pre-launch stage)
-              </label>
-              <Button type="submit" variant="primary" loading={savingSettings}>Save Global Settings</Button>
-            </div>
+            <Card className="p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
+                <div>
+                  <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">Service Vertical Disclaimers</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Transparent scope and compliance notices shown on public and client pages.</p>
+                </div>
+                <Shield className="h-4 w-4 text-brand-cyan shrink-0" />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Textarea label="General Disclaimer" rows={2} value={settings.disclaimerGeneral} onChange={(e) => setSettings({ ...settings, disclaimerGeneral: e.target.value })} />
+                <Textarea label="HR Disclaimer" rows={2} value={settings.disclaimerHr} onChange={(e) => setSettings({ ...settings, disclaimerHr: e.target.value })} />
+                <Textarea label="Marketing Disclaimer" rows={2} value={settings.disclaimerMarketing} onChange={(e) => setSettings({ ...settings, disclaimerMarketing: e.target.value })} />
+                <Textarea label="E-Commerce Disclaimer" rows={2} value={settings.disclaimerEcommerce} onChange={(e) => setSettings({ ...settings, disclaimerEcommerce: e.target.value })} />
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-surface-border pt-4 dark:border-white/10">
+                <Button type="submit" variant="primary" loading={savingSettings}>
+                  <CheckCircle2 className="h-4 w-4" /> Save Global Settings
+                </Button>
+              </div>
+            </Card>
           </form>
-        </Card>
+        </div>
       )}
 
       {tab === 'content' && (
-        <form onSubmit={handleSaveCms} className="grid gap-6 lg:grid-cols-2">
-          <Card className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">Hero &amp; Social Channels</h2>
-              <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold dark:border-white/15 dark:text-white">
-                <Upload className="inline h-3.5 w-3.5 mr-1" /> Hero Banner
-                <input type="file" className="hidden" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handleMediaUpload(f, 'hero'); }} />
-              </label>
-            </div>
-            {isRenderableMedia(content.bannerAsset) && (
-              <img src={content.bannerAsset.url} alt="Hero banner" className="h-28 w-full rounded-lg object-cover border border-surface-border" />
-            )}
-            <Input label="Hero Headline" value={content.headline} onChange={(e) => setContent({ ...content, headline: e.target.value })} />
-            <Textarea label="Hero Subheadline" value={content.subheadline} onChange={(e) => setContent({ ...content, subheadline: e.target.value })} />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Input label="Primary CTA Text" value={content.ctaText} onChange={(e) => setContent({ ...content, ctaText: e.target.value })} />
-              <Input label="Primary CTA Link" value={content.ctaLink} onChange={(e) => setContent({ ...content, ctaLink: e.target.value })} />
-            </div>
-            <Input label="Announcement Eyebrow" value={content.announcementBanner} onChange={(e) => setContent({ ...content, announcementBanner: e.target.value })} />
-            <div className="border-t border-surface-border pt-3 dark:border-white/10 grid gap-3 sm:grid-cols-2">
-              <Input label="LinkedIn URL" value={socialLinks.linkedin} onChange={(e) => setSocialLinks({ ...socialLinks, linkedin: e.target.value })} />
-              <Input label="Instagram URL" value={socialLinks.instagram} onChange={(e) => setSocialLinks({ ...socialLinks, instagram: e.target.value })} />
-            </div>
-            <Button type="submit" variant="primary" loading={savingCms}>Save Hero &amp; About Content</Button>
-          </Card>
+        <div role="tabpanel" aria-labelledby={`${baseId}-tab-content`} tabIndex={0}>
+          <form onSubmit={handleSaveCms} className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Card className="p-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
+                  <div>
+                    <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">Hero &amp; Social Channels</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Primary landing banner copy, CTA button, and social links.</p>
+                  </div>
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-surface-canvas px-3 py-1.5 text-xs font-semibold hover:bg-surface-muted transition dark:border-white/15 dark:bg-obsidian-800 dark:text-white">
+                    <Upload className="h-3.5 w-3.5 text-brand-cyan" /> Hero Banner
+                    <input type="file" className="hidden" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handleMediaUpload(f, 'hero'); }} />
+                  </label>
+                </div>
+                {isRenderableMedia(content.bannerAsset) ? (
+                  <img src={content.bannerAsset.url} alt="Hero banner" className="h-32 w-full rounded-xl object-cover border border-surface-border dark:border-white/10" />
+                ) : (
+                  <div className="flex h-24 items-center justify-center rounded-xl border border-dashed border-surface-border bg-surface-canvas/60 text-xs text-slate-400 dark:border-white/10 dark:bg-obsidian-950/50">
+                    <Image className="mr-2 h-4 w-4" /> Hero background video active (optional fallback banner image)
+                  </div>
+                )}
+                <Input label="Hero Headline" value={content.headline} onChange={(e) => setContent({ ...content, headline: e.target.value })} />
+                <Textarea label="Hero Subheadline" rows={3} value={content.subheadline} onChange={(e) => setContent({ ...content, subheadline: e.target.value })} />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input label="Primary CTA Text" value={content.ctaText} onChange={(e) => setContent({ ...content, ctaText: e.target.value })} />
+                  <Input label="Primary CTA Link" value={content.ctaLink} onChange={(e) => setContent({ ...content, ctaLink: e.target.value })} />
+                </div>
+                <Input label="Announcement Eyebrow" value={content.announcementBanner} onChange={(e) => setContent({ ...content, announcementBanner: e.target.value })} />
+                <div className="border-t border-surface-border pt-4 dark:border-white/10 space-y-3">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Official Social Links</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Input label="LinkedIn URL" value={socialLinks.linkedin} onChange={(e) => setSocialLinks({ ...socialLinks, linkedin: e.target.value })} />
+                    <Input label="Instagram URL" value={socialLinks.instagram} onChange={(e) => setSocialLinks({ ...socialLinks, instagram: e.target.value })} />
+                    <Input label="Facebook URL" value={socialLinks.facebook} onChange={(e) => setSocialLinks({ ...socialLinks, facebook: e.target.value })} />
+                    <Input label="X (Twitter) URL" value={socialLinks.x} onChange={(e) => setSocialLinks({ ...socialLinks, x: e.target.value })} />
+                    <div className="sm:col-span-2">
+                      <Input label="YouTube URL" value={socialLinks.youtube} onChange={(e) => setSocialLinks({ ...socialLinks, youtube: e.target.value })} />
+                    </div>
+                  </div>
+                </div>
+              </Card>
 
-          <Card className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">About, Vision &amp; Mission</h2>
-              <label className="cursor-pointer rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold dark:border-white/15 dark:text-white">
-                <Upload className="inline h-3.5 w-3.5 mr-1" /> About Image
-                <input type="file" className="hidden" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handleMediaUpload(f, 'about'); }} />
-              </label>
+              <Card className="p-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
+                  <div>
+                    <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">About, Vision &amp; Mission</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Corporate narrative displayed on About &amp; Workspace Overview.</p>
+                  </div>
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-surface-canvas px-3 py-1.5 text-xs font-semibold hover:bg-surface-muted transition dark:border-white/15 dark:bg-obsidian-800 dark:text-white">
+                    <Upload className="h-3.5 w-3.5 text-brand-cyan" /> About Image
+                    <input type="file" className="hidden" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handleMediaUpload(f, 'about'); }} />
+                  </label>
+                </div>
+                {isRenderableMedia(aboutCms.imageAsset) ? (
+                  <img src={aboutCms.imageAsset.url} alt="About section" className="h-32 w-full rounded-xl object-cover border border-surface-border dark:border-white/10" />
+                ) : (
+                  <div className="flex h-20 items-center justify-center rounded-xl border border-dashed border-surface-border bg-surface-canvas/60 text-xs text-slate-400 dark:border-white/10 dark:bg-obsidian-950/50">
+                    <Image className="mr-2 h-4 w-4" /> No About section image uploaded
+                  </div>
+                )}
+                <Textarea label="Purpose" rows={2} value={aboutCms.purpose} onChange={(e) => setAboutCms({ ...aboutCms, purpose: e.target.value })} />
+                <Textarea label="Approach" rows={2} value={aboutCms.approach} onChange={(e) => setAboutCms({ ...aboutCms, approach: e.target.value })} />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Textarea label="Vision" rows={3} value={aboutCms.vision} onChange={(e) => setAboutCms({ ...aboutCms, vision: e.target.value })} />
+                  <Textarea label="Mission" rows={3} value={aboutCms.mission} onChange={(e) => setAboutCms({ ...aboutCms, mission: e.target.value })} />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-medium text-obsidian-700 dark:text-slate-300">Strategic Objectives (one per line)</span>
+                    <span className="font-mono text-[10px] text-slate-400">{objectiveLinesCount} items</span>
+                  </div>
+                  <Textarea rows={4} value={aboutCms.objectivesText} onChange={(e) => setAboutCms({ ...aboutCms, objectivesText: e.target.value })} />
+                </div>
+              </Card>
             </div>
-            {isRenderableMedia(aboutCms.imageAsset) && (
-              <img src={aboutCms.imageAsset.url} alt="About section" className="h-28 w-full rounded-lg object-cover border border-surface-border" />
-            )}
-            <Textarea label="Purpose" rows={2} value={aboutCms.purpose} onChange={(e) => setAboutCms({ ...aboutCms, purpose: e.target.value })} />
-            <Textarea label="Approach" rows={2} value={aboutCms.approach} onChange={(e) => setAboutCms({ ...aboutCms, approach: e.target.value })} />
-            <Textarea label="Vision" rows={2} value={aboutCms.vision} onChange={(e) => setAboutCms({ ...aboutCms, vision: e.target.value })} />
-            <Textarea label="Mission" rows={2} value={aboutCms.mission} onChange={(e) => setAboutCms({ ...aboutCms, mission: e.target.value })} />
-            <Textarea label="Strategic Objectives (one per line)" rows={4} value={aboutCms.objectivesText} onChange={(e) => setAboutCms({ ...aboutCms, objectivesText: e.target.value })} />
+            <div className="flex justify-end">
+              <Button type="submit" variant="primary" loading={savingCms}>
+                <CheckCircle2 className="h-4 w-4" /> Save Hero, About &amp; Social Content
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {tab === 'partners' && (
+        <div role="tabpanel" aria-labelledby={`${baseId}-tab-partners`} tabIndex={0}>
+          <Card className="p-6">
+            <form onSubmit={handleSaveFoundingPartners} className="space-y-6">
+              <div className="flex flex-col gap-3 border-b border-surface-border pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">
+                      Our Founding Partners (4 Core Members)
+                    </h2>
+                    <CodeBadge code={`${configuredPartnersCount} / 4 CONFIGURED`} />
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Upload portrait photos and update real names and designations for the four founding partner slots shown on About &amp; Workspace Overview.
+                  </p>
+                </div>
+                <Button type="submit" variant="primary" size="sm" loading={savingPartners}>
+                  <CheckCircle2 className="h-4 w-4" /> Save Founding Partners
+                </Button>
+              </div>
+
+              <div className="rounded-xl border border-amber-300/70 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200 flex items-start gap-2.5">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+                <div>
+                  <p className="font-semibold">This feature is currently unavailable.</p>
+                  <p className="mt-0.5 opacity-90">
+                    The backend CMS endpoints do not yet support persisting Founding Partners profiles or partner portrait uploads. Attempting to save or upload will notify that this feature is unavailable.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                {foundingPartners.map((partner, idx) => {
+                  const isConfigured = Boolean(partner.name?.trim() && partner.designation?.trim());
+                  return (
+                    <div
+                      key={partner.id}
+                      className="rounded-xl border border-surface-border bg-surface-canvas/60 p-4 space-y-4 dark:border-white/10 dark:bg-obsidian-950/60"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex h-6 items-center rounded-md bg-brand-cyan/10 px-2 font-mono text-[11px] font-bold text-brand-azure dark:text-brand-sky">
+                            PARTNER {partner.slotLabel}
+                          </span>
+                          <span className={`text-[11px] font-medium ${isConfigured ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
+                            {isConfigured ? 'Configured' : 'Placeholder'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white px-2.5 py-1 text-xs font-semibold text-obsidian-900 hover:bg-surface-muted transition dark:border-white/15 dark:bg-obsidian-900 dark:text-white">
+                            {uploadingPartnerId === partner.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Upload className="h-3.5 w-3.5 text-brand-cyan" />
+                            )}
+                            {partner.photoUrl ? 'Replace Photo' : 'Upload Photo'}
+                            <input
+                              type="file"
+                              className="hidden"
+                              accept="image/jpeg,image/png,image/webp,image/gif"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                handlePartnerPhotoUpload(partner.id, f);
+                              }}
+                            />
+                          </label>
+                          {partner.photoUrl && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFoundingPartners((prev) =>
+                                  prev.map((p) => (p.id === partner.id ? { ...p, photoUrl: null } : p))
+                                )
+                              }
+                              className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10 transition"
+                              aria-label={`Remove photo for partner ${partner.slotLabel}`}
+                              title="Remove photo"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-4">
+                        {partner.photoUrl && isSafeHttpUrl(partner.photoUrl) ? (
+                          <img
+                            src={partner.photoUrl}
+                            alt={partner.name || `Partner ${partner.slotLabel}`}
+                            className="h-24 w-24 shrink-0 rounded-xl object-cover object-top border border-surface-border dark:border-white/10"
+                          />
+                        ) : (
+                          <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-surface-border bg-white/80 text-slate-400 dark:border-white/15 dark:bg-obsidian-900">
+                            <Users className="h-6 w-6 opacity-60" />
+                            <span className="mt-1 font-mono text-[9px] uppercase">No Photo</span>
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0 space-y-3">
+                          <Input
+                            label="Full Name"
+                            placeholder="Enter partner full name"
+                            value={partner.name}
+                            onChange={(e) =>
+                              setFoundingPartners((prev) =>
+                                prev.map((p, i) => (i === idx ? { ...p, name: e.target.value } : p))
+                              )
+                            }
+                          />
+                          <Input
+                            label="Designation"
+                            placeholder="Enter actual designation"
+                            value={partner.designation}
+                            onChange={(e) =>
+                              setFoundingPartners((prev) =>
+                                prev.map((p, i) => (i === idx ? { ...p, designation: e.target.value } : p))
+                              )
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </form>
           </Card>
-        </form>
+        </div>
       )}
 
       {tab === 'collections' && (
-        <div className="space-y-6">
+        <div role="tabpanel" aria-labelledby={`${baseId}-tab-collections`} tabIndex={0} className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="p-5 space-y-3">
-              <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">Add FAQ ({faqs.length})</h3>
-              <Input label="Question *" value={newFaq.question} onChange={(e) => setNewFaq({ ...newFaq, question: e.target.value })} />
-              <Textarea label="Answer *" rows={2} value={newFaq.answer} onChange={(e) => setNewFaq({ ...newFaq, answer: e.target.value })} />
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={async () => {
-                  const q = newFaq.question.trim();
-                  const a = newFaq.answer.trim();
-                  if (q.length < 3 || a.length < 3) {
-                    toast.error('Invalid FAQ', 'Question and answer must be at least 3 characters.');
-                    return;
-                  }
-                  const ok = await persistCmsArrays(
-                    { faqs: [...faqs, { ...newFaq, question: q, answer: a, displayOrder: faqs.length }] },
-                    'FAQ added'
-                  );
-                  if (ok) {
-                    setNewFaq({ question: '', answer: '', category: 'general', isPublished: true });
-                  }
-                }}
-              >
-                <Plus className="h-3.5 w-3.5" /> Add FAQ
-              </Button>
-              <div className="space-y-2 pt-2 max-h-48 overflow-y-auto">
-                {faqs.map((f, idx) => (
-                  <div key={f._id || idx} className="flex items-start justify-between gap-2 rounded-lg border border-surface-border p-2.5 text-xs dark:border-white/10">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-obsidian-900 dark:text-white truncate">{f.question}</p>
-                      <p className="text-slate-500 line-clamp-1">{f.answer}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => persistCmsArrays({ faqs: faqs.filter((_, i) => i !== idx) }, 'FAQ removed')}
-                      className="text-rose-500 hover:opacity-80 shrink-0"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+            <Card className="p-5 flex flex-col justify-between space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
+                  <div className="flex items-center gap-2">
+                    <HelpCircle className="h-4 w-4 text-brand-cyan" />
+                    <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">FAQs</h3>
                   </div>
-                ))}
+                  <CodeBadge code={`${faqs.length}`} />
+                </div>
+                <Input label="Question *" value={newFaq.question} onChange={(e) => setNewFaq({ ...newFaq, question: e.target.value })} />
+                <Textarea label="Answer *" rows={2} value={newFaq.answer} onChange={(e) => setNewFaq({ ...newFaq, answer: e.target.value })} />
+                <Button
+                  size="sm"
+                  variant="primary"
+                  className="w-full"
+                  onClick={async () => {
+                    const q = newFaq.question.trim();
+                    const a = newFaq.answer.trim();
+                    if (q.length < 3 || a.length < 3) {
+                      toast.error('Invalid FAQ', 'Question and answer must be at least 3 characters.');
+                      return;
+                    }
+                    const ok = await persistCmsArrays(
+                      { faqs: [...faqs, { ...newFaq, question: q, answer: a, displayOrder: faqs.length }] },
+                      'FAQ added'
+                    );
+                    if (ok) {
+                      setNewFaq({ question: '', answer: '', category: 'general', isPublished: true });
+                    }
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add FAQ
+                </Button>
               </div>
-            </Card>
-
-            <Card className="p-5 space-y-3">
-              <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">Portfolio Highlights ({portfolio.length})</h3>
-              <Input label="Title *" value={newPortfolio.title} onChange={(e) => setNewPortfolio({ ...newPortfolio, title: e.target.value })} />
-              <div className="grid grid-cols-2 gap-2">
-                <Select label="Vertical" value={newPortfolio.vertical} onChange={(e) => setNewPortfolio({ ...newPortfolio, vertical: e.target.value })}>
-                  {Object.values(VERTICALS).map((v) => <option key={v.key} value={v.key}>{v.shortLabel}</option>)}
-                </Select>
-                <Select label="Segment" value={newPortfolio.clientSegment} onChange={(e) => setNewPortfolio({ ...newPortfolio, clientSegment: e.target.value })}>
-                  {SEGMENTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </Select>
-              </div>
-              <Textarea label="Summary *" rows={2} value={newPortfolio.summary} onChange={(e) => setNewPortfolio({ ...newPortfolio, summary: e.target.value })} />
-              <Input label="Outcomes (comma-separated)" value={newPortfolio.outcomesText} onChange={(e) => setNewPortfolio({ ...newPortfolio, outcomesText: e.target.value })} />
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={async () => {
-                  const title = newPortfolio.title.trim();
-                  const summary = newPortfolio.summary.trim();
-                  if (title.length < 2 || summary.length < 5) {
-                    toast.error('Invalid case study', 'Title (min 2) and summary (min 5) are required.');
-                    return;
-                  }
-                  const entry = {
-                    title,
-                    vertical: newPortfolio.vertical,
-                    clientSegment: newPortfolio.clientSegment,
-                    summary,
-                    outcomes: newPortfolio.outcomesText.split(',').map((s) => s.trim()).filter(Boolean),
-                    isPublished: true,
-                  };
-                  const ok = await persistCmsArrays({ portfolio: [...portfolio, entry] }, 'Portfolio item added');
-                  if (ok) {
-                    setNewPortfolio({ title: '', vertical: 'it', clientSegment: 'startup_sme', summary: '', outcomesText: '', isPublished: true });
-                  }
-                }}
-              >
-                <Plus className="h-3.5 w-3.5" /> Add Case Study
-              </Button>
-              <div className="space-y-2 pt-2 max-h-48 overflow-y-auto">
-                {portfolio.map((p, idx) => (
-                  <div key={p._id || idx} className="flex items-center justify-between gap-2 rounded-lg border border-surface-border p-2.5 text-xs dark:border-white/10">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-obsidian-900 dark:text-white truncate">{p.title}</p>
-                      <p className="text-[11px] text-slate-400">{p.isPublished ? 'Published' : 'Draft'}</p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {p._id && (
-                        <label className="cursor-pointer rounded border border-surface-border px-2 py-0.5 text-[11px] dark:border-white/15">
-                          Img
-                          <input type="file" className="hidden" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handleMediaUpload(f, 'portfolio', p._id, 'thumbnail'); }} />
-                        </label>
-                      )}
+              <div className="space-y-2 pt-2 border-t border-surface-border dark:border-white/10 max-h-56 overflow-y-auto">
+                {faqs.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-slate-400">No FAQs published yet.</p>
+                ) : (
+                  faqs.map((f, idx) => (
+                    <div key={f._id || idx} className="flex items-start justify-between gap-2 rounded-xl border border-surface-border bg-surface-canvas/50 p-2.5 text-xs dark:border-white/10 dark:bg-obsidian-950/60">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-obsidian-900 dark:text-white truncate">{f.question}</p>
+                        <p className="text-slate-500 line-clamp-1">{f.answer}</p>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => persistCmsArrays({ portfolio: portfolio.filter((_, i) => i !== idx) }, 'Portfolio item removed')}
-                        className="text-rose-500 hover:opacity-80"
+                        onClick={() => persistCmsArrays({ faqs: faqs.filter((_, i) => i !== idx) }, 'FAQ removed')}
+                        className="rounded p-1 text-rose-500 hover:bg-rose-500/10 shrink-0"
+                        aria-label={`Remove FAQ ${f.question}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </Card>
 
-            <Card className="p-5 space-y-3">
-              <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">Testimonials ({testimonials.length})</h3>
-              <Input label="Author Name *" value={newTestimonial.authorName} onChange={(e) => setNewTestimonial({ ...newTestimonial, authorName: e.target.value })} />
-              <Input label="Role / Company" value={newTestimonial.roleOrCompany} onChange={(e) => setNewTestimonial({ ...newTestimonial, roleOrCompany: e.target.value })} />
-              <Textarea label="Quote *" rows={2} value={newTestimonial.quote} onChange={(e) => setNewTestimonial({ ...newTestimonial, quote: e.target.value })} />
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={async () => {
-                  const authorName = newTestimonial.authorName.trim();
-                  const quote = newTestimonial.quote.trim();
-                  if (authorName.length < 2 || quote.length < 5) {
-                    toast.error('Invalid testimonial', 'Author name (min 2) and quote (min 5) are required.');
-                    return;
-                  }
-                  const ok = await persistCmsArrays(
-                    {
-                      testimonials: [
-                        ...testimonials,
-                        {
-                          ...newTestimonial,
-                          authorName,
-                          roleOrCompany: newTestimonial.roleOrCompany.trim(),
-                          quote,
-                        },
-                      ],
-                    },
-                    'Testimonial added'
-                  );
-                  if (ok) {
-                    setNewTestimonial({ authorName: '', roleOrCompany: '', quote: '', rating: 5, isPublished: true });
-                  }
-                }}
-              >
-                <Plus className="h-3.5 w-3.5" /> Add Testimonial
-              </Button>
-              <div className="space-y-2 pt-2 max-h-48 overflow-y-auto">
-                {testimonials.map((t, idx) => (
-                  <div key={t._id || idx} className="flex items-center justify-between gap-2 rounded-lg border border-surface-border p-2.5 text-xs dark:border-white/10">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-obsidian-900 dark:text-white truncate">{t.authorName}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{t.roleOrCompany || t.quote}</p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {t._id && (
-                        <label className="cursor-pointer rounded border border-surface-border px-2 py-0.5 text-[11px] dark:border-white/15">
-                          Avatar
-                          <input type="file" className="hidden" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handleMediaUpload(f, 'testimonial', t._id, 'replace'); }} />
-                        </label>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => persistCmsArrays({ testimonials: testimonials.filter((_, i) => i !== idx) }, 'Testimonial removed')}
-                        className="text-rose-500 hover:opacity-80"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+            <Card className="p-5 flex flex-col justify-between space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
+                  <div className="flex items-center gap-2">
+                    <Briefcase className="h-4 w-4 text-brand-cyan" />
+                    <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">Portfolio Highlights</h3>
                   </div>
-                ))}
+                  <CodeBadge code={`${portfolio.length}`} />
+                </div>
+                <Input label="Title *" value={newPortfolio.title} onChange={(e) => setNewPortfolio({ ...newPortfolio, title: e.target.value })} />
+                <div className="grid grid-cols-2 gap-2">
+                  <Select label="Vertical" value={newPortfolio.vertical} onChange={(e) => setNewPortfolio({ ...newPortfolio, vertical: e.target.value })}>
+                    {Object.values(VERTICALS).map((v) => <option key={v.key} value={v.key}>{v.shortLabel}</option>)}
+                  </Select>
+                  <Select label="Segment" value={newPortfolio.clientSegment} onChange={(e) => setNewPortfolio({ ...newPortfolio, clientSegment: e.target.value })}>
+                    {SEGMENTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                  </Select>
+                </div>
+                <Textarea label="Summary *" rows={2} value={newPortfolio.summary} onChange={(e) => setNewPortfolio({ ...newPortfolio, summary: e.target.value })} />
+                <Input label="Outcomes (comma-separated)" value={newPortfolio.outcomesText} onChange={(e) => setNewPortfolio({ ...newPortfolio, outcomesText: e.target.value })} />
+                <Button
+                  size="sm"
+                  variant="primary"
+                  className="w-full"
+                  onClick={async () => {
+                    const title = newPortfolio.title.trim();
+                    const summary = newPortfolio.summary.trim();
+                    if (title.length < 2 || summary.length < 5) {
+                      toast.error('Invalid case study', 'Title (min 2) and summary (min 5) are required.');
+                      return;
+                    }
+                    const entry = {
+                      title,
+                      vertical: newPortfolio.vertical,
+                      clientSegment: newPortfolio.clientSegment,
+                      summary,
+                      outcomes: newPortfolio.outcomesText.split(',').map((s) => s.trim()).filter(Boolean),
+                      isPublished: true,
+                    };
+                    const ok = await persistCmsArrays({ portfolio: [...portfolio, entry] }, 'Portfolio item added');
+                    if (ok) {
+                      setNewPortfolio({ title: '', vertical: 'it', clientSegment: 'startup_sme', summary: '', outcomesText: '', isPublished: true });
+                    }
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Case Study
+                </Button>
+              </div>
+              <div className="space-y-2 pt-2 border-t border-surface-border dark:border-white/10 max-h-56 overflow-y-auto">
+                {portfolio.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-slate-400">No case studies added yet.</p>
+                ) : (
+                  portfolio.map((p, idx) => (
+                    <div key={p._id || idx} className="flex items-center justify-between gap-2 rounded-xl border border-surface-border bg-surface-canvas/50 p-2.5 text-xs dark:border-white/10 dark:bg-obsidian-950/60">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-obsidian-900 dark:text-white truncate">{p.title}</p>
+                        <p className="text-[11px] text-slate-400">{p.isPublished ? 'Published' : 'Draft'}</p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {p._id && (
+                          <label className="cursor-pointer rounded-lg border border-surface-border bg-white px-2 py-0.5 text-[11px] font-medium hover:bg-surface-muted dark:border-white/15 dark:bg-obsidian-900">
+                            Img
+                            <input type="file" className="hidden" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handleMediaUpload(f, 'portfolio', p._id, 'thumbnail'); }} />
+                          </label>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => persistCmsArrays({ portfolio: portfolio.filter((_, i) => i !== idx) }, 'Portfolio item removed')}
+                          className="rounded p-1 text-rose-500 hover:bg-rose-500/10"
+                          aria-label={`Remove portfolio item ${p.title}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </Card>
+
+            <Card className="p-5 flex flex-col justify-between space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
+                  <div className="flex items-center gap-2">
+                    <Quote className="h-4 w-4 text-brand-cyan" />
+                    <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">Testimonials</h3>
+                  </div>
+                  <CodeBadge code={`${testimonials.length}`} />
+                </div>
+                <Input label="Author Name *" value={newTestimonial.authorName} onChange={(e) => setNewTestimonial({ ...newTestimonial, authorName: e.target.value })} />
+                <Input label="Role / Company" value={newTestimonial.roleOrCompany} onChange={(e) => setNewTestimonial({ ...newTestimonial, roleOrCompany: e.target.value })} />
+                <Textarea label="Quote *" rows={2} value={newTestimonial.quote} onChange={(e) => setNewTestimonial({ ...newTestimonial, quote: e.target.value })} />
+                <Button
+                  size="sm"
+                  variant="primary"
+                  className="w-full"
+                  onClick={async () => {
+                    const authorName = newTestimonial.authorName.trim();
+                    const quote = newTestimonial.quote.trim();
+                    if (authorName.length < 2 || quote.length < 5) {
+                      toast.error('Invalid testimonial', 'Author name (min 2) and quote (min 5) are required.');
+                      return;
+                    }
+                    const ok = await persistCmsArrays(
+                      {
+                        testimonials: [
+                          ...testimonials,
+                          {
+                            ...newTestimonial,
+                            authorName,
+                            roleOrCompany: newTestimonial.roleOrCompany.trim(),
+                            quote,
+                          },
+                        ],
+                      },
+                      'Testimonial added'
+                    );
+                    if (ok) {
+                      setNewTestimonial({ authorName: '', roleOrCompany: '', quote: '', rating: 5, isPublished: true });
+                    }
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Testimonial
+                </Button>
+              </div>
+              <div className="space-y-2 pt-2 border-t border-surface-border dark:border-white/10 max-h-56 overflow-y-auto">
+                {testimonials.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-slate-400">No testimonials added yet.</p>
+                ) : (
+                  testimonials.map((t, idx) => (
+                    <div key={t._id || idx} className="flex items-center justify-between gap-2 rounded-xl border border-surface-border bg-surface-canvas/50 p-2.5 text-xs dark:border-white/10 dark:bg-obsidian-950/60">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-obsidian-900 dark:text-white truncate">{t.authorName}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{t.roleOrCompany || t.quote}</p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {t._id && (
+                          <label className="cursor-pointer rounded-lg border border-surface-border bg-white px-2 py-0.5 text-[11px] font-medium hover:bg-surface-muted dark:border-white/15 dark:bg-obsidian-900">
+                            Avatar
+                            <input type="file" className="hidden" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handleMediaUpload(f, 'testimonial', t._id, 'replace'); }} />
+                          </label>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => persistCmsArrays({ testimonials: testimonials.filter((_, i) => i !== idx) }, 'Testimonial removed')}
+                          className="rounded p-1 text-rose-500 hover:bg-rose-500/10"
+                          aria-label={`Remove testimonial by ${t.authorName}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </Card>
           </div>
@@ -1201,12 +1699,26 @@ export function AdminSettingsPage() {
   );
 }
 
+const AUDIT_ENTITY_STYLES = {
+  User: 'bg-sky-500/10 text-sky-600 border-sky-500/20 dark:text-sky-300',
+  Client: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-300',
+  Inquiry: 'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-300',
+  Proposal: 'bg-indigo-500/10 text-indigo-600 border-indigo-500/20 dark:text-indigo-300',
+  Project: 'bg-brand-cyan/10 text-brand-azure border-brand-cyan/25 dark:text-brand-sky',
+  Invoice: 'bg-violet-500/10 text-violet-600 border-violet-500/20 dark:text-violet-300',
+  Service: 'bg-teal-500/10 text-teal-600 border-teal-500/20 dark:text-teal-300',
+  SiteSetting: 'bg-rose-500/10 text-rose-600 border-rose-500/20 dark:text-rose-300',
+};
+
+const AUDIT_ENTITIES = ['', 'User', 'Client', 'Inquiry', 'Proposal', 'Project', 'Invoice', 'Service', 'SiteSetting'];
+
 export function AdminAuditLogsPage() {
   const toast = useToast();
   const [logs, setLogs] = useState([]);
   const [meta, setMeta] = useState({ page: 1, totalPages: 1, total: 0, hasNext: false, hasPrev: false });
   const [page, setPage] = useState(1);
   const [entityType, setEntityType] = useState('');
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
   const loadLogs = () => {
@@ -1235,65 +1747,133 @@ export function AdminAuditLogsPage() {
     return () => window.removeEventListener('lch:admin-refresh', onRefresh);
   }, [page, entityType]);
 
+  const trimmedQuery = query.trim().toLowerCase();
+  const visibleLogs = trimmedQuery
+    ? logs.filter((l) =>
+        [l.summary, l.action, l.entityType, l.actor?.name, l.actor?.email, l.actor?.role]
+          .filter(Boolean)
+          .some((field) => String(field).toLowerCase().includes(trimmedQuery))
+      )
+    : logs;
+
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         badge="SECURITY & COMPLIANCE"
         title="Audit Logs"
-        description="Immutable trail of administrative, billing, and delivery actions."
+        description="Immutable trail of administrative, billing, and delivery actions across the platform."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" size="sm" onClick={loadLogs} disabled={loading}>
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </Button>
-            <select
-              value={entityType}
-              onChange={(e) => {
-                setEntityType(e.target.value);
-                setPage(1);
-              }}
-              className="rounded-lg border border-surface-border bg-white px-3 py-1.5 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
-            >
-              <option value="">All Entities</option>
-              <option value="User">User</option>
-              <option value="Client">Client</option>
-              <option value="Inquiry">Inquiry</option>
-              <option value="Proposal">Proposal</option>
-              <option value="Project">Project</option>
-              <option value="Invoice">Invoice</option>
-              <option value="Service">Service</option>
-              <option value="SiteSetting">SiteSetting</option>
-            </select>
           </div>
         }
       />
+
+      <Card className="p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[220px] max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter loaded events by actor, action, or summary…"
+              aria-label="Filter loaded audit events"
+              className="w-full rounded-xl border border-surface-border bg-surface-canvas pl-9 pr-3 py-2 text-sm transition focus:outline-none focus:ring-2 focus:ring-brand-cyan/50 dark:bg-obsidian-950 dark:border-white/15 dark:text-white placeholder:text-slate-400"
+            />
+          </div>
+          <span className="font-mono text-[11px] text-slate-400">
+            Showing {visibleLogs.length} of {meta.total ?? logs.length} events
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {AUDIT_ENTITIES.map((ent) => {
+            const active = entityType === ent;
+            return (
+              <button
+                key={ent || 'all'}
+                type="button"
+                onClick={() => {
+                  setEntityType(ent);
+                  setPage(1);
+                }}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                  active
+                    ? 'bg-brand-navy text-white dark:bg-brand-cyan dark:text-obsidian-950'
+                    : 'border border-surface-border bg-white text-slate-600 hover:bg-surface-muted dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300 dark:hover:bg-white/5'
+                }`}
+              >
+                {ent || 'All Entities'}
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
       {loading ? (
         <Card><TableSkeleton /></Card>
       ) : (
-        <Card className="divide-y divide-surface-border dark:divide-white/10">
-          {logs.length === 0 ? (
-            <p className="p-6 text-xs text-slate-500">No audit logs found.</p>
+        <Card className="overflow-hidden">
+          {visibleLogs.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-12 px-6 text-center">
+              <ShieldAlert className="h-8 w-8 text-slate-300 dark:text-slate-600" />
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No audit logs match your criteria</p>
+              <p className="text-xs text-slate-400">Try clearing the filter or switching entity type.</p>
+            </div>
           ) : (
-            logs.map((l) => (
-              <div key={l._id} className="flex items-start gap-3 p-4">
-                <ShieldAlert className="h-4 w-4 text-brand-cyan mt-0.5 shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-obsidian-900 dark:text-white">
-                      {l.summary || l.action}
-                    </p>
-                    {l.entityType && <CodeBadge code={l.entityType} />}
+            <div className="divide-y divide-surface-border dark:divide-white/10">
+              {visibleLogs.map((l) => {
+                const badgeCls =
+                  AUDIT_ENTITY_STYLES[l.entityType] ||
+                  'bg-slate-100 text-slate-600 border-slate-200 dark:bg-obsidian-800 dark:text-slate-300 dark:border-white/10';
+                return (
+                  <div key={l._id} className="flex items-start gap-3.5 p-4 hover:bg-surface-canvas/70 dark:hover:bg-white/5 transition">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-brand-cyan/25 bg-brand-cyan/10 text-brand-cyan">
+                      <ShieldAlert className="h-4 w-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <p className="text-sm font-semibold text-obsidian-900 dark:text-white">
+                            {l.summary || l.action}
+                          </p>
+                          {l.entityType && (
+                            <span className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${badgeCls}`}>
+                              {l.entityType}
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-400 shrink-0">
+                          {formatDateTime(l.createdAt)}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        {l.actor?.name ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Avatar name={l.actor.name} size="xs" rounded="rounded-md" />
+                            <span className="font-medium text-obsidian-800 dark:text-slate-200">{l.actor.name}</span>
+                            {(l.actor.email || l.actor.role) && (
+                              <span className="font-mono text-[11px] text-slate-400">({l.actor.email || l.actor.role})</span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[11px] text-slate-400">System Event</span>
+                        )}
+                        {l.action && l.summary && (
+                          <CodeBadge code={l.action} />
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <p className="mt-1 font-mono text-[11px] text-slate-400">
-                    {l.actor?.name ? `${l.actor.name} (${l.actor.email || l.actor.role}) • ` : ''}
-                    {formatDateTime(l.createdAt)}
-                  </p>
-                </div>
-              </div>
-            ))
+                );
+              })}
+            </div>
           )}
           {meta.totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border px-5 py-3.5 text-xs text-slate-500 dark:border-white/10">
               <span>Page {meta.page} of {meta.totalPages} ({meta.total} events)</span>
               <div className="flex gap-2">
                 <Button size="sm" variant="secondary" disabled={!meta.hasPrev} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</Button>
@@ -1599,7 +2179,7 @@ export function ProfilePage() {
   const handleChangePassword = async (e) => {
     e.preventDefault();
     if (!isStrongPassword(pwForm.newPassword)) {
-      toast.error('Weak password', 'Use 6+ chars with upper, lower, number, and symbol.');
+      toast.error('Weak password', 'Use 10–128 chars with upper, lower, number, and symbol.');
       return;
     }
     if (pwForm.newPassword !== pwForm.confirmPassword) {
@@ -1764,7 +2344,7 @@ export function ProfilePage() {
             </p>
             <form onSubmit={handleChangePassword} className="space-y-3">
               <Input label="Current Password *" type="password" required value={pwForm.currentPassword} onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })} />
-              <Input label="New Password *" type="password" required minLength={6} value={pwForm.newPassword} onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })} />
+              <Input label="New Password *" type="password" required minLength={10} value={pwForm.newPassword} onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })} />
               <Input label="Confirm Password *" type="password" required value={pwForm.confirmPassword} onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })} />
               <Button type="submit" variant="secondary" loading={changingPw}>Update Password</Button>
             </form>

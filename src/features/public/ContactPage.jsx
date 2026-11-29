@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, Mail, MapPin, Phone, Send } from 'lucide-react';
+import { Check, Instagram, Linkedin, Lock, Mail, Phone, Send } from 'lucide-react';
 import { publicApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
@@ -8,10 +8,11 @@ import { useToast } from '../../hooks/useToast';
 import { BUDGET_RANGES, SEGMENTS, VERTICALS } from '../../utils/constants';
 import { isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
+import { OFFICIAL_CONTACT } from '../../data/companyInfo';
 import { Button, Card, Input, PhoneInput, Select, Textarea } from '../../components/ui/Primitives';
 
 export function ContactPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const toast = useToast();
   const [searchParams] = useSearchParams();
   const preselectedService = searchParams.get('service');
@@ -20,11 +21,21 @@ export function ContactPage() {
   const [submittedCode, setSubmittedCode] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const userCompany = user?.companyName || user?.client?.companyName || '';
+  const lockedFields = {
+    name: Boolean(user && String(user.name || '').trim()),
+    email: Boolean(user && String(user.email || '').trim()),
+    phone: Boolean(user && String(user.phone || '').trim()),
+    companyName: Boolean(user && String(userCompany).trim()),
+  };
+  const hasLockedProfileFields =
+    lockedFields.name || lockedFields.email || lockedFields.phone || lockedFields.companyName;
+
   const [form, setForm] = useState({
     name: user?.name || '',
     email: user?.email || '',
     phone: user?.phone || '',
-    companyName: user?.companyName || '',
+    companyName: userCompany,
     segment: 'startup_sme',
     services: preselectedService ? [preselectedService] : [],
     budgetRange: 'undecided',
@@ -59,12 +70,13 @@ export function ContactPage() {
   useEffect(() => {
     if (!user) return;
     const derivedLoc = [user.city, user.state].filter(Boolean).join(', ');
+    const resolvedCompany = user.companyName || user.client?.companyName || '';
     setForm((prev) => ({
       ...prev,
-      name: prev.name || user.name || '',
-      email: prev.email || user.email || '',
-      phone: prev.phone || user.phone || '',
-      companyName: prev.companyName || user.companyName || '',
+      name: user.name ? String(user.name) : prev.name,
+      email: user.email ? String(user.email) : prev.email,
+      phone: user.phone ? String(user.phone) : prev.phone,
+      companyName: resolvedCompany ? String(resolvedCompany) : prev.companyName,
       location: prev.location || derivedLoc,
     }));
   }, [user]);
@@ -84,9 +96,18 @@ export function ContactPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const cleanName = sanitizeText(form.name, 120);
-    const cleanEmail = String(form.email || '').trim().toLowerCase();
-    const phoneCheck = validatePhoneNumber(form.phone, { required: true });
+    if (authLoading) {
+      toast.info('Verifying session', 'Please wait a moment while we check your sign-in status.');
+      return;
+    }
+    if (!user) {
+      toast.error('Please sign in first', 'You need to sign in or create an account before submitting this form.');
+      return;
+    }
+    const cleanName = sanitizeText(lockedFields.name ? user.name : form.name, 120);
+    const cleanEmail = String((lockedFields.email ? user.email : form.email) || '').trim().toLowerCase();
+    const phoneCheck = validatePhoneNumber(lockedFields.phone ? user.phone : form.phone, { required: true });
+    const cleanCompany = sanitizeText(lockedFields.companyName ? userCompany : form.companyName, 180);
     const cleanMessage = sanitizeText(form.message, 2000);
 
     if (cleanName.length < 2) {
@@ -117,6 +138,10 @@ export function ContactPage() {
       toast.error('Brief too short', 'Please provide at least 10 characters describing your requirement.');
       return;
     }
+    if (!form.consent) {
+      toast.error('Consent required', 'Please confirm consent so LCH can contact you regarding this inquiry.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -124,7 +149,7 @@ export function ContactPage() {
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone,
-        companyName: sanitizeText(form.companyName, 180) || undefined,
+        companyName: cleanCompany || undefined,
         segment: form.segment || 'other',
         services: validServices,
         budgetRange: form.budgetRange || 'undecided',
@@ -161,34 +186,40 @@ export function ContactPage() {
 
           <div className="rounded-xl bg-brand-navy p-6 text-white space-y-4 text-sm dark:bg-obsidian-900 dark:border dark:border-white/10">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Founder</p>
-              <p className="font-semibold mt-0.5">{companyInfo?.founderName || 'Lakshya Sharma'}</p>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Email</p>
+              <a
+                href={`mailto:${companyInfo?.contact?.email || OFFICIAL_CONTACT.email}`}
+                className="mt-0.5 inline-flex items-center gap-1.5 text-xs min-[360px]:text-sm text-slate-200 hover:text-sky-300 [overflow-wrap:anywhere] transition-colors"
+              >
+                <Mail className="h-3.5 w-3.5 text-sky-300 shrink-0" /> {companyInfo?.contact?.email || OFFICIAL_CONTACT.email}
+              </a>
             </div>
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Operating Region</p>
-              <p className="mt-0.5 inline-flex items-center gap-1.5 text-slate-200">
-                <MapPin className="h-4 w-4 text-sky-300 shrink-0" /> {companyInfo?.operatingRegion || 'Greater Noida / Noida, Uttar Pradesh'}
-              </p>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Phone</p>
+              <a
+                href={`tel:${companyInfo?.contact?.phone || OFFICIAL_CONTACT.phone}`}
+                className="mt-0.5 inline-flex items-center gap-1.5 text-slate-200 hover:text-sky-300 transition-colors"
+              >
+                <Phone className="h-3.5 w-3.5 text-sky-300 shrink-0" /> {companyInfo?.contact?.phone || OFFICIAL_CONTACT.phone}
+              </a>
             </div>
-            {companyInfo?.contact?.email && (
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Email</p>
-                <a href={`mailto:${companyInfo.contact.email}`} className="mt-0.5 inline-flex items-center gap-1.5 text-slate-200 hover:text-sky-300">
-                  <Mail className="h-3.5 w-3.5 text-sky-300 shrink-0" /> {companyInfo.contact.email}
-                </a>
-              </div>
-            )}
-            {companyInfo?.contact?.phone && (
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Phone</p>
-                <a href={`tel:${companyInfo.contact.phone}`} className="mt-0.5 inline-flex items-center gap-1.5 text-slate-200 hover:text-sky-300">
-                  <Phone className="h-3.5 w-3.5 text-sky-300 shrink-0" /> {companyInfo.contact.phone}
-                </a>
-              </div>
-            )}
-            <div className="border-t border-white/10 pt-3 text-xs text-slate-300">
-              {companyInfo?.profileStatus || 'Profile status: Business planning / pre-launch draft.'}{' '}
-              {!companyInfo?.contact?.email && 'Official phone, email, and office address will be updated upon finalisation.'}
+            <div className="border-t border-white/10 pt-3 flex items-center gap-3">
+              <a
+                href={OFFICIAL_CONTACT.linkedin}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-300 hover:text-sky-300 transition-colors"
+              >
+                <Linkedin className="h-3.5 w-3.5" /> LinkedIn
+              </a>
+              <a
+                href={OFFICIAL_CONTACT.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-300 hover:text-sky-300 transition-colors"
+              >
+                <Instagram className="h-3.5 w-3.5" /> Instagram
+              </a>
             </div>
           </div>
         </div>
@@ -218,36 +249,112 @@ export function ContactPage() {
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-5">
+              <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                {!authLoading && !user && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-300/70 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+                    <div className="flex items-start sm:items-center gap-2.5">
+                      <Lock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5 sm:mt-0" aria-hidden="true" />
+                      <span>Please sign in first to submit an inquiry.</span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Link
+                        to="/login"
+                        className="rounded-lg bg-brand-navy px-3 py-1.5 font-semibold text-white hover:bg-obsidian-800 dark:bg-brand-cyan dark:text-obsidian-950 transition"
+                      >
+                        Sign In
+                      </Link>
+                      <Link
+                        to="/signup"
+                        className="rounded-lg border border-amber-400/60 px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-100/70 dark:border-amber-400/30 dark:text-amber-200 dark:hover:bg-amber-900/40 transition"
+                      >
+                        Sign Up
+                      </Link>
+                    </div>
+                  </div>
+                )}
+                {!authLoading && user && hasLockedProfileFields && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-surface-border bg-surface-canvas/80 px-4 py-2.5 text-xs text-slate-600 dark:border-white/10 dark:bg-obsidian-950/70 dark:text-slate-300">
+                    <div className="flex items-center gap-2">
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-brand-cyan" aria-hidden="true" />
+                      <span>Account details auto-filled from your profile are locked for verified submission.</span>
+                    </div>
+                    <Link
+                      to="/app/profile"
+                      className="shrink-0 font-semibold text-brand-azure hover:underline dark:text-brand-sky"
+                    >
+                      Edit in Profile →
+                    </Link>
+                  </div>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Input
-                    label="Full Name *"
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        Full Name *
+                        {lockedFields.name && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                      </span>
+                    }
                     required
                     minLength={2}
+                    readOnly={lockedFields.name}
+                    aria-readonly={lockedFields.name}
+                    className={lockedFields.name ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}
                     value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    onChange={(e) => {
+                      if (!lockedFields.name) setForm({ ...form, name: e.target.value });
+                    }}
                   />
                   <Input
-                    label="Work Email *"
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        Work Email *
+                        {lockedFields.email && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                      </span>
+                    }
                     type="email"
                     required
+                    readOnly={lockedFields.email}
+                    aria-readonly={lockedFields.email}
+                    className={lockedFields.email ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}
                     value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    onChange={(e) => {
+                      if (!lockedFields.email) setForm({ ...form, email: e.target.value });
+                    }}
                   />
                   <PhoneInput
-                    label="Phone Number *"
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        Phone Number *
+                        {lockedFields.phone && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                      </span>
+                    }
                     required
+                    readOnly={lockedFields.phone}
+                    aria-readonly={lockedFields.phone}
+                    className={lockedFields.phone ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}
                     value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    onChange={(e) => {
+                      if (!lockedFields.phone) setForm({ ...form, phone: e.target.value });
+                    }}
                   />
                   <Input
-                    label="Organisation / Company"
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        Organisation / Company
+                        {lockedFields.companyName && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                      </span>
+                    }
+                    readOnly={lockedFields.companyName}
+                    aria-readonly={lockedFields.companyName}
+                    className={lockedFields.companyName ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}
                     value={form.companyName}
-                    onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+                    onChange={(e) => {
+                      if (!lockedFields.companyName) setForm({ ...form, companyName: e.target.value });
+                    }}
                   />
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <Select
                     label="Industry Segment"
                     value={form.segment}
@@ -268,8 +375,17 @@ export function ContactPage() {
                   </Select>
                   <Input
                     label="Expected Timeline"
+                    maxLength={120}
+                    placeholder="e.g. 4–6 weeks"
                     value={form.expectedTimeline}
                     onChange={(e) => setForm({ ...form, expectedTimeline: e.target.value })}
+                  />
+                  <Input
+                    label="City / Location"
+                    maxLength={150}
+                    placeholder="e.g. Bengaluru, Mumbai"
+                    value={form.location}
+                    onChange={(e) => setForm({ ...form, location: e.target.value })}
                   />
                 </div>
 

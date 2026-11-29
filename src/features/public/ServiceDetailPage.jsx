@@ -141,7 +141,7 @@ export function ServiceDetailPage() {
         </div>
 
         <div className="lg:col-span-4 space-y-6">
-          <div className="sticky top-24 space-y-5">
+          <div className="[@media(min-width:1024px)_and_(min-height:700px)]:sticky [@media(min-width:1024px)_and_(min-height:700px)]:top-24 space-y-5">
             <div className="rounded-xl border border-surface-border bg-brand-navy p-6 text-white shadow-elevated dark:border-white/10 dark:bg-obsidian-900">
               <p className="font-mono text-[11px] uppercase tracking-wider text-sky-300">
                 Engagement Brief

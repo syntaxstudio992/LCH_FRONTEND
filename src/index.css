@@ -18,6 +18,14 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
   .bg-architectural-grid {
     background-size: 48px 48px;
     background-image:
@@ -48,4 +56,94 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.5);
+}
+
+/* Native top-layer modal dialog scroll containment & smooth entry/exit */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.lch-fullscreen-menu {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lch-fullscreen-menu {
+    transform: translateY(-10px);
+  }
+}
+
+.lch-fullscreen-menu[open]:where(:not([data-closing])) {
+  opacity: 1;
+}
+
+@starting-style {
+  .lch-fullscreen-menu[open]:where(:not([data-closing])) {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lch-fullscreen-menu[open]:where(:not([data-closing])) {
+    transform: translateY(0);
+  }
+
+  @starting-style {
+    .lch-fullscreen-menu[open]:where(:not([data-closing])) {
+      transform: translateY(-10px);
+    }
+  }
+}
+
+.lch-fullscreen-menu::backdrop {
+  background-color: rgba(15, 23, 42, 0);
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+.lch-fullscreen-menu[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(15, 23, 42, 0.2);
+}
+
+@starting-style {
+  .lch-fullscreen-menu[open]:where(:not([data-closing]))::backdrop {
+    background-color: rgba(15, 23, 42, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lch-fullscreen-menu,
+  .lch-fullscreen-menu::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+@media (max-height: 700px) {
+  .lch-fullscreen-menu nav li > a,
+  .lch-fullscreen-menu nav li > div {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+}
+
+@media (max-height: 520px) {
+  .hero-viewport-pad {
+    padding-top: 1.75rem !important;
+    padding-bottom: 1.75rem !important;
+  }
+  .hero-viewport-meta {
+    margin-top: 1.5rem !important;
+    padding-top: 1rem !important;
+  }
 }

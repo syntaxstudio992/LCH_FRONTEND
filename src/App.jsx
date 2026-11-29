@@ -16,6 +16,8 @@ const ServicesPage = lazyNamed(() => import('./features/public/ServicesPage'), '
 const ServiceDetailPage = lazyNamed(() => import('./features/public/ServiceDetailPage'), 'ServiceDetailPage');
 const AboutPage = lazyNamed(() => import('./features/public/AboutPage'), 'AboutPage');
 const ContactPage = lazyNamed(() => import('./features/public/ContactPage'), 'ContactPage');
+const PrivacyPolicyPage = lazyNamed(() => import('./features/public/LegalPages'), 'PrivacyPolicyPage');
+const TermsPage = lazyNamed(() => import('./features/public/LegalPages'), 'TermsPage');
 
 const WorkspaceOverviewPage = lazyNamed(() => import('./features/portal/WorkspacePages'), 'WorkspaceOverviewPage');
 const WorkspaceServicesPage = lazyNamed(() => import('./features/portal/WorkspacePages'), 'WorkspaceServicesPage');
@@ -94,10 +96,21 @@ class ErrorBoundary extends Component {
 }
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   useEffect(() => {
+    if (hash) {
+      const targetId = hash.slice(1);
+      const timer = window.setTimeout(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 80);
+      return () => window.clearTimeout(timer);
+    }
     window.scrollTo(0, 0);
-  }, [pathname]);
+    return undefined;
+  }, [pathname, hash]);
   return null;
 }
 
@@ -138,6 +151,8 @@ export default function App() {
                       <Route path="/services/:slug" element={<ServiceDetailPage />} />
                       <Route path="/about" element={<AboutPage />} />
                       <Route path="/contact" element={<ContactPage />} />
+                      <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+                      <Route path="/terms-and-conditions" element={<TermsPage />} />
                     </Route>
 
                     <Route path="/login" element={<LoginPage />} />
