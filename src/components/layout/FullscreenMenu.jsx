@@ -187,20 +187,18 @@ export function FullscreenMenu({
   const isAdmin = role === ROLES.ADMIN;
   const isInternal = INTERNAL_ROLES.includes(role);
   const isClientOrg = role === ROLES.CLIENT;
+  const isClientOrUser = isClientOrg || role === ROLES.USER;
 
   const workspaceItems = user
     ? [
         { label: 'Dashboard', to: '/app', show: true },
-        { label: 'Proposals', to: '/app/proposals', show: isInternal || isClientOrg },
         { label: 'Projects', to: '/app/projects', show: true },
         { label: 'Support Tickets', to: '/app/tickets', show: isAdmin || role === ROLES.DELIVERY_LEAD || isClientOrg },
-        { label: 'Invoices & Billing', to: '/app/invoices', show: isAdmin || isClientOrg },
+        { label: 'Invoices & Billing', to: '/app/invoices', show: isAdmin || isClientOrUser },
         { label: 'My Organisation', to: '/app/clients', show: isClientOrg },
         { label: 'Inquiries CRM', to: '/app/inquiries', show: isAdmin || role === ROLES.DELIVERY_LEAD },
         { label: 'Clients', to: '/app/clients', show: isInternal && role !== ROLES.SPECIALIST },
         { label: 'Tasks', to: '/app/tasks', show: STAFF_ROLES.includes(role) },
-        { label: 'Specialists', to: '/app/specialists', show: isAdmin || role === ROLES.DELIVERY_LEAD },
-        { label: 'Recruitment ATS', to: '/app/recruitment', show: isAdmin },
         { label: 'Service Catalogue', to: '/app/services', show: isInternal && role !== ROLES.SPECIALIST },
         { label: 'Reports & Export', to: '/app/reports', show: isInternal },
         { label: 'User Lifecycle', to: '/app/admin/users', show: isAdmin },
@@ -352,16 +350,6 @@ export function FullscreenMenu({
                             <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                           </Link>
                         </li>
-                        <li>
-                          <Link
-                            to={user && location.pathname.startsWith('/app') ? '/app/overview#founding-partners' : '/about#founding-partners'}
-                            onClick={onClose}
-                            className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-brand-azure"
-                          >
-                            <span>Our Founding Partners</span>
-                            <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                          </Link>
-                        </li>
                       </ul>
                     )}
                   </div>
@@ -432,7 +420,7 @@ export function FullscreenMenu({
                   </div>
                 </li>
 
-                {/* 04 Our Work / Portfolio */}
+                {/* 04 Our Work  */}
                 <li>
                   <Link
                     to={hasPortfolio ? '/#portfolio' : '/#practice-areas'}
@@ -442,7 +430,7 @@ export function FullscreenMenu({
                     <span className="flex items-baseline gap-4">
                       <span className="font-mono text-xs font-medium text-brand-cyan">04</span>
                       <span className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-obsidian-900 transition-colors group-hover:text-brand-azure">
-                        Our Work / Portfolio
+                        Our Work
                       </span>
                     </span>
                     <ArrowRight
@@ -452,27 +440,7 @@ export function FullscreenMenu({
                   </Link>
                 </li>
 
-                {/* 05 Our Team */}
-                <li>
-                  <Link
-                    to={user && location.pathname.startsWith('/app') ? '/app/overview#founding-partners' : '/#founding-partners'}
-                    onClick={onClose}
-                    className="group flex items-center justify-between py-4 sm:py-5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
-                  >
-                    <span className="flex items-baseline gap-4">
-                      <span className="font-mono text-xs font-medium text-brand-cyan">05</span>
-                      <span className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-obsidian-900 transition-colors group-hover:text-brand-azure">
-                        Our Team
-                      </span>
-                    </span>
-                    <ArrowRight
-                      className="h-5 w-5 text-slate-400 transition-transform duration-200 group-hover:translate-x-1.5 group-hover:text-brand-cyan"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </li>
-
-                {/* 06 Contact Us */}
+                {/* 05 Contact Us */}
                 <li>
                   <Link
                     to={user && location.pathname.startsWith('/app') ? '/app/conversation' : '/contact'}
@@ -481,7 +449,7 @@ export function FullscreenMenu({
                     className="group flex items-center justify-between py-4 sm:py-5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
                   >
                     <span className="flex items-baseline gap-4">
-                      <span className="font-mono text-xs font-medium text-brand-cyan">06</span>
+                      <span className="font-mono text-xs font-medium text-brand-cyan">05</span>
                       <span
                         className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-colors ${
                           isActivePath('/contact') || isActivePath('/app/conversation')
@@ -499,7 +467,7 @@ export function FullscreenMenu({
                   </Link>
                 </li>
 
-                {/* 07 Signed-in Workspace (Expandable when authenticated) */}
+                {/* 06 Signed-in Workspace (Expandable when authenticated) */}
                 {user && workspaceItems.length > 0 && (
                   <li>
                     <div className="py-4 sm:py-5">
@@ -511,7 +479,7 @@ export function FullscreenMenu({
                         className="group flex w-full items-center justify-between text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan rounded-md"
                       >
                         <span className="flex items-baseline gap-4">
-                          <span className="font-mono text-xs font-medium text-brand-cyan">07</span>
+                          <span className="font-mono text-xs font-medium text-brand-cyan">06</span>
                           <span
                             className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-colors ${
                               location.pathname.startsWith('/app')
@@ -591,12 +559,12 @@ export function FullscreenMenu({
                   ) : (
                     <div className="mt-3 space-y-3">
                       <p className="text-sm text-slate-600 leading-relaxed">
-                        Access client proposals, milestone tracking, and project updates—or start a new engagement brief.
+                        Access milestone tracking, project updates, and client support—or start a new engagement brief.
                       </p>
                       <div className="flex flex-wrap gap-2.5">
                         <Link to="/contact" onClick={onClose}>
                           <Button variant="primary" size="md">
-                            Get Proposal <ArrowRight className="h-4 w-4" />
+                            Start Consultation <ArrowRight className="h-4 w-4" />
                           </Button>
                         </Link>
                         <Link to="/login" onClick={onClose}>

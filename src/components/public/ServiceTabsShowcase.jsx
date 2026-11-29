@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check } from 'lucide-react';
 import { VERTICALS } from '../../utils/constants';
 import { SERVICE_CATALOG_META } from '../../data/serviceCatalogMeta';
 import { Button, Skeleton } from '../ui/Primitives';
+import { EASE_OUT_EXPO } from '../motion/MotionPrimitives';
 
 const FALLBACK_SERVICES = [
   {
@@ -138,12 +140,16 @@ export function ServiceTabsShowcase({ services = [], loading = false }) {
                 selected
                   ? 'bg-white text-obsidian-900 dark:bg-obsidian-900 dark:text-white'
                   : 'text-slate-600 hover:bg-white/60 hover:text-obsidian-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white'
-              } ${
-                selected
-                  ? 'after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] after:border-brand-cyan after:content-[""]'
-                  : ''
               }`}
             >
+              {selected && (
+                <motion.span
+                  layoutId="serviceTabsIndicator"
+                  transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-brand-cyan"
+                  aria-hidden="true"
+                />
+              )}
               <span
                 className={`font-mono text-xs font-semibold ${
                   selected ? 'text-brand-cyan dark:text-brand-sky' : 'text-slate-400'
@@ -159,24 +165,28 @@ export function ServiceTabsShowcase({ services = [], loading = false }) {
         })}
       </div>
 
-      {/* Tab panels stacked in same grid cell so hidden panels don't add gap */}
-      <div className="grid">
-        {list.map((service, idx) => {
-          const selected = idx === activeIndex;
+      {/* Smooth crossfading active service tab panel */}
+      <AnimatePresence mode="wait">
+        {(() => {
+          const service = list[activeIndex] || list[0];
+          if (!service) return null;
           const meta = VERTICALS[service.vertical] || VERTICALS.it;
           const rich = SERVICE_CATALOG_META[service.vertical] || SERVICE_CATALOG_META.it;
-          const tabId = `${baseId}-tab-${idx}`;
+          const tabId = `${baseId}-tab-${activeIndex}`;
           const areas = rich?.areas || [];
           const deliverables = service.deliverables || [];
 
           return (
-            <div
-              key={service._id || service.slug || idx}
+            <motion.div
+              key={service._id || service.slug || activeIndex}
               role="tabpanel"
               aria-labelledby={tabId}
-              hidden={!selected}
-              tabIndex={selected ? 0 : undefined}
-              className="col-start-1 row-start-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-cyan"
+              tabIndex={0}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+              className="focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-cyan"
             >
               <div className={`grid gap-8 p-6 sm:p-8 lg:grid-cols-12 lg:gap-10 lg:p-10 border-l-4 ${meta.borderAccent}`}>
                 {/* Left summary column */}
@@ -213,13 +223,13 @@ export function ServiceTabsShowcase({ services = [], loading = false }) {
 
                     <div className="flex flex-wrap items-center gap-3 pt-1">
                       <Link to={`/services/${service.slug}`}>
-                        <Button variant="primary" size="md">
-                          Explore Scope <ArrowRight className="h-4 w-4" />
+                        <Button variant="primary" size="md" className="group">
+                          Explore Scope <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                         </Button>
                       </Link>
                       <Link to={service._id && /^[0-9a-fA-F]{24}$/.test(String(service._id)) ? `/contact?service=${service._id}` : '/contact'}>
                         <Button variant="secondary" size="md">
-                          Request Proposal
+                          Start Conversation
                         </Button>
                       </Link>
                     </div>
@@ -242,7 +252,7 @@ export function ServiceTabsShowcase({ services = [], loading = false }) {
                       <Link
                         key={area.title}
                         to={`/services/${service.slug}`}
-                        className="group rounded-xl border border-surface-border bg-surface-canvas/60 p-4 transition-colors hover:border-brand-cyan/50 hover:bg-white dark:border-white/10 dark:bg-obsidian-950/60 dark:hover:border-brand-sky/40 dark:hover:bg-obsidian-950"
+                        className="group rounded-xl border border-surface-border bg-surface-canvas/60 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-cyan/50 hover:bg-white hover:shadow-card dark:border-white/10 dark:bg-obsidian-950/60 dark:hover:border-brand-sky/40 dark:hover:bg-obsidian-950"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <h4 className="font-display text-sm font-bold text-obsidian-900 group-hover:text-brand-azure dark:text-white dark:group-hover:text-brand-sky transition-colors">
@@ -261,10 +271,10 @@ export function ServiceTabsShowcase({ services = [], loading = false }) {
                   </div>
                 </div>
               </div>
-            </div>
+            </motion.div>
           );
-        })}
-      </div>
+        })()}
+      </AnimatePresence>
     </div>
   );
 }

@@ -280,8 +280,7 @@ export function SignupPage() {
     fullName: '',
     email: '',
     phone: '',
-    accountType: 'client',
-    companyName: '',
+    accountType: 'user',
     country: '',
     state: '',
     city: '',
@@ -336,16 +335,17 @@ export function SignupPage() {
     setLoading(true);
     try {
       const payload = {
-        ...form,
         fullName: cleanFullName,
         email: cleanEmail,
         phone: cleanPhone,
-        companyName: sanitizeText(form.companyName, 180) || undefined,
+        accountType: 'user',
         city: cleanCity,
         state: cleanState,
         country: cleanCountry,
         address: sanitizeText(form.address, 350) || undefined,
         referralSource: sanitizeText(form.referralSource, 150) || undefined,
+        password: form.password,
+        confirmPassword: form.confirmPassword,
       };
       const res = await authApi.signup(payload);
       if (res?.data?.user?.emailVerified) {
@@ -364,10 +364,17 @@ export function SignupPage() {
 
   return (
     <AuthShell
-      title="Create your LCH account"
-      subtitle="Create your account to collaborate on proposals, milestones, and services."
+      title="Create your User Account"
+      subtitle="Register as a user to submit inquiries, verify updates, and track your requests."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="flex items-center justify-between rounded-lg border border-brand-cyan/25 bg-brand-cyan/5 px-3 py-2 text-xs text-obsidian-800 dark:border-brand-cyan/30 dark:bg-brand-cyan/10 dark:text-slate-200">
+          <span className="font-medium">Account Type</span>
+          <span className="rounded bg-brand-cyan/15 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide text-brand-navy dark:text-brand-sky">
+            User
+          </span>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
             label="Full Name *"
@@ -384,13 +391,7 @@ export function SignupPage() {
         </div>
 
         <Input
-          label="Company / Organisation Name"
-          value={form.companyName}
-          onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-        />
-
-        <Input
-          label="Work Email *"
+          label="Email Address *"
           type="email"
           required
           value={form.email}
@@ -405,7 +406,7 @@ export function SignupPage() {
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
-            label="Office Address"
+            label="Address"
             value={form.address}
             onChange={(e) => setForm({ ...form, address: e.target.value })}
           />

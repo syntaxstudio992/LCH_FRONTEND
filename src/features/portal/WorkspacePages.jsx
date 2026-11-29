@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   Compass,
   Layers,
+  Lock,
   MessageSquarePlus,
   Send,
   Shield,
@@ -27,8 +29,8 @@ import { formatDate } from '../../utils/formatters';
 import { isRenderableMedia, isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
 import { SERVICE_CATALOG_META, STRATEGIC_OBJECTIVES, sortServicesList } from '../../data/serviceCatalogMeta';
 import { stripProfileYear } from '../../data/companyInfo';
-import { FoundingPartnersSection } from '../../components/public/FoundingPartnersSection';
 import { WhyChooseLchSection } from '../../components/public/WhyChooseLchSection';
+import { EASE_OUT_EXPO } from '../../components/motion/MotionPrimitives';
 import {
   Button,
   Card,
@@ -37,6 +39,7 @@ import {
   PageHeader,
   PhoneInput,
   Select,
+  ServiceVerticalsDropdown,
   Skeleton,
   StatusBadge,
   Textarea,
@@ -162,14 +165,6 @@ export function WorkspaceOverviewPage() {
       )}
 
       <WhyChooseLchSection id="why-choose-lch" compact />
-
-      <Card className="p-6 sm:p-8">
-        <FoundingPartnersSection
-          id="founding-partners"
-          compact
-          partners={content?.foundingPartners || company?.foundingPartners}
-        />
-      </Card>
     </div>
   );
 }
@@ -196,11 +191,11 @@ export function WorkspaceServicesPage() {
       <PageHeader
         badge="SERVICE PORTFOLIO"
         title="Explore LCH Service Verticals"
-        description="Review service areas, deliverables, and boundaries inside your workspace before requesting a new proposal."
+        description="Review service areas, deliverables, and boundaries inside your workspace before starting a conversation."
         actions={
           <Link to="/app/conversation">
             <Button variant="primary" size="sm">
-              <MessageSquarePlus className="h-3.5 w-3.5" /> Request Custom Proposal
+              <MessageSquarePlus className="h-3.5 w-3.5" /> Start a Conversation
             </Button>
           </Link>
         }
@@ -405,8 +400,8 @@ export function WorkspaceAboutPage() {
     <div className="space-y-6">
       <PageHeader
         badge="ABOUT LCH & OPERATING MODEL"
-        title="A practical partner for growing organisations"
-        description={`${company?.name || 'Lakshya Corporate Hub (LCH)'} — Coordinated corporate solutions led by four founding partners.`}
+        title="A coordinated hub for growing organisations"
+        description={`${company?.name || 'Lakshya Corporate Hub (LCH)'} — Coordinated corporate solutions built on transparent governance.`}
         actions={
           <Link to="/app/conversation">
             <Button variant="primary" size="sm">
@@ -459,12 +454,6 @@ export function WorkspaceAboutPage() {
         ))}
       </div>
 
-      <FoundingPartnersSection
-        id="founding-partners"
-        compact
-        partners={content?.foundingPartners || company?.foundingPartners}
-      />
-
       <Card className="p-6 space-y-4">
         <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase text-brand-cyan">
           <Shield className="h-4 w-4" /> Capability-Led Team Model
@@ -473,7 +462,7 @@ export function WorkspaceAboutPage() {
           <div className="rounded-lg border border-surface-border p-4 dark:border-white/10">
             <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">Business &amp; Client Operations</h3>
             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
-              Partner-led focus: client acquisition, HR and recruitment coordination, operations, administration, and account governance.
+              Dedicated focus on client acquisition, HR coordination, operations, administration, and account governance.
             </p>
           </div>
           <div className="rounded-lg border border-surface-border p-4 dark:border-white/10">
@@ -498,16 +487,32 @@ export function WorkspaceConversationPage() {
   const [submittedCode, setSubmittedCode] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const userCompany = user?.companyName || user?.client?.companyName || '';
+  const userLocation = [user?.city, user?.state].filter(Boolean).join(', ');
+  const lockedFields = {
+    name: Boolean(user && String(user.name || '').trim()),
+    email: Boolean(user && String(user.email || '').trim()),
+    phone: Boolean(user && String(user.phone || '').trim()),
+    companyName: Boolean(user && String(userCompany).trim()),
+    location: Boolean(user && userLocation),
+  };
+  const hasLockedProfileFields =
+    lockedFields.name ||
+    lockedFields.email ||
+    lockedFields.phone ||
+    lockedFields.companyName ||
+    lockedFields.location;
+
   const [form, setForm] = useState({
     name: user?.name || '',
     email: user?.email || '',
     phone: user?.phone || '',
-    companyName: user?.companyName || '',
+    companyName: userCompany,
     segment: 'startup_sme',
     services: preselectedService ? [preselectedService] : [],
     budgetRange: 'undecided',
     expectedTimeline: '',
-    location: [user?.city, user?.state].filter(Boolean).join(', '),
+    location: userLocation,
     message: '',
     consent: true,
   });
@@ -518,11 +523,11 @@ export function WorkspaceConversationPage() {
     const resolvedCompany = user.companyName || user.client?.companyName || '';
     setForm((prev) => ({
       ...prev,
-      name: prev.name || user.name || '',
-      email: prev.email || user.email || '',
-      phone: prev.phone || user.phone || '',
-      companyName: prev.companyName || resolvedCompany,
-      location: prev.location || derivedLoc,
+      name: user.name ? String(user.name) : prev.name,
+      email: user.email ? String(user.email) : prev.email,
+      phone: user.phone ? String(user.phone) : prev.phone,
+      companyName: resolvedCompany ? String(resolvedCompany) : prev.companyName,
+      location: derivedLoc ? String(derivedLoc) : prev.location,
     }));
   }, [user]);
 
@@ -567,9 +572,11 @@ export function WorkspaceConversationPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const cleanName = sanitizeText(form.name, 120);
-    const cleanEmail = String(form.email || '').trim().toLowerCase();
-    const phoneCheck = validatePhoneNumber(form.phone, { required: true });
+    const cleanName = sanitizeText(lockedFields.name ? user.name : form.name, 120);
+    const cleanEmail = String((lockedFields.email ? user.email : form.email) || '').trim().toLowerCase();
+    const phoneCheck = validatePhoneNumber(lockedFields.phone ? user.phone : form.phone, { required: true });
+    const cleanCompany = sanitizeText(lockedFields.companyName ? userCompany : form.companyName, 180);
+    const cleanLocation = sanitizeText(lockedFields.location ? userLocation : form.location, 150);
     const cleanMessage = sanitizeText(form.message, 2000);
 
     if (cleanName.length < 2 || !isValidEmail(cleanEmail)) {
@@ -603,12 +610,12 @@ export function WorkspaceConversationPage() {
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone,
-        companyName: sanitizeText(form.companyName, 180) || undefined,
+        companyName: cleanCompany || undefined,
         segment: form.segment || 'other',
         services: validServices,
         budgetRange: form.budgetRange || 'undecided',
         expectedTimeline: sanitizeText(form.expectedTimeline, 120) || undefined,
-        location: sanitizeText(form.location, 150) || undefined,
+        location: cleanLocation || undefined,
         message: cleanMessage,
         consent: true,
         source: 'direct',
@@ -635,7 +642,12 @@ export function WorkspaceConversationPage() {
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7 p-6">
           {submittedCode ? (
-            <div className="py-10 text-center space-y-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+              className="py-10 text-center space-y-4"
+            >
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
                 <Check className="h-6 w-6" />
               </div>
@@ -653,14 +665,92 @@ export function WorkspaceConversationPage() {
                   <Button variant="primary">Back to Dashboard</Button>
                 </Link>
               </div>
-            </div>
+            </motion.div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              {hasLockedProfileFields && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-surface-border bg-surface-canvas/80 px-4 py-2.5 text-xs text-slate-600 dark:border-white/10 dark:bg-obsidian-950/70 dark:text-slate-300">
+                  <div className="flex items-center gap-2">
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-brand-cyan" aria-hidden="true" />
+                    <span>Account details auto-filled from your profile are locked for verified submission.</span>
+                  </div>
+                  <Link
+                    to="/app/profile"
+                    className="shrink-0 font-semibold text-brand-azure hover:underline dark:text-brand-sky"
+                  >
+                    Edit in Profile →
+                  </Link>
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
-                <Input label="Full Name *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                <Input label="Work Email *" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                <PhoneInput label="Phone Number *" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-                <Input label="Organisation" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+                <Input
+                  label={
+                    <span className="inline-flex items-center gap-1.5">
+                      Full Name *
+                      {lockedFields.name && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                    </span>
+                  }
+                  required
+                  readOnly={lockedFields.name}
+                  aria-readonly={lockedFields.name}
+                  title={lockedFields.name ? 'Synced from your profile — click Edit in Profile to change' : undefined}
+                  className={lockedFields.name ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}
+                  value={form.name}
+                  onChange={(e) => {
+                    if (!lockedFields.name) setForm({ ...form, name: e.target.value });
+                  }}
+                />
+                <Input
+                  label={
+                    <span className="inline-flex items-center gap-1.5">
+                      Work Email *
+                      {lockedFields.email && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                    </span>
+                  }
+                  type="email"
+                  required
+                  readOnly={lockedFields.email}
+                  aria-readonly={lockedFields.email}
+                  title={lockedFields.email ? 'Synced from your profile — click Edit in Profile to change' : undefined}
+                  className={lockedFields.email ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}
+                  value={form.email}
+                  onChange={(e) => {
+                    if (!lockedFields.email) setForm({ ...form, email: e.target.value });
+                  }}
+                />
+                <PhoneInput
+                  label={
+                    <span className="inline-flex items-center gap-1.5">
+                      Phone Number *
+                      {lockedFields.phone && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                    </span>
+                  }
+                  required
+                  readOnly={lockedFields.phone}
+                  aria-readonly={lockedFields.phone}
+                  title={lockedFields.phone ? 'Synced from your profile — click Edit in Profile to change' : undefined}
+                  className={lockedFields.phone ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}
+                  value={form.phone}
+                  onChange={(e) => {
+                    if (!lockedFields.phone) setForm({ ...form, phone: e.target.value });
+                  }}
+                />
+                <Input
+                  label={
+                    <span className="inline-flex items-center gap-1.5">
+                      Organisation
+                      {lockedFields.companyName && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                    </span>
+                  }
+                  readOnly={lockedFields.companyName}
+                  aria-readonly={lockedFields.companyName}
+                  title={lockedFields.companyName ? 'Synced from your profile — click Edit in Profile to change' : undefined}
+                  className={lockedFields.companyName ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}
+                  value={form.companyName}
+                  onChange={(e) => {
+                    if (!lockedFields.companyName) setForm({ ...form, companyName: e.target.value });
+                  }}
+                />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -671,42 +761,33 @@ export function WorkspaceConversationPage() {
                   {BUDGET_RANGES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
                 </Select>
                 <Input label="Expected Timeline" maxLength={120} placeholder="e.g. 4–6 weeks" value={form.expectedTimeline} onChange={(e) => setForm({ ...form, expectedTimeline: e.target.value })} />
-                <Input label="City / Location" maxLength={150} placeholder="e.g. Bengaluru, Mumbai" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+                <Input
+                  label={
+                    <span className="inline-flex items-center gap-1.5">
+                      City / Location
+                      {lockedFields.location && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                    </span>
+                  }
+                  maxLength={150}
+                  placeholder="e.g. Bengaluru, Mumbai"
+                  readOnly={lockedFields.location}
+                  aria-readonly={lockedFields.location}
+                  title={lockedFields.location ? 'Synced from your profile — click Edit in Profile to change' : undefined}
+                  className={lockedFields.location ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}
+                  value={form.location}
+                  onChange={(e) => {
+                    if (!lockedFields.location) setForm({ ...form, location: e.target.value });
+                  }}
+                />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-obsidian-700 dark:text-slate-300 mb-2">
-                  Select Service Verticals *
-                </label>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {services.map((srv) => {
-                    const active = form.services.includes(srv._id);
-                    const vMeta = VERTICALS[srv.vertical];
-                    return (
-                      <button
-                        key={srv._id}
-                        type="button"
-                        onClick={() => toggleService(srv._id)}
-                        className={`flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-left text-xs font-semibold transition ${
-                          active
-                            ? 'border-brand-cyan bg-brand-cyan/10 text-obsidian-900 dark:text-white'
-                            : 'border-surface-border bg-white text-slate-600 hover:bg-surface-muted dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          {vMeta && (
-                            <span className="block font-mono text-[9px] uppercase tracking-wider text-slate-400">
-                              {vMeta.number} • {vMeta.shortLabel}
-                            </span>
-                          )}
-                          <span className="block truncate">{srv.name}</span>
-                        </div>
-                        {active && <Check className="h-4 w-4 shrink-0 text-brand-cyan" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <ServiceVerticalsDropdown
+                label="Select Service Verticals *"
+                services={services}
+                selected={form.services}
+                onToggle={toggleService}
+                verticals={VERTICALS}
+              />
 
               <Textarea
                 label="Requirement Brief *"
@@ -733,7 +814,7 @@ export function WorkspaceConversationPage() {
           ) : (
             <div className="space-y-3 max-h-[460px] overflow-y-auto">
               {myInquiries.map((inq) => (
-                <div key={inq._id} className="rounded-lg border border-surface-border p-3.5 text-xs space-y-1.5 dark:border-white/10">
+                <div key={inq._id} className="rounded-lg border border-surface-border p-3.5 text-xs space-y-1.5 transition-colors hover:border-brand-cyan/40 hover:bg-surface-canvas/50 dark:border-white/10 dark:hover:bg-obsidian-950/50">
                   <div className="flex items-center justify-between gap-2">
                     <CodeBadge code={inq.code} />
                     <StatusBadge status={inq.status} />

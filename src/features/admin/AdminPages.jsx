@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell,
   CheckCheck,
@@ -47,6 +48,7 @@ import {
   adminAuthApi,
   authApi,
   clientsApi,
+  inquiriesApi,
   notificationsApi,
   uploadsApi,
   usersApi,
@@ -55,7 +57,6 @@ import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { ROLES, VERTICALS, SEGMENTS } from '../../utils/constants';
-import { resolveFoundingPartners } from '../../data/companyInfo';
 import { formatDate, formatDateTime, getAvatarUrl } from '../../utils/formatters';
 import {
   isRenderableMedia,
@@ -71,6 +72,7 @@ import {
   Button,
   Card,
   CodeBadge,
+  Drawer,
   Input,
   Modal,
   PageHeader,
@@ -80,6 +82,7 @@ import {
   TableSkeleton,
   Textarea,
 } from '../../components/ui/Primitives';
+import { EASE_OUT_EXPO } from '../../components/motion/MotionPrimitives';
 
 export function AdminUsersPage() {
   const { user: currentUser, setUser: setCurrentUser } = useAuth();
@@ -97,6 +100,9 @@ export function AdminUsersPage() {
   const [detailData, setDetailData] = useState(null);
   const [confirmAnonymize, setConfirmAnonymize] = useState(false);
   const [uploadingAvatarId, setUploadingAvatarId] = useState(null);
+  const [convertTargetInq, setConvertTargetInq] = useState(null);
+  const [convertForm, setConvertForm] = useState({ companyName: '', segment: 'other', gstin: '', website: '' });
+  const [convertingInq, setConvertingInq] = useState(false);
   const [editUserForm, setEditUserForm] = useState({ name: '', role: 'client', designation: '' });
   const [inviteForm, setInviteForm] = useState({ name: '', email: '', phone: '', role: 'delivery_lead', clientId: '' });
   const [broadcastForm, setBroadcastForm] = useState({
@@ -162,23 +168,41 @@ export function AdminUsersPage() {
     }
   };
 
+  const isSelfTarget = (u) => {
+    if (!u || !currentUser) return false;
+    const targetId = String(u._id || u.id || '');
+    const selfId = String(currentUser._id || currentUser.id || '');
+    return (
+      (Boolean(targetId) && Boolean(selfId) && targetId === selfId) ||
+      (Boolean(u.email) && Boolean(currentUser.email) && u.email.toLowerCase() === currentUser.email.toLowerCase())
+    );
+  };
+
   const handleUpdateUser = async (e) => {
     e.preventDefault();
     const u = detailData?.user;
     if (!u) return;
+    const selfEdit = isSelfTarget(u);
+    if (selfEdit && editUserForm.role !== u.role) {
+      toast.error('Action not permitted', 'You cannot change your own admin role.');
+      return;
+    }
     const cleanName = sanitizeText(editUserForm.name, 120);
     if (cleanName.length < 2) {
       toast.error('Invalid name', 'User name must be at least 2 characters.');
       return;
     }
     try {
-      const res = await adminApi.updateUser(u._id, {
+      const payload = {
         name: cleanName,
-        role: editUserForm.role,
         designation: sanitizeText(editUserForm.designation, 120),
-      });
+      };
+      if (!selfEdit) {
+        payload.role = editUserForm.role;
+      }
+      const res = await adminApi.updateUser(u._id, payload);
       const updated = res.data?.user;
-      if (updated && (u._id === currentUser?.id || u._id === currentUser?._id)) {
+      if (updated && selfEdit) {
         setCurrentUser((prev) => ({ ...(prev || {}), ...updated }));
       }
       toast.success('User updated');
@@ -190,6 +214,11 @@ export function AdminUsersPage() {
   };
 
   const handleLifecycle = async (id, action) => {
+    const selfId = String(currentUser?._id || currentUser?.id || '');
+    if (selfId && String(id) === selfId) {
+      toast.error('Action not permitted', 'You cannot deactivate, suspend, or archive your own admin account.');
+      return;
+    }
     try {
       await adminApi.updateUserStatus(id, { action });
       toast.success(`User status updated (${action})`);
@@ -246,6 +275,11 @@ export function AdminUsersPage() {
   };
 
   const handleDeleteUser = async (id) => {
+    const selfId = String(currentUser?._id || currentUser?.id || '');
+    if (selfId && String(id) === selfId) {
+      toast.error('Action not permitted', 'You cannot delete or anonymize your own admin account.');
+      return;
+    }
     try {
       await adminApi.deleteUser(id);
       toast.success('User safely anonymized');
@@ -253,6 +287,77 @@ export function AdminUsersPage() {
       load(page);
     } catch (err) {
       toast.error('Delete failed', extractApiError(err));
+    }
+  };
+
+  const openConvertModal = async (inq) => {
+    const fallbackName =
+      inq.companyName ||
+      detailData?.user?.clientId?.companyName ||
+      detailData?.user?.companyName ||
+      detailData?.user?.name ||
+      '';
+    setConvertTargetInq(inq);
+    setConvertForm({
+      companyName: fallbackName,
+      segment: inq.segment || detailData?.user?.clientId?.segment || 'other',
+      gstin: '',
+      website: '',
+    });
+    if (!inq.companyName && inq._id) {
+      try {
+        const res = await inquiriesApi.get(inq._id);
+        const full = res?.data?.inquiry;
+        if (full) {
+          setConvertTargetInq(full);
+          setConvertForm((prev) => ({
+            ...prev,
+            companyName: full.companyName || prev.companyName,
+            segment: full.segment || prev.segment,
+          }));
+        }
+      } catch {
+        // Keep initial fallback defaults if inquiry detail fetch fails
+      }
+    }
+  };
+
+  const handleConvertInquiryToClient = async (e) => {
+    e.preventDefault();
+    if (!convertTargetInq) return;
+    const cleanCompany = sanitizeText(convertForm.companyName, 180);
+    if (cleanCompany.length < 2) {
+      toast.error('Company name required', 'Enter at least 2 characters for the client organisation.');
+      return;
+    }
+    const cleanWebsite = String(convertForm.website || '').trim();
+    if (cleanWebsite && !isSafeHttpUrl(cleanWebsite)) {
+      toast.error('Invalid website URL', 'Use a valid https:// or http:// URL.');
+      return;
+    }
+    const cleanGstin = sanitizeText(convertForm.gstin, 20);
+    setConvertingInq(true);
+    try {
+      await inquiriesApi.convert(convertTargetInq._id, {
+        companyName: cleanCompany,
+        segment: convertForm.segment || 'other',
+        ...(cleanGstin ? { gstin: cleanGstin } : {}),
+        ...(cleanWebsite ? { website: cleanWebsite } : {}),
+      });
+      toast.success('Converted to Client', 'Inquiry converted into a Client organisation.');
+      setConvertTargetInq(null);
+      if (detailData?.user?._id) {
+        openUserDetail(detailData.user._id);
+      }
+      load(page);
+      clientsApi
+        .list({ limit: 100 })
+        .then((res) => setClients(Array.isArray(res.data?.clients) ? res.data.clients : []))
+        .catch(() => {});
+    } catch (err) {
+      toast.error('Conversion failed', extractApiError(err));
+    } finally {
+      setConvertingInq(false);
     }
   };
 
@@ -407,7 +512,7 @@ export function AdminUsersPage() {
       </div>
 
       {/* ── Filter / Search Bar ── */}
-      <Card className="p-4">
+      <Card className="sticky top-16 z-20 p-4 bg-white/95 backdrop-blur-md dark:bg-obsidian-900/95">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
@@ -517,13 +622,21 @@ export function AdminUsersPage() {
                   users.map((u) => {
                     const roleCls = ROLE_COLOURS[u.role] || ROLE_COLOURS.user;
                     const RoleIcon = ROLE_ICON[u.role] || Users;
+                    const isSelf = isSelfTarget(u);
                     return (
                       <tr key={u._id} className="group hover:bg-brand-cyan/5 dark:hover:bg-white/5 transition">
                         <th scope="row" className="border-b border-surface-border/70 px-5 py-3.5 font-normal dark:border-white/5">
                           <div className="flex items-center gap-3">
                             <Avatar src={getAvatarUrl(u)} name={u.name} size="sm" />
                             <div className="min-w-0">
-                              <p className="font-semibold text-obsidian-900 dark:text-white truncate">{u.name}</p>
+                              <p className="font-semibold text-obsidian-900 dark:text-white truncate">
+                                {u.name}
+                                {isSelf && (
+                                  <span className="ml-1.5 inline-flex items-center rounded bg-brand-cyan/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-brand-azure dark:text-brand-sky">
+                                    You
+                                  </span>
+                                )}
+                              </p>
                               <p className="text-xs text-slate-500 truncate flex items-center gap-1">
                                 <Mail className="h-3 w-3 inline shrink-0" />{u.email}
                               </p>
@@ -550,7 +663,14 @@ export function AdminUsersPage() {
                             <Button size="sm" variant="secondary" onClick={() => openUserDetail(u._id)}>
                               <Eye className="h-3.5 w-3.5" /> 360°
                             </Button>
-                            {u.accountStatus === 'pending_verification' ? (
+                            {isSelf ? (
+                              <span
+                                className="inline-flex items-center gap-1 rounded-lg border border-surface-border bg-surface-canvas px-2.5 py-1 text-[11px] font-medium text-slate-500 dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-400"
+                                title="You cannot suspend, deactivate, or delete your own admin account"
+                              >
+                                <Shield className="h-3 w-3 text-brand-cyan" /> Protected
+                              </span>
+                            ) : u.accountStatus === 'pending_verification' ? (
                               <Button size="sm" variant="primary" onClick={() => handleLifecycle(u._id, 'activate')}>
                                 <UserCheck className="h-3.5 w-3.5" /> Activate
                               </Button>
@@ -590,7 +710,7 @@ export function AdminUsersPage() {
         </Card>
       )}
 
-      <Modal
+      <Drawer
         open={Boolean(detailData)}
         onClose={() => {
           setDetailData(null);
@@ -598,10 +718,10 @@ export function AdminUsersPage() {
         }}
         title={detailData?.user ? `User 360° — ${detailData.user.name}` : 'User Detail'}
         subtitle={detailData?.user?.email}
-        maxWidth="max-w-2xl"
+        width="max-w-2xl"
       >
         {detailData?.user && (
-          <div className="space-y-5 text-xs max-h-[75vh] overflow-y-auto pr-1">
+          <div className="space-y-5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-border bg-surface-canvas/70 p-4 dark:border-white/10 dark:bg-obsidian-950/70">
               <div className="flex items-center gap-3.5 min-w-0">
                 <Avatar src={getAvatarUrl(detailData.user)} name={detailData.user.name} size="lg" />
@@ -654,46 +774,80 @@ export function AdminUsersPage() {
             </div>
 
             <form onSubmit={handleUpdateUser} className="space-y-4 rounded-xl border border-surface-border p-4 dark:border-white/10">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Identity &amp; Role Permissions
-              </p>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Input label="Name *" required minLength={2} maxLength={120} value={editUserForm.name} onChange={(e) => setEditUserForm({ ...editUserForm, name: e.target.value })} />
-                <Select label="Role" value={editUserForm.role} onChange={(e) => setEditUserForm({ ...editUserForm, role: e.target.value })}>
-                  <option value="client">Client</option>
-                  <option value="user">User</option>
-                  <option value="delivery_lead">Delivery Lead</option>
-                  <option value="recruiter">Recruiter</option>
-                  <option value="specialist">Specialist</option>
-                  <option value="admin">Admin</option>
-                </Select>
-                <Input label="Designation" value={editUserForm.designation} onChange={(e) => setEditUserForm({ ...editUserForm, designation: e.target.value })} />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-border dark:border-white/10">
-                <div className="flex flex-wrap items-center gap-2">
-                  {!confirmAnonymize ? (
-                    <Button type="button" size="sm" variant="danger" onClick={() => setConfirmAnonymize(true)}>
-                      Anonymize Account
-                    </Button>
-                  ) : (
-                    <div className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1">
-                      <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">Confirm anonymize?</span>
-                      <Button type="button" size="sm" variant="danger" onClick={() => handleDeleteUser(detailData.user._id)}>
-                        Yes, Anonymize
-                      </Button>
-                      <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmAnonymize(false)}>
-                        Cancel
-                      </Button>
+              {(() => {
+                const isEditingSelf = isSelfTarget(detailData.user);
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Identity &amp; Role Permissions
+                      </p>
+                      {isEditingSelf && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-brand-cyan/30 bg-brand-cyan/10 px-2 py-0.5 text-[10px] font-semibold text-brand-azure dark:text-brand-sky">
+                          <Lock className="h-3 w-3" /> Own Account Protected
+                        </span>
+                      )}
                     </div>
-                  )}
-                  {detailData.user.accountStatus === 'active' && (
-                    <Button type="button" size="sm" variant="secondary" onClick={() => handleLifecycle(detailData.user._id, 'deactivate')}>
-                      Deactivate
-                    </Button>
-                  )}
-                </div>
-                <Button type="submit" size="sm" variant="primary">Save User</Button>
-              </div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <Input label="Name *" required minLength={2} maxLength={120} value={editUserForm.name} onChange={(e) => setEditUserForm({ ...editUserForm, name: e.target.value })} />
+                      <Select
+                        label={
+                          <span className="inline-flex items-center gap-1.5">
+                            Role
+                            {isEditingSelf && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                          </span>
+                        }
+                        disabled={isEditingSelf}
+                        value={isEditingSelf ? detailData.user.role : editUserForm.role}
+                        onChange={(e) => {
+                          if (!isEditingSelf) setEditUserForm({ ...editUserForm, role: e.target.value });
+                        }}
+                      >
+                        <option value="client">Client</option>
+                        <option value="user">User</option>
+                        <option value="delivery_lead">Delivery Lead</option>
+                        <option value="recruiter">Recruiter</option>
+                        <option value="specialist">Specialist</option>
+                        <option value="admin">Admin</option>
+                      </Select>
+                      <Input label="Designation" value={editUserForm.designation} onChange={(e) => setEditUserForm({ ...editUserForm, designation: e.target.value })} />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-border dark:border-white/10">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isEditingSelf ? (
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Role changes, deactivation, and deletion are disabled for your own admin session.
+                          </span>
+                        ) : (
+                          <>
+                            {!confirmAnonymize ? (
+                              <Button type="button" size="sm" variant="danger" onClick={() => setConfirmAnonymize(true)}>
+                                Anonymize Account
+                              </Button>
+                            ) : (
+                              <div className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1">
+                                <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">Confirm anonymize?</span>
+                                <Button type="button" size="sm" variant="danger" onClick={() => handleDeleteUser(detailData.user._id)}>
+                                  Yes, Anonymize
+                                </Button>
+                                <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmAnonymize(false)}>
+                                  Cancel
+                                </Button>
+                              </div>
+                            )}
+                            {detailData.user.accountStatus === 'active' && (
+                              <Button type="button" size="sm" variant="secondary" onClick={() => handleLifecycle(detailData.user._id, 'deactivate')}>
+                                Deactivate
+                              </Button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                      <Button type="submit" size="sm" variant="primary">Save User</Button>
+                    </div>
+                  </>
+                );
+              })()}
             </form>
 
             <div className="grid gap-3 sm:grid-cols-3">
@@ -720,6 +874,70 @@ export function AdminUsersPage() {
               </div>
             </div>
 
+            <div className="rounded-xl border border-surface-border p-3.5 dark:border-white/10 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  User Inquiries ({detailData.associated?.inquiries?.length || 0})
+                </p>
+                <span className="text-[11px] text-slate-400">Convert each inquiry into a Client organisation</span>
+              </div>
+              {!(detailData.associated?.inquiries?.length > 0) ? (
+                <p className="py-2 text-center text-[11px] text-slate-400">
+                  No inquiries associated with this user yet.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {detailData.associated.inquiries.map((inq) => {
+                    const isConverted = Boolean(inq.clientId);
+                    return (
+                      <div
+                        key={inq._id}
+                        className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-surface-border/70 bg-surface-canvas/60 px-3 py-2.5 dark:border-white/10 dark:bg-obsidian-950"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <CodeBadge code={inq.code || 'INQ'} />
+                            <StatusBadge status={inq.status || 'new'} />
+                            {isConverted && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                <CheckCircle2 className="h-3 w-3" /> Client Created
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {inq.companyName ? `${inq.companyName} • ` : ''}
+                            {formatDateTime(inq.createdAt)}
+                          </p>
+                        </div>
+                        <div className="shrink-0">
+                          {isConverted ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled
+                              title="This inquiry has already been converted to a Client organisation"
+                            >
+                              <Building2 className="h-3.5 w-3.5" /> Converted
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="primary"
+                              onClick={() => openConvertModal(inq)}
+                            >
+                              <Building2 className="h-3.5 w-3.5" /> Convert to Client
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             {detailData.associated?.activities?.length > 0 && (
               <div className="rounded-xl border border-surface-border p-3.5 dark:border-white/10 space-y-2">
                 <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Recent User Activity</p>
@@ -734,6 +952,58 @@ export function AdminUsersPage() {
               </div>
             )}
           </div>
+        )}
+      </Drawer>
+
+      <Modal
+        open={Boolean(convertTargetInq)}
+        onClose={() => !convertingInq && setConvertTargetInq(null)}
+        title={convertTargetInq ? `Convert Inquiry ${convertTargetInq.code || ''} to Client` : 'Convert to Client'}
+        subtitle="Creates a Client organisation and links this inquiry."
+      >
+        {convertTargetInq && (
+          <form onSubmit={handleConvertInquiryToClient} className="space-y-3.5">
+            <Input
+              label="Client / Company Name *"
+              required
+              minLength={2}
+              maxLength={180}
+              value={convertForm.companyName}
+              onChange={(e) => setConvertForm({ ...convertForm, companyName: e.target.value })}
+            />
+            <Select
+              label="Industry Segment"
+              value={convertForm.segment}
+              onChange={(e) => setConvertForm({ ...convertForm, segment: e.target.value })}
+            >
+              {SEGMENTS.map((s) => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </Select>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                label="GSTIN (Optional)"
+                maxLength={20}
+                value={convertForm.gstin}
+                onChange={(e) => setConvertForm({ ...convertForm, gstin: e.target.value })}
+              />
+              <Input
+                label="Website (Optional)"
+                type="url"
+                placeholder="https://example.com"
+                value={convertForm.website}
+                onChange={(e) => setConvertForm({ ...convertForm, website: e.target.value })}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="secondary" disabled={convertingInq} onClick={() => setConvertTargetInq(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={convertingInq}>
+                <Building2 className="h-4 w-4" /> Convert to Client
+              </Button>
+            </div>
+          </form>
         )}
       </Modal>
 
@@ -830,9 +1100,6 @@ export function AdminSettingsPage() {
   const [faqs, setFaqs] = useState([]);
   const [testimonials, setTestimonials] = useState([]);
   const [portfolio, setPortfolio] = useState([]);
-  const [foundingPartners, setFoundingPartners] = useState(() => resolveFoundingPartners());
-  const [savingPartners, setSavingPartners] = useState(false);
-  const [uploadingPartnerId, setUploadingPartnerId] = useState(null);
 
   const [newFaq, setNewFaq] = useState({ question: '', answer: '', category: 'general', isPublished: true });
   const [newTestimonial, setNewTestimonial] = useState({ authorName: '', roleOrCompany: '', quote: '', rating: 5, isPublished: true });
@@ -900,9 +1167,6 @@ export function AdminSettingsPage() {
     setFaqs(wc.faqs || []);
     setTestimonials(wc.testimonials || []);
     setPortfolio(wc.portfolio || []);
-    if (Array.isArray(wc.foundingPartners)) {
-      setFoundingPartners(resolveFoundingPartners(wc.foundingPartners));
-    }
   };
 
   const loadAll = () => {
@@ -1078,20 +1342,9 @@ export function AdminSettingsPage() {
     }
   };
 
-  const handlePartnerPhotoUpload = async (_partnerId, file) => {
-    if (!file) return;
-    toast.error('This feature is currently unavailable.', 'Founding Partners database storage is not supported by the current backend API.');
-  };
-
-  const handleSaveFoundingPartners = async (e) => {
-    e.preventDefault();
-    toast.error('This feature is currently unavailable.', 'Founding Partners database storage is not supported by the current backend API.');
-  };
-
   const cmsTabs = [
     { key: 'settings', label: 'Company, SEO & Disclaimers', icon: SlidersHorizontal },
     { key: 'content', label: 'Hero, About & Social', icon: Globe },
-    { key: 'partners', label: 'Founding Partners (4)', icon: Users },
     { key: 'collections', label: `FAQs, Portfolio & Testimonials (${faqs.length + portfolio.length + testimonials.length})`, icon: FileText },
   ];
 
@@ -1116,9 +1369,6 @@ export function AdminSettingsPage() {
     }
   };
 
-  const configuredPartnersCount = foundingPartners.filter(
-    (p) => (p.name || '').trim().length > 0 && (p.designation || '').trim().length > 0
-  ).length;
   const objectiveLinesCount = aboutCms.objectivesText.split('\n').map((l) => l.trim()).filter(Boolean).length;
 
   return (
@@ -1126,7 +1376,7 @@ export function AdminSettingsPage() {
       <PageHeader
         badge="ADMIN CMS & SETTINGS"
         title="Site Settings & Public Content"
-        description="Manage global company settings, disclaimers, SEO metadata, hero/about copy, founding partners, FAQs, portfolio, and testimonials."
+        description="Manage global company settings, disclaimers, SEO metadata, hero/about copy, FAQs, portfolio, and testimonials."
         actions={
           <Button variant="secondary" size="sm" onClick={loadAll} disabled={refreshing}>
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
@@ -1155,12 +1405,20 @@ export function AdminSettingsPage() {
               tabIndex={isSelected ? 0 : -1}
               onClick={() => selectTab(t.key)}
               onKeyDown={(e) => handleTabKeyDown(e, idx)}
-              className={`relative flex-none inline-flex items-center gap-2 whitespace-nowrap px-4 py-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60 after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] ${
+              className={`relative flex-none inline-flex items-center gap-2 whitespace-nowrap px-4 py-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60 ${
                 isSelected
-                  ? 'text-brand-navy dark:text-brand-sky after:border-brand-navy dark:after:border-brand-cyan'
-                  : 'text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white after:border-transparent'
+                  ? 'text-brand-navy dark:text-brand-sky'
+                  : 'text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
+              {isSelected && (
+                <motion.span
+                  layoutId="adminCmsTabUnderline"
+                  transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-brand-navy dark:bg-brand-cyan"
+                  aria-hidden="true"
+                />
+              )}
               <Icon className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-brand-cyan' : ''}`} />
               <span>{t.label}</span>
             </button>
@@ -1168,8 +1426,18 @@ export function AdminSettingsPage() {
         })}
       </div>
 
+      <AnimatePresence mode="wait">
       {tab === 'settings' && (
-        <div role="tabpanel" aria-labelledby={`${baseId}-tab-settings`} tabIndex={0}>
+        <motion.div
+          key="settings"
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-settings`}
+          tabIndex={0}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+        >
           <form onSubmit={handleSaveSettings} className="space-y-6">
             <Card className="p-6 space-y-5">
               <div className="flex items-center justify-between border-b border-surface-border pb-3 dark:border-white/10">
@@ -1257,11 +1525,20 @@ export function AdminSettingsPage() {
               </div>
             </Card>
           </form>
-        </div>
+        </motion.div>
       )}
 
       {tab === 'content' && (
-        <div role="tabpanel" aria-labelledby={`${baseId}-tab-content`} tabIndex={0}>
+        <motion.div
+          key="content"
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-content`}
+          tabIndex={0}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+        >
           <form onSubmit={handleSaveCms} className="space-y-6">
             <div className="grid gap-6 lg:grid-cols-2">
               <Card className="p-6 space-y-4">
@@ -1342,141 +1619,21 @@ export function AdminSettingsPage() {
               </Button>
             </div>
           </form>
-        </div>
-      )}
-
-      {tab === 'partners' && (
-        <div role="tabpanel" aria-labelledby={`${baseId}-tab-partners`} tabIndex={0}>
-          <Card className="p-6">
-            <form onSubmit={handleSaveFoundingPartners} className="space-y-6">
-              <div className="flex flex-col gap-3 border-b border-surface-border pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">
-                      Our Founding Partners (4 Core Members)
-                    </h2>
-                    <CodeBadge code={`${configuredPartnersCount} / 4 CONFIGURED`} />
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Upload portrait photos and update real names and designations for the four founding partner slots shown on About &amp; Workspace Overview.
-                  </p>
-                </div>
-                <Button type="submit" variant="primary" size="sm" loading={savingPartners}>
-                  <CheckCircle2 className="h-4 w-4" /> Save Founding Partners
-                </Button>
-              </div>
-
-              <div className="rounded-xl border border-amber-300/70 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200 flex items-start gap-2.5">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
-                <div>
-                  <p className="font-semibold">This feature is currently unavailable.</p>
-                  <p className="mt-0.5 opacity-90">
-                    The backend CMS endpoints do not yet support persisting Founding Partners profiles or partner portrait uploads. Attempting to save or upload will notify that this feature is unavailable.
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                {foundingPartners.map((partner, idx) => {
-                  const isConfigured = Boolean(partner.name?.trim() && partner.designation?.trim());
-                  return (
-                    <div
-                      key={partner.id}
-                      className="rounded-xl border border-surface-border bg-surface-canvas/60 p-4 space-y-4 dark:border-white/10 dark:bg-obsidian-950/60"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex h-6 items-center rounded-md bg-brand-cyan/10 px-2 font-mono text-[11px] font-bold text-brand-azure dark:text-brand-sky">
-                            PARTNER {partner.slotLabel}
-                          </span>
-                          <span className={`text-[11px] font-medium ${isConfigured ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
-                            {isConfigured ? 'Configured' : 'Placeholder'}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white px-2.5 py-1 text-xs font-semibold text-obsidian-900 hover:bg-surface-muted transition dark:border-white/15 dark:bg-obsidian-900 dark:text-white">
-                            {uploadingPartnerId === partner.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Upload className="h-3.5 w-3.5 text-brand-cyan" />
-                            )}
-                            {partner.photoUrl ? 'Replace Photo' : 'Upload Photo'}
-                            <input
-                              type="file"
-                              className="hidden"
-                              accept="image/jpeg,image/png,image/webp,image/gif"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                e.target.value = '';
-                                handlePartnerPhotoUpload(partner.id, f);
-                              }}
-                            />
-                          </label>
-                          {partner.photoUrl && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setFoundingPartners((prev) =>
-                                  prev.map((p) => (p.id === partner.id ? { ...p, photoUrl: null } : p))
-                                )
-                              }
-                              className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10 transition"
-                              aria-label={`Remove photo for partner ${partner.slotLabel}`}
-                              title="Remove photo"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-start gap-4">
-                        {partner.photoUrl && isSafeHttpUrl(partner.photoUrl) ? (
-                          <img
-                            src={partner.photoUrl}
-                            alt={partner.name || `Partner ${partner.slotLabel}`}
-                            className="h-24 w-24 shrink-0 rounded-xl object-cover object-top border border-surface-border dark:border-white/10"
-                          />
-                        ) : (
-                          <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-surface-border bg-white/80 text-slate-400 dark:border-white/15 dark:bg-obsidian-900">
-                            <Users className="h-6 w-6 opacity-60" />
-                            <span className="mt-1 font-mono text-[9px] uppercase">No Photo</span>
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0 space-y-3">
-                          <Input
-                            label="Full Name"
-                            placeholder="Enter partner full name"
-                            value={partner.name}
-                            onChange={(e) =>
-                              setFoundingPartners((prev) =>
-                                prev.map((p, i) => (i === idx ? { ...p, name: e.target.value } : p))
-                              )
-                            }
-                          />
-                          <Input
-                            label="Designation"
-                            placeholder="Enter actual designation"
-                            value={partner.designation}
-                            onChange={(e) =>
-                              setFoundingPartners((prev) =>
-                                prev.map((p, i) => (i === idx ? { ...p, designation: e.target.value } : p))
-                              )
-                            }
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </form>
-          </Card>
-        </div>
+        </motion.div>
       )}
 
       {tab === 'collections' && (
-        <div role="tabpanel" aria-labelledby={`${baseId}-tab-collections`} tabIndex={0} className="space-y-6">
+        <motion.div
+          key="collections"
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-collections`}
+          tabIndex={0}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+          className="space-y-6"
+        >
           <div className="grid gap-6 lg:grid-cols-3">
             <Card className="p-5 flex flex-col justify-between space-y-4">
               <div className="space-y-3">
@@ -1693,8 +1850,9 @@ export function AdminSettingsPage() {
               </div>
             </Card>
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -1800,13 +1958,21 @@ export function AdminAuditLogsPage() {
                   setEntityType(ent);
                   setPage(1);
                 }}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                className={`relative rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-brand-navy text-white dark:bg-brand-cyan dark:text-obsidian-950'
+                    ? 'text-white dark:text-obsidian-950'
                     : 'border border-surface-border bg-white text-slate-600 hover:bg-surface-muted dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300 dark:hover:bg-white/5'
                 }`}
               >
-                {ent || 'All Entities'}
+                {active && (
+                  <motion.span
+                    layoutId="auditEntityFilter"
+                    transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                    className="absolute inset-0 rounded-lg bg-brand-navy dark:bg-brand-cyan pointer-events-none"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{ent || 'All Entities'}</span>
               </button>
             );
           })}

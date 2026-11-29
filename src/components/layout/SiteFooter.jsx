@@ -67,14 +67,6 @@ export function SiteFooter({ services = [], company = null, user = null }) {
               </li>
               <li>
                 <Link
-                  to={inWorkspace ? '/app/overview#founding-partners' : '/#founding-partners'}
-                  className="transition-colors hover:text-brand-sky"
-                >
-                  Our Founding Partners
-                </Link>
-              </li>
-              <li>
-                <Link
                   to={inWorkspace ? '/app/overview#why-choose-lch' : '/#why-choose-lch'}
                   className="transition-colors hover:text-brand-sky"
                 >

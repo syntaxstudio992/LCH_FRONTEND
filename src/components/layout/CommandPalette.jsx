@@ -4,28 +4,24 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search,
   LayoutDashboard,
-  FileText,
   FolderKanban,
   Receipt,
   Layers,
   MessageSquarePlus,
-  SunMoon,
   ArrowRight,
   Compass,
   Info,
   UserCircle,
   Bell,
 } from 'lucide-react';
-import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../hooks/useAuth';
-import { INTERNAL_ROLES, ROLES } from '../../utils/constants';
+import { ROLES } from '../../utils/constants';
 import { EASE_OUT_EXPO } from '../motion/MotionPrimitives';
 
 export function CommandPalette({ variant = 'default', className = '' }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
-  const { toggleTheme, theme } = useTheme();
   const { user } = useAuth();
   const isPortal = Boolean(user);
 
@@ -43,11 +39,9 @@ export function CommandPalette({ variant = 'default', className = '' }) {
   }, []);
 
   const isAdmin = user?.role === ROLES.ADMIN;
-  const canSeeProposals = user && (INTERNAL_ROLES.includes(user.role) || user.role === ROLES.CLIENT);
-  const canSeeInvoices = user && (isAdmin || user.role === ROLES.CLIENT);
+  const canSeeInvoices = user && (isAdmin || user.role === ROLES.CLIENT || user.role === ROLES.USER);
 
   const actions = [
-    { label: 'Overview', group: isPortal ? 'Workspace' : 'Public', icon: Compass, run: () => navigate(isPortal ? '/app/overview' : '/') },
     { label: 'Explore Service Verticals', group: isPortal ? 'Workspace' : 'Public', icon: Layers, run: () => navigate(isPortal ? '/app/explore-services' : '/services') },
     { label: 'About LCH & Operating Model', group: isPortal ? 'Workspace' : 'Public', icon: Info, run: () => navigate(isPortal ? '/app/about' : '/about') },
     { label: 'Start a Conversation (Inquiry)', group: isPortal ? 'Workspace' : 'Public', icon: MessageSquarePlus, run: () => navigate(isPortal ? '/app/conversation' : '/contact') },
@@ -63,9 +57,6 @@ export function CommandPalette({ variant = 'default', className = '' }) {
                 { label: 'Audit Logs', group: 'Admin', icon: Bell, run: () => navigate('/app/admin/audit-logs') },
               ]
             : []),
-          ...(canSeeProposals
-            ? [{ label: 'View Proposals & Approvals', group: 'Workspace', icon: FileText, run: () => navigate('/app/proposals') }]
-            : []),
           { label: 'Active Projects & Milestones', group: 'Workspace', icon: FolderKanban, run: () => navigate('/app/projects') },
           ...(canSeeInvoices
             ? [{ label: 'Invoices & Billing', group: 'Workspace', icon: Receipt, run: () => navigate('/app/invoices') }]
@@ -74,12 +65,6 @@ export function CommandPalette({ variant = 'default', className = '' }) {
           { label: 'Notifications Inbox', group: 'Account', icon: Bell, run: () => navigate('/app/notifications') },
         ]
       : [{ label: 'Sign In to Client / Staff Portal', group: 'Account', icon: LayoutDashboard, run: () => navigate('/login') }]),
-    {
-      label: `Switch to ${theme === 'dark' ? 'Alabaster Light' : 'Obsidian Studio'} Mode`,
-      group: 'Preferences',
-      icon: SunMoon,
-      run: () => toggleTheme(),
-    },
   ];
 
   const filtered = actions.filter((a) => a.label.toLowerCase().includes(query.toLowerCase()));
@@ -134,7 +119,7 @@ export function CommandPalette({ variant = 'default', className = '' }) {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Jump to services, projects, proposals, or toggle theme..."
+                  placeholder="Jump to services or projects..."
                   className="w-full bg-transparent text-sm text-obsidian-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
                 />
               </div>

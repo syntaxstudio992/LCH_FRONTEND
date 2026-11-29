@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Loader2, X } from 'lucide-react';
+import { Check, ChevronDown, Loader2, X } from 'lucide-react';
 import { formatStatusLabel, getInitials, getStatusStyle } from '../../utils/formatters';
 import { isSafeHttpUrl, sanitizePhoneInput, validatePhoneNumber } from '../../utils/security';
 import { EASE_OUT_EXPO } from '../motion/MotionPrimitives';
@@ -240,8 +240,168 @@ export function Select({ label, error, children, className = '', id, ...props })
   );
 }
 
+/**
+ * Accessible multi-select dropdown for choosing service verticals in inquiry forms.
+ */
+export function ServiceVerticalsDropdown({
+  label = 'Select Service Verticals *',
+  services = [],
+  selected = [],
+  onToggle,
+  verticals = {},
+  placeholder = 'Select service verticals...',
+  className = '',
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const labelId = useId();
+  const listboxId = useId();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const selectedItems = services.filter((s) => selected.includes(s._id));
+  const summaryText =
+    selectedItems.length === 0
+      ? placeholder
+      : selectedItems.length === 1
+      ? selectedItems[0].name
+      : `${selectedItems.length} service verticals selected`;
+
+  return (
+    <div ref={rootRef} className={`relative space-y-1.5 ${className}`}>
+      {label && (
+        <label id={labelId} className="block text-xs font-medium text-obsidian-700 dark:text-slate-300">
+          {label}
+        </label>
+      )}
+      <button
+        type="button"
+        aria-labelledby={label ? labelId : undefined}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listboxId}
+        onClick={() => setOpen((v) => !v)}
+        className={`flex w-full items-center justify-between gap-2 rounded-lg border bg-white px-3.5 py-2.5 text-left text-sm transition focus:outline-none focus:ring-2 focus:ring-brand-cyan/25 focus:border-brand-cyan dark:bg-obsidian-950 dark:border-white/15 ${
+          open ? 'border-brand-cyan ring-2 ring-brand-cyan/25' : 'border-surface-border'
+        }`}
+      >
+        <span className={`truncate ${selectedItems.length === 0 ? 'text-slate-400 dark:text-slate-500' : 'text-obsidian-900 dark:text-white font-medium'}`}>
+          {summaryText}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ${open ? 'rotate-180 text-brand-cyan' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            id={listboxId}
+            role="listbox"
+            aria-multiselectable="true"
+            aria-labelledby={label ? labelId : undefined}
+            initial={{ opacity: 0, y: -4, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.985 }}
+            transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+            className="absolute left-0 right-0 z-30 mt-1 max-h-60 origin-top overflow-y-auto rounded-xl border border-surface-border bg-white p-1.5 shadow-elevated dark:border-white/15 dark:bg-obsidian-900"
+          >
+            {services.length === 0 ? (
+              <p className="px-3 py-2 text-xs text-slate-400">No service verticals available.</p>
+            ) : (
+              services.map((srv) => {
+                const active = selected.includes(srv._id);
+                const vMeta = verticals[srv.vertical];
+                return (
+                  <button
+                    key={srv._id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onClick={() => onToggle?.(srv._id)}
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition ${
+                      active
+                        ? 'bg-brand-cyan/10 text-obsidian-900 font-semibold dark:text-white'
+                        : 'text-slate-700 hover:bg-surface-muted dark:text-slate-200 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      {vMeta && (
+                        <span className="block font-mono text-[9px] uppercase tracking-wider text-slate-400">
+                          {vMeta.number} • {vMeta.shortLabel}
+                        </span>
+                      )}
+                      <span className="block truncate">{srv.name}</span>
+                    </div>
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                        active
+                          ? 'border-brand-cyan bg-brand-cyan text-white'
+                          : 'border-slate-300 dark:border-white/20'
+                      }`}
+                    >
+                      {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {selectedItems.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          <AnimatePresence initial={false}>
+            {selectedItems.map((srv) => (
+              <motion.span
+                layout
+                key={srv._id}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.85 }}
+                transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                className="inline-flex items-center gap-1 rounded-md border border-brand-cyan/30 bg-brand-cyan/10 px-2 py-0.5 text-[11px] font-medium text-obsidian-900 dark:text-slate-100"
+              >
+                <span>{srv.name}</span>
+                <button
+                  type="button"
+                  onClick={() => onToggle?.(srv._id)}
+                  aria-label={`Remove ${srv.name}`}
+                  className="rounded p-0.5 text-slate-500 hover:text-rose-500 dark:text-slate-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </motion.span>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Skeleton({ className = '' }) {
-  return <div className={`animate-pulse rounded-xl bg-slate-200/70 dark:bg-obsidian-800 ${className}`} />;
+  return <div className={`lch-shimmer rounded-xl bg-slate-200/75 dark:bg-obsidian-800 ${className}`} />;
 }
 
 export function TableSkeleton({ rows = 5 }) {
@@ -312,6 +472,63 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
               </button>
             </div>
             <div className="max-h-[80vh] overflow-y-auto p-6">{children}</div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function Drawer({ open, onClose, title, subtitle, children, width = 'max-w-2xl' }) {
+  const headingId = useId();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => e.key === 'Escape' && onClose?.();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose?.();
+          }}
+          className="fixed inset-0 z-50 flex justify-end bg-obsidian-950/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={headingId}
+        >
+          <motion.div
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+            className={`flex h-full w-full ${width} flex-col border-l border-surface-border bg-white shadow-elevated dark:border-white/15 dark:bg-obsidian-900 overscroll-contain`}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-surface-border px-6 py-4 dark:border-white/10">
+              <div className="min-w-0">
+                <h2 id={headingId} className="font-display text-lg font-semibold text-obsidian-900 dark:text-white truncate">
+                  {title}
+                </h2>
+                {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">{subtitle}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-surface-muted hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+                aria-label="Close panel"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-6 overscroll-contain">{children}</div>
           </motion.div>
         </motion.div>
       )}

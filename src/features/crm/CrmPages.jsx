@@ -25,6 +25,7 @@ import {
   Button,
   Card,
   CodeBadge,
+  Drawer,
   EmptyState,
   Input,
   Modal,
@@ -63,6 +64,9 @@ export function InquiriesPage() {
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState(null);
+  const [convertTarget, setConvertTarget] = useState(null);
+  const [convertForm, setConvertForm] = useState({ companyName: '', segment: 'other', gstin: '', website: '' });
+  const [converting, setConverting] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [editStatus, setEditStatus] = useState('');
   const [lostReason, setLostReason] = useState('');
@@ -129,19 +133,33 @@ export function InquiriesPage() {
     return () => window.removeEventListener('lch:admin-refresh', onRefresh);
   }, [page, statusFilter, segmentFilter, includeArchived, search]);
 
+  const syncEditFields = (inq) => {
+    if (!inq) return;
+    setEditStatus(inq.status || 'new');
+    setLostReason(inq.lostReason || '');
+    setFollowUpAt(inq.followUpAt ? String(inq.followUpAt).slice(0, 10) : '');
+    setEditBudgetRange(inq.budgetRange || 'undecided');
+    setEditTimeline(inq.expectedTimeline || '');
+    setEditAssignedTo(inq.assignedTo?._id || inq.assignedTo || '');
+  };
+
   const openDetail = async (id) => {
+    const preview = items.find((item) => item._id === id);
+    if (preview) {
+      setDetail(preview);
+      syncEditFields(preview);
+    }
     try {
       const res = await inquiriesApi.get(id);
       const inq = res.data?.inquiry || res.data;
-      setDetail(inq);
-      setEditStatus(inq.status || 'new');
-      setLostReason(inq.lostReason || '');
-      setFollowUpAt(inq.followUpAt ? String(inq.followUpAt).slice(0, 10) : '');
-      setEditBudgetRange(inq.budgetRange || 'undecided');
-      setEditTimeline(inq.expectedTimeline || '');
-      setEditAssignedTo(inq.assignedTo?._id || inq.assignedTo || '');
+      if (inq) {
+        setDetail(inq);
+        syncEditFields(inq);
+      }
     } catch (err) {
-      toast.error('Unable to load inquiry', extractApiError(err));
+      if (!preview) {
+        toast.error('Unable to load inquiry', extractApiError(err));
+      }
     }
   };
 
@@ -246,17 +264,59 @@ export function InquiriesPage() {
     }
   };
 
-  const handleConvert = async (inq) => {
+  const openConvertModal = (inq) => {
+    if (!inq) return;
+    setConvertTarget(inq);
+    setConvertForm({
+      companyName: inq.companyName || inq.name || '',
+      segment: inq.segment || 'other',
+      gstin: '',
+      website: '',
+    });
+  };
+
+  const handleConvertSubmit = async (e) => {
+    e.preventDefault();
+    if (!convertTarget) return;
+    const cleanCompany = sanitizeText(convertForm.companyName, 180);
+    if (cleanCompany.length < 2) {
+      toast.error('Company name required', 'Enter at least 2 characters for the client organisation.');
+      return;
+    }
+    const cleanWebsite = String(convertForm.website || '').trim();
+    if (cleanWebsite && !isSafeHttpUrl(cleanWebsite)) {
+      toast.error('Invalid website URL', 'Use a valid https:// or http:// URL.');
+      return;
+    }
+    const cleanGstin = sanitizeText(convertForm.gstin, 20);
+    setConverting(true);
     try {
-      await inquiriesApi.convert(inq._id, {
-        companyName: inq.companyName || inq.name,
-        segment: inq.segment || 'other',
+      const res = await inquiriesApi.convert(convertTarget._id, {
+        companyName: cleanCompany,
+        segment: convertForm.segment || 'other',
+        ...(cleanGstin ? { gstin: cleanGstin } : {}),
+        ...(cleanWebsite ? { website: cleanWebsite } : {}),
       });
       toast.success('Converted to Client', 'A new Client organisation record has been created.');
-      setDetail(null);
+      const convertedId = convertTarget._id;
+      setConvertTarget(null);
+      if (detail?._id === convertedId) {
+        const updatedInq = res?.data?.inquiry;
+        const createdClient = res?.data?.client;
+        if (updatedInq || createdClient) {
+          setDetail((prev) => ({
+            ...(prev || {}),
+            ...(updatedInq || {}),
+            clientId: createdClient || updatedInq?.clientId || prev?.clientId,
+          }));
+        }
+        openDetail(convertedId);
+      }
       load(page);
     } catch (err) {
       toast.error('Conversion failed', extractApiError(err));
+    } finally {
+      setConverting(false);
     }
   };
 
@@ -293,7 +353,7 @@ export function InquiriesPage() {
         }
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+      <div className="sticky top-16 z-20 mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-surface-border bg-white/95 p-3 shadow-card backdrop-blur-md dark:border-white/10 dark:bg-obsidian-900/95">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
@@ -422,10 +482,15 @@ export function InquiriesPage() {
                       <Button size="sm" variant="secondary" onClick={() => openDetail(inq._id)}>
                         <Eye className="h-3.5 w-3.5" /> Inspect
                       </Button>
-                      {isAdmin && !inq.clientId && inq.status !== 'won' && (
-                        <Button size="sm" variant="primary" onClick={() => handleConvert(inq)}>
-                          <ArrowRightLeft className="h-3.5 w-3.5" /> Convert
+                      {isAdmin && !inq.clientId && (
+                        <Button size="sm" variant="primary" onClick={() => openConvertModal(inq)}>
+                          <ArrowRightLeft className="h-3.5 w-3.5" /> Convert to Client
                         </Button>
+                      )}
+                      {inq.clientId && (
+                        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          Converted
+                        </span>
                       )}
                     </td>
                   </tr>
@@ -508,9 +573,15 @@ export function InquiriesPage() {
         </form>
       </Modal>
 
-      <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title={detail ? `Inquiry ${detail.code || ''}` : 'Inquiry'} maxWidth="max-w-3xl">
+      <Drawer
+        open={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        title={detail ? `Inquiry ${detail.code || ''}` : 'Inquiry'}
+        subtitle={detail ? `${detail.companyName || detail.name} • ${detail.email || ''}` : undefined}
+        width="max-w-2xl"
+      >
         {detail && (
-          <div className="space-y-4 text-sm max-h-[75vh] overflow-y-auto pr-1">
+          <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-surface-border pb-3 dark:border-white/10">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -526,7 +597,14 @@ export function InquiriesPage() {
                   {detail.name} • {detail.email} • {detail.phone}
                 </p>
               </div>
-              <StatusBadge status={detail.status} />
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={detail.status} />
+                {isAdmin && !detail.clientId && (
+                  <Button type="button" size="sm" variant="primary" onClick={() => openConvertModal(detail)}>
+                    <ArrowRightLeft className="h-3.5 w-3.5" /> Convert to Client
+                  </Button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 rounded-xl border border-surface-border bg-surface-canvas/60 p-3.5 text-xs dark:border-white/10 dark:bg-obsidian-950/60">
@@ -575,7 +653,13 @@ export function InquiriesPage() {
               <div>
                 <span className="font-mono text-[10px] uppercase text-slate-400">Account / Client Link</span>
                 <p className="mt-0.5 font-medium text-obsidian-900 dark:text-white">
-                  {detail.clientId ? 'Converted to Client' : detail.submittedBy ? 'Signed-in User' : 'Guest / Lead'}
+                  {detail.clientId
+                    ? detail.clientId.companyName
+                      ? `Converted (${detail.clientId.companyName})`
+                      : 'Converted to Client'
+                    : detail.submittedBy
+                      ? `Signed-in User${detail.submittedBy.name ? ` (${detail.submittedBy.name})` : ''}`
+                      : 'Guest / Lead'}
                 </p>
               </div>
               <div>
@@ -654,7 +738,7 @@ export function InquiriesPage() {
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit" size="sm" variant="primary">Save Inquiry Updates</Button>
                   {!detail.clientId && (
-                    <Button type="button" size="sm" variant="secondary" onClick={() => handleConvert(detail)}>
+                    <Button type="button" size="sm" variant="secondary" onClick={() => openConvertModal(detail)}>
                       <ArrowRightLeft className="h-3.5 w-3.5" /> Convert to Client
                     </Button>
                   )}
@@ -695,6 +779,58 @@ export function InquiriesPage() {
               )}
             </div>
           </div>
+        )}
+      </Drawer>
+
+      <Modal
+        open={Boolean(convertTarget)}
+        onClose={() => !converting && setConvertTarget(null)}
+        title={convertTarget ? `Convert Inquiry ${convertTarget.code || ''} to Client` : 'Convert Inquiry to Client'}
+        subtitle="Creates a Client organisation record linked to this inquiry."
+      >
+        {convertTarget && (
+          <form onSubmit={handleConvertSubmit} className="space-y-3.5">
+            <Input
+              label="Client / Company Name *"
+              required
+              minLength={2}
+              maxLength={180}
+              value={convertForm.companyName}
+              onChange={(e) => setConvertForm({ ...convertForm, companyName: e.target.value })}
+            />
+            <Select
+              label="Industry Segment"
+              value={convertForm.segment}
+              onChange={(e) => setConvertForm({ ...convertForm, segment: e.target.value })}
+            >
+              {SEGMENTS.map((s) => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </Select>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                label="GSTIN (Optional)"
+                maxLength={20}
+                value={convertForm.gstin}
+                onChange={(e) => setConvertForm({ ...convertForm, gstin: e.target.value })}
+              />
+              <Input
+                label="Website (Optional)"
+                type="url"
+                placeholder="https://example.com"
+                value={convertForm.website}
+                onChange={(e) => setConvertForm({ ...convertForm, website: e.target.value })}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="secondary" disabled={converting} onClick={() => setConvertTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={converting}>
+                <ArrowRightLeft className="h-4 w-4" /> Convert to Client
+              </Button>
+            </div>
+          </form>
         )}
       </Modal>
     </div>
@@ -896,7 +1032,7 @@ export function ClientsPage() {
       />
 
       {user?.role !== ROLES.CLIENT && (
-        <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="sticky top-16 z-20 mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-surface-border bg-white/95 p-3 shadow-card backdrop-blur-md dark:border-white/10 dark:bg-obsidian-900/95">
           <div className="relative flex-1 min-w-[220px] max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input

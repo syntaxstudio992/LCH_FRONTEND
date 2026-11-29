@@ -133,7 +133,7 @@ export function PublicLayout() {
                   </Link>
                   <Link to="/contact" className="shrink-0">
                     <Button variant="primary" size="sm" className="whitespace-nowrap">
-                      Get Proposal
+                      Start Consultation
                     </Button>
                   </Link>
                 </>

@@ -7,6 +7,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { INTERNAL_ROLES, VERTICALS } from '../../utils/constants';
 import { formatDate } from '../../utils/formatters';
+import { StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
 import {
   Button,
   Card,
@@ -147,48 +148,41 @@ export function ProjectsPage() {
       ) : projects.length === 0 ? (
         <EmptyState icon={FolderKanban} title="No projects yet" description="Projects are initialized automatically on proposal approval or created directly by staff." />
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <StaggerContainer className="grid gap-5 md:grid-cols-2">
           {projects.map((p) => {
             const v = VERTICALS[p.vertical] || VERTICALS.it;
             const totalMs = p.milestones?.length || 0;
             const doneMs = p.milestones?.filter((m) => m.status === 'approved').length || 0;
-            const pct = totalMs ? Math.round((doneMs / totalMs) * 100) : 0;
 
             return (
-              <Link key={p._id} to={`/app/projects/${p._id}`}>
-                <Card hoverable className={`h-full p-6 border-l-4 ${v.borderAccent}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <CodeBadge code={p.code} />
-                    <div className="flex items-center gap-2">
-                      <StatusBadge status={p.health} />
-                      <StatusBadge status={p.status} />
+              <StaggerItem key={p._id} className="h-full">
+                <Link to={`/app/projects/${p._id}`} className="group block h-full">
+                  <Card hoverable className={`h-full p-6 border-l-4 ${v.borderAccent}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <CodeBadge code={p.code} />
+                      <div className="flex items-center gap-2">
+                        <StatusBadge status={p.health} />
+                        <StatusBadge status={p.status} />
+                      </div>
                     </div>
-                  </div>
-                  <h2 className="mt-3 font-display text-lg font-bold text-obsidian-900 dark:text-white">{p.title}</h2>
-                  <p className="mt-1 text-xs text-slate-500">{p.clientId?.companyName || 'Client Organisation'}</p>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 line-clamp-2">{p.description}</p>
+                    <h2 className="mt-3 font-display text-lg font-bold text-obsidian-900 dark:text-white">{p.title}</h2>
+                    <p className="mt-1 text-xs text-slate-500">{p.clientId?.companyName || 'Client Organisation'}</p>
+                    <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 line-clamp-2">{p.description}</p>
 
-                  <div className="mt-5">
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="font-medium text-slate-500">Milestones ({doneMs}/{totalMs})</span>
-                      <span className="font-mono font-semibold text-obsidian-900 dark:text-white tabular-nums">{pct}%</span>
+                    <div className="mt-5 pt-3 border-t border-surface-border dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                      <span>
+                        Milestones ({doneMs}/{totalMs}) • Target End: {formatDate(p.endDate)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-brand-azure dark:text-brand-sky">
+                        Open Workspace <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                      </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-obsidian-800 overflow-hidden">
-                      <div className="h-full rounded-full bg-brand-cyan transition-all" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-surface-border dark:border-white/10 flex items-center justify-between text-xs text-slate-500">
-                    <span>Target End: {formatDate(p.endDate)}</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-brand-azure dark:text-brand-sky">
-                      Open Workspace <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                </Card>
-              </Link>
+                  </Card>
+                </Link>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerContainer>
       )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Create Project Directly">

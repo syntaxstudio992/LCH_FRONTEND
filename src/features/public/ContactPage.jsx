@@ -9,7 +9,7 @@ import { BUDGET_RANGES, SEGMENTS, VERTICALS } from '../../utils/constants';
 import { isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
-import { Button, Card, Input, PhoneInput, Select, Textarea } from '../../components/ui/Primitives';
+import { Button, Card, Input, PhoneInput, Select, ServiceVerticalsDropdown, Textarea } from '../../components/ui/Primitives';
 
 export function ContactPage() {
   const { user, loading: authLoading } = useAuth();
@@ -22,14 +22,20 @@ export function ContactPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const userCompany = user?.companyName || user?.client?.companyName || '';
+  const userLocation = [user?.city, user?.state].filter(Boolean).join(', ');
   const lockedFields = {
     name: Boolean(user && String(user.name || '').trim()),
     email: Boolean(user && String(user.email || '').trim()),
     phone: Boolean(user && String(user.phone || '').trim()),
     companyName: Boolean(user && String(userCompany).trim()),
+    location: Boolean(user && userLocation),
   };
   const hasLockedProfileFields =
-    lockedFields.name || lockedFields.email || lockedFields.phone || lockedFields.companyName;
+    lockedFields.name ||
+    lockedFields.email ||
+    lockedFields.phone ||
+    lockedFields.companyName ||
+    lockedFields.location;
 
   const [form, setForm] = useState({
     name: user?.name || '',
@@ -40,7 +46,7 @@ export function ContactPage() {
     services: preselectedService ? [preselectedService] : [],
     budgetRange: 'undecided',
     expectedTimeline: '',
-    location: [user?.city, user?.state].filter(Boolean).join(', '),
+    location: userLocation,
     message: '',
     consent: true,
   });
@@ -77,7 +83,7 @@ export function ContactPage() {
       email: user.email ? String(user.email) : prev.email,
       phone: user.phone ? String(user.phone) : prev.phone,
       companyName: resolvedCompany ? String(resolvedCompany) : prev.companyName,
-      location: prev.location || derivedLoc,
+      location: derivedLoc ? String(derivedLoc) : prev.location,
     }));
   }, [user]);
 
@@ -154,7 +160,7 @@ export function ContactPage() {
         services: validServices,
         budgetRange: form.budgetRange || 'undecided',
         expectedTimeline: sanitizeText(form.expectedTimeline, 120) || undefined,
-        location: sanitizeText(form.location, 150) || undefined,
+        location: sanitizeText(lockedFields.location ? userLocation : form.location, 150) || undefined,
         message: cleanMessage,
         consent: Boolean(form.consent),
         source: 'website',
@@ -381,47 +387,31 @@ export function ContactPage() {
                     onChange={(e) => setForm({ ...form, expectedTimeline: e.target.value })}
                   />
                   <Input
-                    label="City / Location"
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        City / Location
+                        {lockedFields.location && <Lock className="h-3 w-3 text-slate-400" aria-hidden="true" />}
+                      </span>
+                    }
                     maxLength={150}
                     placeholder="e.g. Bengaluru, Mumbai"
+                    readOnly={lockedFields.location}
+                    aria-readonly={lockedFields.location}
+                    className={lockedFields.location ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}
                     value={form.location}
-                    onChange={(e) => setForm({ ...form, location: e.target.value })}
+                    onChange={(e) => {
+                      if (!lockedFields.location) setForm({ ...form, location: e.target.value });
+                    }}
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-obsidian-700 dark:text-slate-300 mb-2">
-                    Select Required Service Verticals *
-                  </label>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    {services.map((srv) => {
-                      const active = form.services.includes(srv._id);
-                      const vMeta = VERTICALS[srv.vertical];
-                      return (
-                        <button
-                          key={srv._id}
-                          type="button"
-                          onClick={() => toggleService(srv._id)}
-                          className={`flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-left text-xs font-semibold transition ${
-                            active
-                              ? 'border-brand-cyan bg-brand-cyan/10 text-obsidian-900 dark:text-white'
-                              : 'border-surface-border bg-white text-slate-600 hover:bg-surface-muted dark:border-white/10 dark:bg-obsidian-950 dark:text-slate-300'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            {vMeta && (
-                              <span className="block font-mono text-[9px] uppercase tracking-wider text-slate-400">
-                                {vMeta.number} • {vMeta.shortLabel}
-                              </span>
-                            )}
-                            <span className="block truncate">{srv.name}</span>
-                          </div>
-                          {active && <Check className="h-4 w-4 shrink-0 text-brand-cyan" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <ServiceVerticalsDropdown
+                  label="Select Required Service Verticals *"
+                  services={services}
+                  selected={form.services}
+                  onToggle={toggleService}
+                  verticals={VERTICALS}
+                />
 
                 <Textarea
                   label="Requirement Brief *"

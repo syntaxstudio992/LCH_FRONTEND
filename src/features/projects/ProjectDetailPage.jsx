@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -15,13 +16,14 @@ import {
   Handshake,
   Settings2,
 } from 'lucide-react';
-import { adminApi, projectsApi, specialistsApi } from '../../services/endpoints';
+import { adminApi, projectsApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { INTERNAL_ROLES, ROLES, STAFF_ROLES } from '../../utils/constants';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
 import { isRenderableMedia, isSafeDownloadUrl, isSafeHttpUrl, sanitizeText, validateUploadFile } from '../../utils/security';
+import { EASE_OUT_EXPO } from '../../components/motion/MotionPrimitives';
 import {
   Button,
   Card,
@@ -44,14 +46,13 @@ export function ProjectDetailPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
   const [updateText, setUpdateText] = useState('');
-  const [specialists, setSpecialists] = useState([]);
   const [staffUsers, setStaffUsers] = useState([]);
 
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ status: 'in_progress', health: 'on_track', supportTerms: '' });
 
   const [teamOpen, setTeamOpen] = useState(false);
-  const [teamForm, setTeamForm] = useState({ userId: '', specialistId: '', roleOnProject: '', overrideReason: '' });
+  const [teamForm, setTeamForm] = useState({ userId: '', roleOnProject: '' });
 
   const [milestoneModal, setMilestoneModal] = useState(null);
   const [milestoneFeedback, setMilestoneFeedback] = useState('');
@@ -116,9 +117,6 @@ export function ProjectDetailPage() {
     load();
     loadCalendar();
     loadOpsReports();
-    if (isAdmin || user?.role === ROLES.DELIVERY_LEAD) {
-      specialistsApi.list({ limit: 50 }).then((res) => setSpecialists(Array.isArray(res.data?.specialists) ? res.data.specialists : [])).catch(() => {});
-    }
     if (isAdmin) {
       adminApi.listUsers({ limit: 100 }).then((res) => setStaffUsers(Array.isArray(res.data?.users) ? res.data.users : [])).catch(() => {});
     }
@@ -190,13 +188,11 @@ export function ProjectDetailPage() {
     try {
       await projectsApi.assignTeam(id, {
         userId: teamForm.userId.trim(),
-        specialistId: teamForm.specialistId || null,
         roleOnProject: teamForm.roleOnProject.trim(),
-        overrideReason: teamForm.overrideReason.trim() || undefined,
       });
       toast.success('Team member assigned');
       setTeamOpen(false);
-      setTeamForm({ userId: '', specialistId: '', roleOnProject: '', overrideReason: '' });
+      setTeamForm({ userId: '', roleOnProject: '' });
       load();
     } catch (err) {
       toast.error('Assignment failed', extractApiError(err));
@@ -406,69 +402,111 @@ export function ProjectDetailPage() {
           { key: 'overview', label: 'Milestones, Team & Feed' },
           { key: 'calendar', label: `Content Calendar (${calendarItems.length})`, icon: Calendar },
           { key: 'ops', label: `Operational Reports (${opsReports.length})`, icon: BarChart2 },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setActiveTab(tab.key)}
-            className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === tab.key
-                ? 'bg-brand-navy text-white dark:bg-brand-cyan'
-                : 'bg-white border border-surface-border text-slate-600 dark:bg-obsidian-900 dark:border-white/10 dark:text-slate-300'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+        ].map((tab) => {
+          const isSelected = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`relative rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                isSelected
+                  ? 'text-white'
+                  : 'bg-white border border-surface-border text-slate-600 hover:bg-surface-muted dark:bg-obsidian-900 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5'
+              }`}
+            >
+              {isSelected && (
+                <motion.span
+                  layoutId="projectDetailTab"
+                  transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                  className="absolute inset-0 rounded-lg bg-brand-navy dark:bg-brand-cyan pointer-events-none"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="relative z-10">{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
+      <AnimatePresence mode="wait">
       {activeTab === 'overview' && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <motion.div
+          key="overview"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+          className="grid gap-6 lg:grid-cols-3"
+        >
           <div className="lg:col-span-2 space-y-6">
             <Card className="p-6">
-              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white mb-4">Project Milestones</h2>
-              <div className="divide-y divide-surface-border dark:divide-white/10">
-                {(project.milestones || []).map((ms) => (
-                  <div key={ms._id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-obsidian-900 dark:text-white">{ms.title}</p>
-                      <p className="text-xs text-slate-500">
-                        Due: {formatDate(ms.dueDate)}
-                        {ms.amount > 0 ? ` • ${formatCurrency(ms.amount)}` : ''}
-                      </p>
-                      {ms.acceptanceCriteria && (
-                        <p className="mt-0.5 text-[11px] text-slate-400">Criteria: {ms.acceptanceCriteria}</p>
-                      )}
-                      {ms.clientFeedback && (
-                        <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-300">Feedback: {ms.clientFeedback}</p>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <StatusBadge status={ms.status} />
-                      {isClient && ms.status === 'submitted' && (
-                        <>
-                          <Button size="sm" variant="primary" onClick={() => handleMilestone(ms._id, 'approved')}>
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Approve
-                          </Button>
-                          <Button size="sm" variant="secondary" onClick={() => setMilestoneModal({ id: ms._id, title: ms.title })}>
-                            Changes
-                          </Button>
-                        </>
-                      )}
-                      {isInternal && ms.status === 'pending' && (
-                        <Button size="sm" variant="secondary" onClick={() => handleMilestone(ms._id, 'in_progress')}>
-                          Start
-                        </Button>
-                      )}
-                      {isInternal && ['pending', 'in_progress', 'changes_requested'].includes(ms.status) && (
-                        <Button size="sm" variant="primary" onClick={() => handleMilestone(ms._id, 'submitted')}>
-                          Submit for Review
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white mb-5">Project Milestones</h2>
+              {(project.milestones || []).length === 0 ? (
+                <p className="text-xs text-slate-500">No milestones defined yet.</p>
+              ) : (
+                <ol className="relative ml-3 border-l border-surface-border pl-6 space-y-5 dark:border-white/10">
+                  {(project.milestones || []).map((ms) => {
+                    const isDone = ms.status === 'approved';
+                    const isActive = ms.status === 'in_progress' || ms.status === 'submitted';
+                    const isChanges = ms.status === 'changes_requested';
+                    return (
+                      <li key={ms._id} className="relative rounded-xl border border-surface-border/70 bg-surface-canvas/40 p-4 transition-colors hover:border-brand-cyan/35 hover:bg-white dark:border-white/10 dark:bg-obsidian-950/40 dark:hover:bg-obsidian-950">
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -left-[31px] top-5 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-white dark:border-obsidian-900 ${
+                            isDone
+                              ? 'bg-emerald-500'
+                              : isActive
+                              ? 'bg-brand-cyan ring-4 ring-brand-cyan/20'
+                              : isChanges
+                              ? 'bg-amber-500'
+                              : 'bg-slate-300 dark:bg-slate-600'
+                          }`}
+                        />
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-semibold text-obsidian-900 dark:text-white">{ms.title}</p>
+                            <p className="text-xs text-slate-500">
+                              Due: {formatDate(ms.dueDate)}
+                              {ms.amount > 0 ? ` • ${formatCurrency(ms.amount)}` : ''}
+                            </p>
+                            {ms.acceptanceCriteria && (
+                              <p className="mt-0.5 text-[11px] text-slate-400">Criteria: {ms.acceptanceCriteria}</p>
+                            )}
+                            {ms.clientFeedback && (
+                              <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-300">Feedback: {ms.clientFeedback}</p>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <StatusBadge status={ms.status} />
+                            {isClient && ms.status === 'submitted' && (
+                              <>
+                                <Button size="sm" variant="primary" onClick={() => handleMilestone(ms._id, 'approved')}>
+                                  <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                                </Button>
+                                <Button size="sm" variant="secondary" onClick={() => setMilestoneModal({ id: ms._id, title: ms.title })}>
+                                  Changes
+                                </Button>
+                              </>
+                            )}
+                            {isInternal && ms.status === 'pending' && (
+                              <Button size="sm" variant="secondary" onClick={() => handleMilestone(ms._id, 'in_progress')}>
+                                Start
+                              </Button>
+                            )}
+                            {isInternal && ['pending', 'in_progress', 'changes_requested'].includes(ms.status) && (
+                              <Button size="sm" variant="primary" onClick={() => handleMilestone(ms._id, 'submitted')}>
+                                Submit for Review
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
             </Card>
 
             <Card className="p-6">
@@ -561,11 +599,18 @@ export function ProjectDetailPage() {
               )}
             </Card>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {activeTab === 'calendar' && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <motion.div
+          key="calendar"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+          className="grid gap-6 lg:grid-cols-3"
+        >
           {isStaff && (
             <Card className="p-6 h-fit">
               <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white mb-4">Add Scheduled Content</h2>
@@ -640,11 +685,18 @@ export function ProjectDetailPage() {
               ))
             )}
           </div>
-        </div>
+        </motion.div>
       )}
 
       {activeTab === 'ops' && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <motion.div
+          key="ops"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+          className="grid gap-6 lg:grid-cols-3"
+        >
           {isStaff && (
             <Card className="p-6 h-fit">
               <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white mb-4">Add Operational Summary</h2>
@@ -689,8 +741,9 @@ export function ProjectDetailPage() {
               ))
             )}
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Update Project Status & Health">
         <form onSubmit={handleUpdateProject} className="space-y-4">
@@ -722,14 +775,14 @@ export function ProjectDetailPage() {
         open={teamOpen}
         onClose={() => {
           setTeamOpen(false);
-          setTeamForm({ userId: '', specialistId: '', roleOnProject: '', overrideReason: '' });
+          setTeamForm({ userId: '', roleOnProject: '' });
         }}
-        title="Assign Verified Team Member"
+        title="Assign Team Member"
       >
         <form onSubmit={handleAssignTeam} className="space-y-3.5">
           {staffUsers.length > 0 && (
             <Select
-              label="Select Staff / Specialist User"
+              label="Select Staff User"
               value={teamForm.userId}
               onChange={(e) => setTeamForm({ ...teamForm, userId: e.target.value })}
             >
@@ -743,32 +796,8 @@ export function ProjectDetailPage() {
                 ))}
             </Select>
           )}
-          <Select
-            label="Link Specialist Profile (Optional)"
-            value={teamForm.specialistId}
-            onChange={(e) => {
-              const sp = specialists.find((item) => item._id === e.target.value);
-              setTeamForm({
-                ...teamForm,
-                specialistId: e.target.value,
-                userId: sp?.userId?._id || sp?.userId || teamForm.userId,
-              });
-            }}
-          >
-            <option value="">None / Direct User</option>
-            {specialists.map((sp) => (
-              <option key={sp._id} value={sp._id}>{sp.name} ({sp.verificationStatus})</option>
-            ))}
-          </Select>
           <Input label="User ID *" required value={teamForm.userId} onChange={(e) => setTeamForm({ ...teamForm, userId: e.target.value })} />
           <Input label="Role on Project *" required minLength={2} maxLength={120} value={teamForm.roleOnProject} onChange={(e) => setTeamForm({ ...teamForm, roleOnProject: e.target.value })} />
-          {isAdmin && teamForm.specialistId && (
-            <Input
-              label="Override Reason (if unverified)"
-              value={teamForm.overrideReason}
-              onChange={(e) => setTeamForm({ ...teamForm, overrideReason: e.target.value })}
-            />
-          )}
           <Button type="submit" variant="primary" className="w-full">Assign Member</Button>
         </form>
       </Modal>

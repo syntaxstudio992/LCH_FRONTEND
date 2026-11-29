@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   FolderKanban,
   FileText,
@@ -24,12 +25,12 @@ import {
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { extractApiError } from '../../services/api';
-import { adminApi, projectsApi, proposalsApi, publicApi, reportsApi, usersApi } from '../../services/endpoints';
+import { adminApi, projectsApi, publicApi, reportsApi, usersApi } from '../../services/endpoints';
 import { INTERNAL_ROLES, ROLES, VERTICALS } from '../../utils/constants';
 import { formatCurrency, formatDate, formatDateTime, getAvatarUrl } from '../../utils/formatters';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
 import { Avatar, Button, Card, CodeBadge, PageHeader, Skeleton, StatusBadge } from '../../components/ui/Primitives';
-import { AnimatedNumber, SpotlightCard, StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
+import { AnimatedNumber, EASE_OUT_EXPO, SpotlightCard, StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -39,12 +40,10 @@ export function DashboardPage() {
   const isInternal = INTERNAL_ROLES.includes(user?.role);
   const isClient = user?.role === ROLES.CLIENT;
   const isClientOrUser = isClient || user?.role === ROLES.USER;
-  const canSeeProposals = !isAdmin && (isInternal || isClient);
 
   const [adminData, setAdminData] = useState(null);
   const [summary, setSummary] = useState(null);
   const [projects, setProjects] = useState([]);
-  const [proposals, setProposals] = useState([]);
   const [services, setServices] = useState([]);
   const [myInquiries, setMyInquiries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,13 +53,12 @@ export function DashboardPage() {
     const reqs = [
       isAdmin ? adminApi.dashboard() : reportsApi.mySummary(),
       !isAdmin ? projectsApi.list({ limit: 5 }).catch(() => null) : Promise.resolve(null),
-      canSeeProposals ? proposalsApi.list({ limit: 5 }).catch(() => null) : Promise.resolve(null),
       isClientOrUser ? publicApi.getServices().catch(() => null) : Promise.resolve(null),
       isClientOrUser ? usersApi.getMyInquiries({ limit: 5 }).catch(() => null) : Promise.resolve(null),
     ];
 
     Promise.all(reqs)
-      .then(([firstRes, projRes, propRes, svcRes, inqRes]) => {
+      .then(([firstRes, projRes, svcRes, inqRes]) => {
         if (isAdmin) {
           setAdminData(firstRes?.data || null);
         } else {
@@ -69,10 +67,6 @@ export function DashboardPage() {
         if (projRes) {
           const projList = projRes?.data?.projects ?? projRes?.data;
           setProjects(Array.isArray(projList) ? projList : []);
-        }
-        if (propRes) {
-          const propList = propRes?.data?.proposals ?? propRes?.data;
-          setProposals(Array.isArray(propList) ? propList : []);
         }
         if (svcRes) {
           const svcList = svcRes?.data?.services ?? svcRes?.data;
@@ -84,7 +78,7 @@ export function DashboardPage() {
       })
       .catch((err) => toast.error('Dashboard sync warning', extractApiError(err)))
       .finally(() => setLoading(false));
-  }, [isAdmin, isClientOrUser, canSeeProposals]);
+  }, [isAdmin, isClientOrUser]);
 
   useEffect(() => {
     loadDashboard();
@@ -95,21 +89,6 @@ export function DashboardPage() {
     window.addEventListener('lch:admin-refresh', onAdminRefresh);
     return () => window.removeEventListener('lch:admin-refresh', onAdminRefresh);
   }, [loadDashboard]);
-
-  const handleQuickApproveProposal = async (prpId) => {
-    try {
-      const res = await proposalsApi.respond(prpId, { decision: 'approve' });
-      toast.success('Proposal Approved', 'Your Project workspace has been created.');
-      const newProjId = res?.data?.project?._id;
-      if (newProjId) {
-        navigate(`/app/projects/${newProjId}`);
-      } else {
-        loadDashboard();
-      }
-    } catch (err) {
-      toast.error('Approval failed', extractApiError(err));
-    }
-  };
 
   const sumByStatus = (arr) => (arr || []).reduce((acc, item) => acc + (item.count || 0), 0);
 
@@ -163,13 +142,13 @@ export function DashboardPage() {
     ? [
         { label: 'Active Projects', value: summary?.activeProjects ?? projects.length, icon: FolderKanban, to: '/app/projects', accent: 'text-brand-cyan' },
         { label: 'New Inquiries', value: summary?.newInquiries ?? 0, icon: Inbox, to: '/app/inquiries', accent: 'text-amber-500' },
-        { label: 'Pending Proposals', value: proposals.filter((p) => p.status === 'sent').length, icon: FileText, to: '/app/proposals', accent: 'text-emerald-500' },
+        { label: 'Team Tasks', value: summary?.openTasks ?? 0, icon: Activity, to: '/app/tasks', accent: 'text-emerald-500' },
         { label: 'Open Tickets', value: summary?.openTickets ?? 0, icon: LifeBuoy, to: '/app/tickets', accent: 'text-sky-500' },
       ]
     : user?.role === ROLES.RECRUITER
     ? [
         { label: 'Active Projects', value: summary?.activeProjects ?? projects.length, icon: FolderKanban, to: '/app/projects', accent: 'text-brand-cyan' },
-        { label: 'Pending Proposals', value: proposals.filter((p) => p.status === 'sent').length, icon: FileText, to: '/app/proposals', accent: 'text-emerald-500' },
+        { label: 'Open Tasks', value: summary?.openTasks ?? 0, icon: Activity, to: '/app/tasks', accent: 'text-emerald-500' },
         { label: 'Client Roster', value: summary?.activeProjects ?? projects.length, icon: Users, to: '/app/clients', accent: 'text-amber-500' },
         { label: 'Unread Alerts', value: summary?.unreadNotifications ?? 0, icon: Bell, to: '/app/notifications', accent: 'text-sky-500' },
       ]
@@ -177,12 +156,12 @@ export function DashboardPage() {
     ? [
         { label: 'My Inquiries', value: myInquiries.length, icon: Inbox, to: '/app/conversation', accent: 'text-amber-500' },
         { label: 'Active Projects', value: summary?.activeProjects ?? projects.length, icon: FolderKanban, to: '/app/projects', accent: 'text-brand-cyan' },
-        { label: 'Service Verticals', value: services.length, icon: Layers, to: '/app/explore-services', accent: 'text-emerald-500' },
+        { label: 'Unpaid Invoices', value: summary?.unpaidInvoices ?? 0, icon: Receipt, to: '/app/invoices', accent: 'text-indigo-400' },
         { label: 'Unread Alerts', value: summary?.unreadNotifications ?? 0, icon: Bell, to: '/app/notifications', accent: 'text-sky-500' },
       ]
     : [
         { label: 'Active Projects', value: summary?.activeProjects ?? projects.length, icon: FolderKanban, to: '/app/projects', accent: 'text-brand-cyan' },
-        { label: 'Pending Proposals', value: proposals.length ? proposals.filter((p) => p.status === 'sent').length : (summary?.pendingProposals ?? 0), icon: FileText, to: '/app/proposals', accent: 'text-amber-500' },
+        { label: 'My Inquiries', value: myInquiries.length, icon: Inbox, to: '/app/conversation', accent: 'text-amber-500' },
         { label: 'Open Tickets', value: summary?.openTickets ?? 0, icon: LifeBuoy, to: '/app/tickets', accent: 'text-sky-500' },
         { label: 'Unpaid Invoices', value: summary?.unpaidInvoices ?? 0, icon: Receipt, to: '/app/invoices', accent: 'text-indigo-400' },
       ];
@@ -195,7 +174,7 @@ export function DashboardPage() {
         description={
           isAdmin
             ? 'Live administrative overview of users, client accounts, inquiries, and governance logs across Lakshya Corporate Hub.'
-            : 'Real-time overview of proposals, milestones, and engagement activity across Lakshya Corporate Hub.'
+            : 'Real-time overview of milestones, projects, and engagement activity across Lakshya Corporate Hub.'
         }
         actions={
           isClientOrUser ? (
@@ -291,7 +270,7 @@ export function DashboardPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {[
                 { label: 'User Lifecycle', desc: 'Roles & 360° profiles', to: '/app/admin/users', icon: Users },
-                { label: 'Site Settings & CMS', desc: 'Copy, SEO & partners', to: '/app/admin/settings', icon: Settings },
+                { label: 'Site Settings & CMS', desc: 'Copy, SEO & branding', to: '/app/admin/settings', icon: Settings },
                 { label: 'Audit Logs', desc: 'Compliance trail', to: '/app/admin/audit-logs', icon: ShieldAlert },
                 { label: 'Inquiries CRM', desc: 'Leads & intake queue', to: '/app/inquiries', icon: Inbox },
                 { label: 'Organisations', desc: 'Client roster', to: '/app/clients', icon: Building2 },
@@ -304,7 +283,7 @@ export function DashboardPage() {
                     to={item.to}
                     className="group flex items-start gap-2.5 rounded-xl border border-surface-border bg-surface-canvas/60 p-3 transition hover:border-brand-cyan/40 hover:bg-white dark:border-white/10 dark:bg-obsidian-950/60 dark:hover:bg-obsidian-800/70"
                   >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-cyan/10 text-brand-cyan">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-cyan/10 text-brand-cyan transition-transform duration-200 group-hover:scale-105">
                       <QIcon className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
@@ -351,9 +330,11 @@ export function DashboardPage() {
                           </span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted dark:bg-obsidian-800">
-                          <div
-                            className="h-full rounded-full bg-brand-cyan transition-all duration-500"
-                            style={{ width: `${pct}%` }}
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${pct}%` }}
+                            transition={{ duration: 0.65, ease: EASE_OUT_EXPO }}
+                            className="h-full rounded-full bg-brand-cyan"
                           />
                         </div>
                       </div>
@@ -364,60 +345,6 @@ export function DashboardPage() {
             )}
           </Card>
         </div>
-      )}
-
-      {canSeeProposals && proposals.length > 0 && (
-        <Card className="mt-6 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-brand-cyan" />
-              <h2 className="font-display text-base font-bold text-obsidian-900 dark:text-white">
-                {isClient ? 'Proposals Shared With Your Organisation' : 'Recent Proposals'}
-              </h2>
-            </div>
-            <Link to="/app/proposals" className="text-xs font-semibold text-brand-azure dark:text-brand-sky hover:underline">
-              Manage all →
-            </Link>
-          </div>
-          <div className="divide-y divide-surface-border dark:divide-white/10">
-            {proposals.map((prp) => (
-              <div key={prp._id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CodeBadge code={prp.code} />
-                    <span className="font-mono text-[10px] text-slate-400">v{prp.version || 1}</span>
-                    <StatusBadge status={prp.status} />
-                  </div>
-                  <p className="mt-1 font-display text-sm font-bold text-obsidian-900 dark:text-white truncate">{prp.title}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {formatCurrency(prp.commercials?.amount, prp.commercials?.currency)} • {prp.timelineDays || 30} days
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      proposalsApi
-                        .downloadPdf(prp._id, prp.code)
-                        .catch((err) => toast.error('Download failed', extractApiError(err)))
-                    }
-                  >
-                    <Download className="h-3.5 w-3.5" /> PDF
-                  </Button>
-                  <Link to="/app/proposals">
-                    <Button size="sm" variant="secondary">Inspect</Button>
-                  </Link>
-                  {isClient && prp.status === 'sent' && (
-                    <Button size="sm" variant="primary" onClick={() => handleQuickApproveProposal(prp._id)}>
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Approve
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
       )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -581,21 +508,21 @@ export function DashboardPage() {
                   {summary?.unreadNotifications ?? 0}
                 </Link>
               </div>
-              {isClient && (
-                <div className="flex items-center justify-between py-2 border-b border-surface-border dark:border-white/10">
-                  <span className="text-slate-500 dark:text-slate-400">Pending Proposals</span>
-                  <Link to="/app/proposals" className="font-semibold tabular-nums text-obsidian-900 dark:text-white hover:text-brand-cyan">
-                    {summary?.pendingProposals ?? proposals.filter((p) => p.status === 'sent').length}
-                  </Link>
-                </div>
-              )}
               {isClientOrUser && (
-                <div className="flex items-center justify-between py-2 border-b border-surface-border dark:border-white/10">
-                  <span className="text-slate-500 dark:text-slate-400">My Inquiries</span>
-                  <Link to="/app/conversation" className="font-semibold tabular-nums text-obsidian-900 dark:text-white hover:text-brand-cyan">
-                    {myInquiries.length}
-                  </Link>
-                </div>
+                <>
+                  <div className="flex items-center justify-between py-2 border-b border-surface-border dark:border-white/10">
+                    <span className="text-slate-500 dark:text-slate-400">My Inquiries</span>
+                    <Link to="/app/conversation" className="font-semibold tabular-nums text-obsidian-900 dark:text-white hover:text-brand-cyan">
+                      {myInquiries.length}
+                    </Link>
+                  </div>
+                  <div className="flex items-center justify-between py-2 border-b border-surface-border dark:border-white/10">
+                    <span className="text-slate-500 dark:text-slate-400">Unpaid Invoices</span>
+                    <Link to="/app/invoices" className="font-semibold tabular-nums text-obsidian-900 dark:text-white hover:text-brand-cyan">
+                      {summary?.unpaidInvoices ?? 0}
+                    </Link>
+                  </div>
+                </>
               )}
               <div className="pt-2 space-y-2">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Workspace Pages</p>

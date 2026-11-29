@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutDashboard,
   Inbox,
@@ -38,14 +39,13 @@ import { healthApi, notificationsApi, publicApi } from '../../services/endpoints
 import { INTERNAL_ROLES, ROLES, STAFF_ROLES } from '../../utils/constants';
 import { getAvatarUrl } from '../../utils/formatters';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
-import { PageTransition, ScrollProgressBar } from '../motion/MotionPrimitives';
+import { EASE_OUT_EXPO, PageTransition, ScrollProgressBar } from '../motion/MotionPrimitives';
 
 const ROUTE_TITLES = [
   { prefix: '/app/overview', label: 'Company Overview' },
   { prefix: '/app/explore-services', label: 'Explore Services' },
   { prefix: '/app/about', label: 'About & Operating Model' },
   { prefix: '/app/conversation', label: 'Start a Conversation' },
-  { prefix: '/app/proposals', label: 'Proposals & Scope' },
   { prefix: '/app/projects/', label: 'Project Workspace' },
   { prefix: '/app/projects', label: 'Projects' },
   { prefix: '/app/tickets', label: 'Support Tickets' },
@@ -53,8 +53,6 @@ const ROUTE_TITLES = [
   { prefix: '/app/clients', label: 'Organisations' },
   { prefix: '/app/inquiries', label: 'Inquiries CRM' },
   { prefix: '/app/tasks', label: 'Delivery Tasks' },
-  { prefix: '/app/specialists', label: 'Specialists Registry' },
-  { prefix: '/app/recruitment', label: 'Recruitment ATS' },
   { prefix: '/app/services', label: 'Service Catalogue' },
   { prefix: '/app/reports', label: 'Reports & Export' },
   { prefix: '/app/notifications', label: 'Notifications' },
@@ -148,10 +146,9 @@ export function AppShell() {
       label: 'Core Workspace',
       items: [
         { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true, show: true },
-        { to: '/app/proposals', label: 'Proposals', icon: FileText, show: isInternal || isClientOrg },
         { to: '/app/projects', label: 'Projects', icon: FolderKanban, show: true },
         { to: '/app/tickets', label: 'Support Tickets', icon: LifeBuoy, show: isAdmin || role === ROLES.DELIVERY_LEAD || isClientOrg },
-        { to: '/app/invoices', label: 'Invoices', icon: Receipt, show: isAdmin || isClientOrg },
+        { to: '/app/invoices', label: 'Invoices', icon: Receipt, show: isAdmin || isClientOrUser },
         { to: '/app/clients', label: 'My Organisation', icon: Building2, show: isClientOrg },
       ],
     },
@@ -170,8 +167,6 @@ export function AppShell() {
         { to: '/app/inquiries', label: 'Inquiries CRM', icon: Inbox, show: isAdmin || role === ROLES.DELIVERY_LEAD },
         { to: '/app/clients', label: 'Clients', icon: Building2, show: isInternal && role !== ROLES.SPECIALIST },
         { to: '/app/tasks', label: 'Tasks', icon: CheckSquare, show: STAFF_ROLES.includes(role) },
-        { to: '/app/specialists', label: 'Specialists', icon: Users, show: isAdmin || role === ROLES.DELIVERY_LEAD },
-        { to: '/app/recruitment', label: 'Recruitment ATS', icon: Briefcase, show: isAdmin },
         { to: '/app/services', label: 'Service Catalogue', icon: Layers, show: isInternal && role !== ROLES.SPECIALIST },
         { to: '/app/reports', label: 'Reports & Export', icon: BarChart3, show: isInternal },
       ],
@@ -192,8 +187,8 @@ export function AppShell() {
     navigate(isAdmin ? '/admin/login' : '/login');
   };
 
-  const SidebarContent = () => (
-    <div className="flex h-full flex-col bg-obsidian-900 text-slate-300">
+  const sidebarNode = (
+    <div className="flex h-full flex-col bg-obsidian-900 text-slate-300 w-72">
       {/* Primary Brand Header inside Obsidian Left Sidebar */}
       <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-4">
         <LchLogo to="/app" variant="dark" size="sm" showTagline={true} />
@@ -283,17 +278,29 @@ export function AppShell() {
                       to={item.to}
                       end={item.end}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
+                        `relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
                           isActive
-                            ? 'bg-gradient-to-r from-brand-cyan/20 to-indigo-500/20 text-brand-sky border border-brand-cyan/30 shadow-sm'
+                            ? 'text-brand-sky'
                             : item.accent
                               ? 'text-brand-sky hover:bg-brand-cyan/15 border border-brand-cyan/25 bg-brand-cyan/5'
                               : 'text-slate-300 hover:bg-white/5 hover:text-white border border-transparent'
                         }`
                       }
                     >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <motion.span
+                              layoutId="sidebarActiveNav"
+                              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                              className="absolute inset-0 rounded-xl bg-gradient-to-r from-brand-cyan/20 to-indigo-500/20 border border-brand-cyan/30 shadow-sm pointer-events-none"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                          <span className="relative z-10 truncate">{item.label}</span>
+                        </>
+                      )}
                     </NavLink>
                   );
                 })}
@@ -341,21 +348,29 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-dvh flex flex-col overflow-x-clip bg-surface-canvas dark:bg-obsidian-950 transition-colors duration-300">
-      <ScrollProgressBar />
-      <OfflineBanner />
-      <div className="flex flex-1 min-h-0">
-        {/* Single Desktop Left Navigation Sidebar (hidden automatically on client service focus views) */}
+    <div className="h-dvh flex overflow-hidden bg-surface-canvas dark:bg-obsidian-950 transition-colors duration-300">
+      {/* Single Desktop Left Navigation Sidebar (hidden automatically on client service focus views) */}
+      <AnimatePresence initial={false}>
         {!hideDesktopSidebar && (
-          <aside className="hidden lg:block w-72 shrink-0 border-r border-obsidian-800">
-            <div className="sticky top-0 h-dvh min-h-0">
-              <SidebarContent />
+          <motion.aside
+            key="desktop-sidebar"
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 288, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+            className="hidden lg:block shrink-0 overflow-hidden border-r border-obsidian-800"
+          >
+            <div className="h-full w-72 overflow-y-auto">
+              {sidebarNode}
             </div>
-          </aside>
+          </motion.aside>
         )}
+      </AnimatePresence>
 
-        {/* Main Workspace Canvas */}
-        <div className="flex flex-1 flex-col min-w-0">
+      {/* Main Workspace Canvas — this div scrolls independently */}
+      <div className="flex flex-1 flex-col min-w-0 overflow-y-auto">
+          <ScrollProgressBar />
+          <OfflineBanner />
           {/* Unified Responsive Top Header Bar matching PublicLayout */}
           <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-obsidian-900/95">
             <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 lg:px-8">
@@ -449,7 +464,6 @@ export function AppShell() {
             company={company}
             user={user}
           />
-        </div>
       </div>
     </div>
   );

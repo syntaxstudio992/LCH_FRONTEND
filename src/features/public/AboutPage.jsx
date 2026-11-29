@@ -6,7 +6,6 @@ import { publicApi } from '../../services/endpoints';
 import { isRenderableMedia } from '../../utils/security';
 import { DELIVERY_STEPS } from '../../utils/constants';
 import { STRATEGIC_OBJECTIVES } from '../../data/serviceCatalogMeta';
-import { FoundingPartnersSection } from '../../components/public/FoundingPartnersSection';
 import { FadeInUp } from '../../components/motion/MotionPrimitives';
 
 const PRINCIPLES = [
@@ -47,7 +46,7 @@ export function AboutPage() {
             One hub. Multiple business solutions.
           </h1>
           <p className="mt-4 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-            {company?.name || 'LCH – Lakshya Corporate Hub'} is a corporate-solutions venture led by four founding partners. Designed around one coordinated point of contact across HR &amp; Recruitment, IT &amp; Software Development, Digital Marketing, and E-Commerce support, LCH begins with a focused scope and expands through qualified team members and specialist partners.
+            {company?.name || 'LCH – Lakshya Corporate Hub'} is a corporate-solutions hub designed around one coordinated point of contact across HR &amp; Recruitment, IT &amp; Software Development, Digital Marketing, and E-Commerce support, starting with focused scope and scaling with verified domain teams.
           </p>
         </div>
 
@@ -123,27 +122,21 @@ export function AboutPage() {
         </div>
       </div>
 
-      <FoundingPartnersSection
-        id="founding-partners"
-        compact
-        partners={content?.foundingPartners || company?.foundingPartners}
-      />
-
       <Card className="p-6 sm:p-8 bg-surface-muted/60 dark:bg-obsidian-900">
         <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase text-brand-cyan">
           <Shield className="h-4 w-4" /> 10 | CAPABILITY-LED TEAM MODEL
         </div>
         <h2 className="mt-2 font-display text-xl font-bold text-obsidian-900 dark:text-white">
-          Founding Partners &amp; Verified Specialist Governance
+          Structured Delivery &amp; Account Governance
         </h2>
         <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 max-w-3xl">
-          LCH operates through a four-partner leadership team supported by capability-verified specialists. Specific services are undertaken only where relevant expertise, ownership, and delivery capacity are in place.
+          LCH operates with dedicated operations and technical delivery leads. Specific services are undertaken only where relevant expertise, ownership, and delivery capacity are in place.
         </p>
         <div className="mt-5 grid gap-6 md:grid-cols-2 text-sm">
           <div className="rounded-xl bg-white p-6 border border-surface-border dark:bg-obsidian-950 dark:border-white/10">
             <h3 className="font-display font-bold text-obsidian-900 dark:text-white">Business &amp; Client Operations</h3>
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Partner-led focus: client acquisition, HR and recruitment coordination, operations, administration, and structured account governance.
+              Dedicated focus on client acquisition, HR coordination, operations, administration, and structured account governance.
             </p>
           </div>
           <div className="rounded-xl bg-white p-6 border border-surface-border dark:bg-obsidian-950 dark:border-white/10">

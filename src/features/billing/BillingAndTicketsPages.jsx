@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Receipt, Download, LifeBuoy, Plus, Send, Eye, CreditCard, Pencil } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Receipt, Download, LifeBuoy, Plus, Send, Eye, CreditCard, Pencil, ChevronDown } from 'lucide-react';
 import { clientsApi, invoicesApi, projectsApi, ticketsApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { ROLES } from '../../utils/constants';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
+import { EASE_OUT_EXPO, StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
 import {
   Button,
   Card,
@@ -45,11 +47,15 @@ export function InvoicesPage() {
   });
   const [payForm, setPayForm] = useState({ amount: 0, method: 'NEFT', reference: '' });
   const [editForm, setEditForm] = useState({ taxPercent: 18, dueDate: '', notes: '', status: 'sent' });
+  const [backendRestricted, setBackendRestricted] = useState(false);
+  const [expandedInvoiceId, setExpandedInvoiceId] = useState(null);
 
   const isAdmin = user?.role === ROLES.ADMIN;
+  const isUser = user?.role === ROLES.USER;
 
   const load = () => {
     setLoading(true);
+    setBackendRestricted(false);
     const reqs = [invoicesApi.list()];
     if (isAdmin) reqs.push(invoicesApi.summary());
     Promise.all(reqs)
@@ -58,7 +64,15 @@ export function InvoicesPage() {
         setInvoices(Array.isArray(list) ? list : []);
         if (sumRes) setSummary(sumRes.data);
       })
-      .catch((err) => toast.error('Failed to load invoices', extractApiError(err)))
+      .catch((err) => {
+        if (err?.response?.status === 403 && isUser) {
+          setBackendRestricted(true);
+          setInvoices([]);
+          toast.error('This feature is currently unavailable.', 'Invoices & billing access requires a Client organisation account on the backend API.');
+        } else {
+          toast.error('Failed to load invoices', extractApiError(err));
+        }
+      })
       .finally(() => setLoading(false));
   };
 
@@ -243,27 +257,63 @@ export function InvoicesPage() {
       />
 
       {isAdmin && summary && (
-        <div className="mb-6 grid gap-4 sm:grid-cols-4">
+        <StaggerContainer className="mb-6 grid gap-4 sm:grid-cols-4">
           {[
             { label: 'Total Billed', val: formatCurrency(summary.totalBilled) },
             { label: 'Collected', val: formatCurrency(summary.totalCollected), cls: 'text-emerald-600' },
             { label: 'Pending', val: formatCurrency(summary.pendingAmount), cls: 'text-amber-600' },
             { label: 'Overdue', val: formatCurrency(summary.overdueAmount), cls: 'text-rose-600' },
           ].map((s) => (
-            <Card key={s.label} className="p-4">
-              <p className="text-xs font-semibold text-slate-500">{s.label}</p>
-              <p className={`mt-2 font-display text-xl font-bold tabular-nums ${s.cls || 'text-obsidian-900 dark:text-white'}`}>
-                {s.val}
-              </p>
-            </Card>
+            <StaggerItem key={s.label}>
+              <Card className="p-4">
+                <p className="text-xs font-semibold text-slate-500">{s.label}</p>
+                <p className={`mt-2 font-display text-xl font-bold tabular-nums ${s.cls || 'text-obsidian-900 dark:text-white'}`}>
+                  {s.val}
+                </p>
+              </Card>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerContainer>
       )}
+
+      {!isAdmin && !loading && invoices.length > 0 && (() => {
+        const activeInvoices = invoices.filter((inv) => inv.status !== 'cancelled');
+        const totalBilled = activeInvoices.reduce((acc, inv) => acc + Number(inv.total || 0), 0);
+        const totalPaid = activeInvoices.reduce((acc, inv) => acc + Number(inv.amountPaid || 0), 0);
+        const outstanding = Math.max(0, totalBilled - totalPaid);
+        const currency = activeInvoices[0]?.currency || 'INR';
+        return (
+          <StaggerContainer className="mb-6 grid gap-4 sm:grid-cols-3">
+            {[
+              { label: 'Total Billed', val: formatCurrency(totalBilled, currency) },
+              { label: 'Amount Paid', val: formatCurrency(totalPaid, currency), cls: 'text-emerald-600 dark:text-emerald-400' },
+              { label: 'Outstanding Balance', val: formatCurrency(outstanding, currency), cls: outstanding > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-obsidian-900 dark:text-white' },
+            ].map((s) => (
+              <StaggerItem key={s.label}>
+                <Card className="p-4">
+                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{s.label}</p>
+                  <p className={`mt-2 font-display text-xl font-bold tabular-nums ${s.cls || 'text-obsidian-900 dark:text-white'}`}>
+                    {s.val}
+                  </p>
+                </Card>
+              </StaggerItem>
+            ))}
+          </StaggerContainer>
+        );
+      })()}
 
       {loading ? (
         <Card><TableSkeleton /></Card>
       ) : invoices.length === 0 ? (
-        <EmptyState icon={Receipt} title="No invoices yet" description="Milestone invoices will appear here once issued." />
+        <EmptyState
+          icon={Receipt}
+          title={backendRestricted ? 'This feature is currently unavailable.' : 'No invoices yet'}
+          description={
+            backendRestricted
+              ? 'Invoices & billing become available once your account is linked to a Client organisation by an administrator.'
+              : 'Milestone invoices will appear here once issued.'
+          }
+        />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
@@ -279,41 +329,113 @@ export function InvoicesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border dark:divide-white/10">
-                {invoices.map((inv) => (
-                  <tr key={inv._id} className="hover:bg-surface-canvas/60 dark:hover:bg-white/5">
-                    <td className="px-5 py-4"><CodeBadge code={inv.number || inv.code} /></td>
-                    <td className="px-5 py-4">
-                      <p className="font-semibold text-obsidian-900 dark:text-white">{inv.clientId?.companyName || 'Client'}</p>
-                      <p className="text-xs text-slate-500">{inv.projectId?.title || 'Project'}</p>
-                    </td>
-                    <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">{formatDate(inv.dueDate)}</td>
-                    <td className="px-5 py-4 font-semibold text-obsidian-900 dark:text-white tabular-nums">
-                      {formatCurrency(inv.total, inv.currency)}
-                    </td>
-                    <td className="px-5 py-4"><StatusBadge status={inv.status} /></td>
-                    <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
-                      <Button size="sm" variant="secondary" onClick={() => openDetail(inv._id)}>
-                        <Eye className="h-3.5 w-3.5" /> Inspect
-                      </Button>
-                      {isAdmin && inv.status === 'draft' && (
-                        <Button size="sm" variant="primary" onClick={() => handleSendDraft(inv)}>
-                          Send
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          invoicesApi
-                            .downloadPdf(inv._id, inv.number || inv.code)
-                            .catch((err) => toast.error('Download failed', extractApiError(err)))
-                        }
-                      >
-                        <Download className="h-3.5 w-3.5" /> PDF
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                {invoices.map((inv) => {
+                  const isExpanded = expandedInvoiceId === inv._id;
+                  const balance = Math.max(0, Number(inv.total || 0) - Number(inv.amountPaid || 0));
+                  return (
+                    <Fragment key={inv._id}>
+                      <tr className="hover:bg-surface-canvas/60 dark:hover:bg-white/5 transition-colors">
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedInvoiceId(isExpanded ? null : inv._id)}
+                              aria-expanded={isExpanded}
+                              aria-label={`${isExpanded ? 'Collapse' : 'Expand'} invoice ${inv.number || inv.code || ''}`}
+                              className="rounded-md p-1 text-slate-400 hover:bg-surface-muted hover:text-obsidian-900 dark:hover:bg-white/10 dark:hover:text-white transition"
+                            >
+                              <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-brand-cyan' : ''}`} />
+                            </button>
+                            <CodeBadge code={inv.number || inv.code} />
+                          </div>
+                        </td>
+                        <td className="px-5 py-4">
+                          <p className="font-semibold text-obsidian-900 dark:text-white">{inv.clientId?.companyName || 'Client'}</p>
+                          <p className="text-xs text-slate-500">{inv.projectId?.title || 'Project'}</p>
+                        </td>
+                        <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">{formatDate(inv.dueDate)}</td>
+                        <td className="px-5 py-4 font-semibold text-obsidian-900 dark:text-white tabular-nums">
+                          {formatCurrency(inv.total, inv.currency)}
+                        </td>
+                        <td className="px-5 py-4"><StatusBadge status={inv.status} /></td>
+                        <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
+                          <Button size="sm" variant="secondary" onClick={() => openDetail(inv._id)}>
+                            <Eye className="h-3.5 w-3.5" /> Inspect
+                          </Button>
+                          {isAdmin && inv.status === 'draft' && (
+                            <Button size="sm" variant="primary" onClick={() => handleSendDraft(inv)}>
+                              Send
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() =>
+                              invoicesApi
+                                .downloadPdf(inv._id, inv.number || inv.code)
+                                .catch((err) => toast.error('Download failed', extractApiError(err)))
+                            }
+                          >
+                            <Download className="h-3.5 w-3.5" /> PDF
+                          </Button>
+                        </td>
+                      </tr>
+                      <AnimatePresence initial={false}>
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={6} className="p-0 bg-surface-canvas/50 dark:bg-obsidian-950/60">
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                                className="overflow-hidden"
+                              >
+                                <div className="px-6 py-4 grid gap-4 sm:grid-cols-3 text-xs border-t border-surface-border/60 dark:border-white/5">
+                                  <div>
+                                    <span className="font-mono text-[10px] uppercase text-slate-400">Line Items ({inv.items?.length || 0})</span>
+                                    <ul className="mt-1.5 space-y-1">
+                                      {(inv.items || []).length === 0 ? (
+                                        <li className="text-slate-400">Open Inspect to load line-item breakdown.</li>
+                                      ) : (
+                                        inv.items.map((it, idx) => (
+                                          <li key={it._id || idx} className="flex justify-between gap-2 text-obsidian-800 dark:text-slate-200">
+                                            <span className="truncate">{it.description} × {it.quantity}</span>
+                                            <span className="font-mono shrink-0">{formatCurrency(it.amount, inv.currency)}</span>
+                                          </li>
+                                        ))
+                                      )}
+                                    </ul>
+                                  </div>
+                                  <div>
+                                    <span className="font-mono text-[10px] uppercase text-slate-400">Payment Summary</span>
+                                    <div className="mt-1.5 space-y-1">
+                                      <div className="flex justify-between">
+                                        <span className="text-slate-500">Paid</span>
+                                        <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(inv.amountPaid || 0, inv.currency)}</span>
+                                      </div>
+                                      <div className="flex justify-between">
+                                        <span className="text-slate-500">Remaining</span>
+                                        <span className="font-mono font-semibold text-obsidian-900 dark:text-white">{formatCurrency(balance, inv.currency)}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <span className="font-mono text-[10px] uppercase text-slate-400">Issued &amp; Notes</span>
+                                    <p className="mt-1.5 text-slate-600 dark:text-slate-300">
+                                      Issued: {formatDate(inv.issuedAt || inv.createdAt)}
+                                    </p>
+                                    {inv.notes && <p className="mt-1 text-slate-500 line-clamp-2">{inv.notes}</p>}
+                                  </div>
+                                </div>
+                              </motion.div>
+                            </td>
+                          </tr>
+                        )}
+                      </AnimatePresence>
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

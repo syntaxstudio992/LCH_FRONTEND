@@ -7,12 +7,13 @@ import { Button } from '../../components/ui/Primitives';
 import { DELIVERY_STEPS, ENGAGEMENT_CHECKPOINTS } from '../../utils/constants';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
 import { stripProfileYear } from '../../data/companyInfo';
-import { FoundingPartnersSection } from '../../components/public/FoundingPartnersSection';
 import { WhyChooseLchSection } from '../../components/public/WhyChooseLchSection';
 import { ServiceTabsShowcase } from '../../components/public/ServiceTabsShowcase';
 import {
   EASE_OUT_EXPO,
   FadeInUp,
+  StaggerContainer,
+  StaggerItem,
 } from '../../components/motion/MotionPrimitives';
 
 export function LandingPage() {
@@ -128,10 +129,10 @@ export function LandingPage() {
                   <Button
                     variant="primary"
                     size="lg"
-                    className="!bg-brand-cyan hover:!bg-brand-sky !text-white shadow-sm"
+                    className="group !bg-brand-cyan hover:!bg-brand-sky !text-white shadow-sm"
                   >
                     {hero?.ctaText || hero?.ctaPrimary || 'Start a Conversation'}
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </Button>
                 </Link>
                 <Link to="/services">
@@ -233,9 +234,9 @@ export function LandingPage() {
           </div>
           <Link
             to="/services"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-navy hover:text-brand-cyan dark:text-brand-sky"
+            className="group inline-flex items-center gap-1.5 text-sm font-semibold text-brand-navy hover:text-brand-cyan dark:text-brand-sky"
           >
-            All Capabilities <ArrowRight className="h-4 w-4" />
+            All Capabilities <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
           </Link>
         </FadeInUp>
 
@@ -288,6 +289,36 @@ export function LandingPage() {
             })}
           </div>
 
+          <AnimatePresence mode="wait">
+            {processSteps[activeStep] && (
+              <motion.div
+                key={processSteps[activeStep].step || activeStep}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+                className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-brand-cyan/25 bg-white px-5 py-4 shadow-card dark:border-brand-cyan/30 dark:bg-obsidian-900"
+              >
+                <div className="flex items-start sm:items-center gap-3">
+                  <span className="inline-flex h-7 shrink-0 items-center rounded-md bg-brand-cyan/10 px-2.5 font-mono text-xs font-semibold text-brand-azure dark:text-brand-sky">
+                    Stage {processSteps[activeStep].step}
+                  </span>
+                  <div className="text-xs sm:text-sm text-obsidian-800 dark:text-slate-200">
+                    <span className="font-semibold text-obsidian-900 dark:text-white">
+                      {processSteps[activeStep].title}:
+                    </span>{' '}
+                    {processSteps[activeStep].summary || processSteps[activeStep].description}
+                  </div>
+                </div>
+                {ENGAGEMENT_CHECKPOINTS[activeStep] && (
+                  <span className="shrink-0 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    Checkpoint: {ENGAGEMENT_CHECKPOINTS[activeStep]}
+                  </span>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <FadeInUp delay={0.1}>
             <div className="mt-8 rounded-xl bg-brand-navy p-6 sm:p-8 text-white dark:bg-obsidian-800 dark:border dark:border-white/10">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-300">
@@ -319,93 +350,91 @@ export function LandingPage() {
           </p>
         </FadeInUp>
 
-        <div className="grid gap-px overflow-hidden rounded-xl border border-surface-border bg-surface-border sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10 dark:bg-white/10">
+        <StaggerContainer className="grid gap-px overflow-hidden rounded-xl border border-surface-border bg-surface-border sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10 dark:bg-white/10">
           {industries.map((ind, idx) => (
-            <div key={ind.key} className="bg-white p-6 transition-colors hover:bg-surface-canvas dark:bg-obsidian-900 dark:hover:bg-obsidian-800/50">
-              <span className="font-mono text-[11px] text-slate-400">0{idx + 1}</span>
-              <h3 className="mt-2 font-display text-base font-bold text-obsidian-900 dark:text-white">
-                {ind.name}
-              </h3>
-              <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                {ind.supportFocus || ind.focus}
-              </p>
-            </div>
+            <StaggerItem key={ind.key} className="h-full bg-white dark:bg-obsidian-900">
+              <div className="h-full p-6 transition-colors hover:bg-surface-canvas dark:hover:bg-obsidian-800/50">
+                <span className="font-mono text-[11px] text-slate-400">0{idx + 1}</span>
+                <h3 className="mt-2 font-display text-base font-bold text-obsidian-900 dark:text-white">
+                  {ind.name}
+                </h3>
+                <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {ind.supportFocus || ind.focus}
+                </p>
+              </div>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerContainer>
       </section>
-
-      <FoundingPartnersSection
-        id="founding-partners"
-        partners={websiteContent?.foundingPartners || profile?.foundingPartners}
-        className="border-t border-surface-border bg-white dark:border-white/10 dark:bg-obsidian-900"
-      />
 
       {(portfolio.length > 0 || testimonials.length > 0) && (
         <section id="portfolio" className="scroll-mt-20 border-t border-surface-border bg-surface-muted/40 py-20 dark:border-white/10 dark:bg-obsidian-950">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-12">
             {portfolio.length > 0 && (
               <div>
-                <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
-                  05 / PUBLISHED CASE HIGHLIGHTS
-                </span>
-                <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-obsidian-900 dark:text-white">
-                  Engagement Portfolio
-                </h2>
-                <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <FadeInUp>
+                  <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
+                    05 / PUBLISHED CASE HIGHLIGHTS
+                  </span>
+                  <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-obsidian-900 dark:text-white">
+                    Engagement Portfolio
+                  </h2>
+                </FadeInUp>
+                <StaggerContainer className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {portfolio.map((item) => (
-                    <div
-                      key={item._id || item.title}
-                      className="rounded-xl border border-surface-border bg-white p-6 shadow-card dark:border-white/10 dark:bg-obsidian-900"
-                    >
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-cyan">
-                        {(item.vertical || 'lch').toUpperCase()} • {item.clientSegment || 'Enterprise'}
-                      </span>
-                      <h3 className="mt-2 font-display text-lg font-bold text-obsidian-900 dark:text-white">
-                        {item.title}
-                      </h3>
-                      <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {item.summary}
-                      </p>
-                      {item.outcomes?.length > 0 && (
-                        <ul className="mt-4 space-y-1.5 border-t border-surface-border pt-3 dark:border-white/10">
-                          {item.outcomes.map((out, i) => (
-                            <li key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
-                              <Check className="h-3.5 w-3.5 shrink-0 text-brand-cyan mt-0.5" />
-                              <span>{out}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
+                    <StaggerItem key={item._id || item.title} className="h-full">
+                      <div className="h-full rounded-xl border border-surface-border bg-white p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-cyan/40 hover:shadow-elevated dark:border-white/10 dark:bg-obsidian-900">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-cyan">
+                          {(item.vertical || 'lch').toUpperCase()} • {item.clientSegment || 'Enterprise'}
+                        </span>
+                        <h3 className="mt-2 font-display text-lg font-bold text-obsidian-900 dark:text-white">
+                          {item.title}
+                        </h3>
+                        <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {item.summary}
+                        </p>
+                        {item.outcomes?.length > 0 && (
+                          <ul className="mt-4 space-y-1.5 border-t border-surface-border pt-3 dark:border-white/10">
+                            {item.outcomes.map((out, i) => (
+                              <li key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
+                                <Check className="h-3.5 w-3.5 shrink-0 text-brand-cyan mt-0.5" />
+                                <span>{out}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </StaggerItem>
                   ))}
-                </div>
+                </StaggerContainer>
               </div>
             )}
 
             {testimonials.length > 0 && (
               <div>
-                <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
-                  CLIENT PERSPECTIVES
-                </span>
-                <div className="mt-4 grid gap-6 md:grid-cols-2">
+                <FadeInUp>
+                  <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
+                    CLIENT PERSPECTIVES
+                  </span>
+                </FadeInUp>
+                <StaggerContainer className="mt-4 grid gap-6 md:grid-cols-2">
                   {testimonials.map((t) => (
-                    <blockquote
-                      key={t._id || t.authorName}
-                      className="rounded-xl border border-surface-border bg-white p-6 dark:border-white/10 dark:bg-obsidian-900"
-                    >
-                      <p className="text-sm text-obsidian-800 dark:text-slate-200 leading-relaxed">
-                        “{t.quote}”
-                      </p>
-                      <footer className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                        <span className="font-semibold text-obsidian-900 dark:text-white">
-                          {t.authorName}
-                          {t.roleOrCompany ? ` — ${t.roleOrCompany}` : ''}
-                        </span>
-                        {t.rating && <span className="font-mono text-brand-cyan">{t.rating}/5</span>}
-                      </footer>
-                    </blockquote>
+                    <StaggerItem key={t._id || t.authorName} className="h-full">
+                      <blockquote className="h-full rounded-xl border border-surface-border bg-white p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-cyan/40 hover:shadow-card dark:border-white/10 dark:bg-obsidian-900">
+                        <p className="text-sm text-obsidian-800 dark:text-slate-200 leading-relaxed">
+                          “{t.quote}”
+                        </p>
+                        <footer className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-semibold text-obsidian-900 dark:text-white">
+                            {t.authorName}
+                            {t.roleOrCompany ? ` — ${t.roleOrCompany}` : ''}
+                          </span>
+                          {t.rating && <span className="font-mono text-brand-cyan">{t.rating}/5</span>}
+                        </footer>
+                      </blockquote>
+                    </StaggerItem>
                   ))}
-                </div>
+                </StaggerContainer>
               </div>
             )}
           </div>
@@ -477,8 +506,8 @@ export function LandingPage() {
               </div>
               <div className="flex flex-wrap gap-3 shrink-0">
                 <Link to="/contact">
-                  <Button variant="primary" size="lg">
-                    Submit Inquiry <ArrowRight className="h-4 w-4" />
+                  <Button variant="primary" size="lg" className="group">
+                    Submit Inquiry <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </Button>
                 </Link>
                 <Link to="/signup">

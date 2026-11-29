@@ -34,16 +34,13 @@ const ForgotPasswordPage = lazyNamed(() => import('./features/auth/AuthPages'), 
 const ResetPasswordPage = lazyNamed(() => import('./features/auth/AuthPages'), 'ResetPasswordPage');
 
 const DashboardPage = lazyNamed(() => import('./features/dashboard/DashboardPage'), 'DashboardPage');
-const ProposalsPage = lazyNamed(() => import('./features/proposals/ProposalsPage'), 'ProposalsPage');
 const ProjectsPage = lazyNamed(() => import('./features/projects/ProjectsPage'), 'ProjectsPage');
 const ProjectDetailPage = lazyNamed(() => import('./features/projects/ProjectDetailPage'), 'ProjectDetailPage');
 const InquiriesPage = lazyNamed(() => import('./features/crm/CrmPages'), 'InquiriesPage');
 const ClientsPage = lazyNamed(() => import('./features/crm/CrmPages'), 'ClientsPage');
 const TasksPage = lazyNamed(() => import('./features/operations/OperationsPages'), 'TasksPage');
-const SpecialistsPage = lazyNamed(() => import('./features/operations/OperationsPages'), 'SpecialistsPage');
 const ServicesAdminPage = lazyNamed(() => import('./features/operations/OperationsPages'), 'ServicesAdminPage');
 const ReportsPage = lazyNamed(() => import('./features/operations/OperationsPages'), 'ReportsPage');
-const RecruitmentPage = lazyNamed(() => import('./features/recruitment/RecruitmentPage'), 'RecruitmentPage');
 const InvoicesPage = lazyNamed(() => import('./features/billing/BillingAndTicketsPages'), 'InvoicesPage');
 const TicketsPage = lazyNamed(() => import('./features/billing/BillingAndTicketsPages'), 'TicketsPage');
 const AdminAuditLogsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminAuditLogsPage');
@@ -177,14 +174,6 @@ export default function App() {
                       <Route path="explore-services/:slug" element={<WorkspaceServiceDetailPage />} />
                       <Route path="about" element={<WorkspaceAboutPage />} />
                       <Route path="conversation" element={<WorkspaceConversationPage />} />
-                      <Route
-                        path="proposals"
-                        element={
-                          <ProtectedRoute allowedRoles={[...INTERNAL_ROLES, ROLES.CLIENT]}>
-                            <ProposalsPage />
-                          </ProtectedRoute>
-                        }
-                      />
                       <Route path="projects" element={<ProjectsPage />} />
                       <Route path="projects/:id" element={<ProjectDetailPage />} />
                       <Route
@@ -211,22 +200,6 @@ export default function App() {
                           </ProtectedRoute>
                         }
                       />
-                      <Route
-                        path="specialists"
-                        element={
-                          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.DELIVERY_LEAD]}>
-                            <SpecialistsPage />
-                          </ProtectedRoute>
-                        }
-                      />
-                      <Route
-                        path="recruitment"
-                        element={
-                          <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-                            <RecruitmentPage />
-                          </ProtectedRoute>
-                        }
-                      />
                       <Route path="services" element={<RoleServicesRoute />} />
                       <Route
                         path="tickets"
@@ -239,7 +212,7 @@ export default function App() {
                       <Route
                         path="invoices"
                         element={
-                          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.CLIENT]}>
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.CLIENT, ROLES.USER]}>
                             <InvoicesPage />
                           </ProtectedRoute>
                         }
