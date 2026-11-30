@@ -4,10 +4,13 @@ import {
   Layers,
   BarChart3,
   Download,
+  Eye,
   Plus,
   Send,
   Pencil,
   RefreshCw,
+  Trash2,
+  Upload,
 } from 'lucide-react';
 import { projectsApi, reportsApi, servicesApi, tasksApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
@@ -15,6 +18,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { INTERNAL_ROLES, ROLES, VERTICALS } from '../../utils/constants';
 import { formatDate } from '../../utils/formatters';
+import { isRenderableMedia, validateUploadFile } from '../../utils/security';
 import {
   Button,
   Card,

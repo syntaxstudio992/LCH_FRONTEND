@@ -69,6 +69,12 @@ async function restoreSessionOnce() {
     return res.data?.user || res.data || null;
   }
 
+  // Prefer validating an existing tab session token first to avoid noisy 401s when third-party cookies are unavailable
+  const tabUser = await tryFallbackTabSession();
+  if (tabUser) {
+    return tabUser;
+  }
+
   const primaryScope = getAuthScope();
   const maxAttempts = 3;
 
@@ -95,8 +101,6 @@ async function restoreSessionOnce() {
             throw altErr;
           }
           if (altStatus === 401 || altStatus === 403) {
-            const tabUser = await tryFallbackTabSession();
-            if (tabUser) return tabUser;
             throw err;
           }
           if (isTransientAuthError(altErr) && attempt < maxAttempts) {
@@ -105,11 +109,6 @@ async function restoreSessionOnce() {
           }
           throw altErr;
         }
-      }
-
-      if ((status === 401 || status === 403) && attempt > 1) {
-        const tabUser = await tryFallbackTabSession();
-        if (tabUser) return tabUser;
       }
 
       if (isTransientAuthError(err) && attempt < maxAttempts) {
