@@ -21,6 +21,7 @@ import {
   ShieldAlert,
   Settings,
   Building2,
+  Briefcase,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
@@ -270,6 +271,7 @@ export function DashboardPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {[
                 { label: 'User Lifecycle', desc: 'Roles & 360° profiles', to: '/app/admin/users', icon: Users },
+                { label: 'Career Management', desc: 'Openings & applications', to: '/app/admin/career', icon: Briefcase },
                 { label: 'Site Settings & CMS', desc: 'Copy, SEO & branding', to: '/app/admin/settings', icon: Settings },
                 { label: 'Audit Logs', desc: 'Compliance trail', to: '/app/admin/audit-logs', icon: ShieldAlert },
                 { label: 'Inquiries CRM', desc: 'Leads & intake queue', to: '/app/inquiries', icon: Inbox },

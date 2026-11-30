@@ -43,6 +43,7 @@ export function CommandPalette({ variant = 'default', className = '' }) {
 
   const actions = [
     { label: 'Explore Service Verticals', group: isPortal ? 'Workspace' : 'Public', icon: Layers, run: () => navigate(isPortal ? '/app/explore-services' : '/services') },
+    { label: 'Careers & Open Roles', group: 'Public', icon: Compass, run: () => navigate('/career') },
     { label: 'About LCH & Operating Model', group: isPortal ? 'Workspace' : 'Public', icon: Info, run: () => navigate(isPortal ? '/app/about' : '/about') },
     { label: 'Start a Conversation (Inquiry)', group: isPortal ? 'Workspace' : 'Public', icon: MessageSquarePlus, run: () => navigate(isPortal ? '/app/conversation' : '/contact') },
     ...(user
@@ -53,6 +54,7 @@ export function CommandPalette({ variant = 'default', className = '' }) {
                 { label: 'Inquiries CRM', group: 'Operations', icon: Compass, run: () => navigate('/app/inquiries') },
                 { label: 'Client Organisations', group: 'Operations', icon: Layers, run: () => navigate('/app/clients') },
                 { label: 'User Lifecycle & Invites', group: 'Admin', icon: UserCircle, run: () => navigate('/app/admin/users') },
+                { label: 'Career Management', group: 'Admin', icon: Layers, run: () => navigate('/app/admin/career') },
                 { label: 'Site Settings & CMS', group: 'Admin', icon: Info, run: () => navigate('/app/admin/settings') },
                 { label: 'Audit Logs', group: 'Admin', icon: Bell, run: () => navigate('/app/admin/audit-logs') },
               ]

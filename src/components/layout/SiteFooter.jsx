@@ -79,6 +79,11 @@ export function SiteFooter({ services = [], company = null, user = null }) {
                 </Link>
               </li>
               <li>
+                <Link to="/career" className="inline-block transition-all duration-200 hover:translate-x-0.5 hover:text-brand-sky">
+                  Careers
+                </Link>
+              </li>
+              <li>
                 <Link to={user ? '/app' : '/login'} className="inline-block transition-all duration-200 hover:translate-x-0.5 hover:text-brand-sky">
                   {user ? 'Executive Dashboard' : 'Client & Staff Portal'}
                 </Link>

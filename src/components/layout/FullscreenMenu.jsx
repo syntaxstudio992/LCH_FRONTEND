@@ -233,6 +233,7 @@ export function FullscreenMenu({
         { label: 'Service Catalogue', to: '/app/services', show: isInternal && role !== ROLES.SPECIALIST },
         { label: 'Reports & Export', to: '/app/reports', show: isInternal },
         { label: 'User Lifecycle', to: '/app/admin/users', show: isAdmin },
+        { label: 'Career Management', to: '/app/admin/career', show: isAdmin },
         { label: 'Site Settings & CMS', to: '/app/admin/settings', show: isAdmin },
         { label: 'Audit Logs', to: '/app/admin/audit-logs', show: isAdmin },
         { label: 'Notifications', to: '/app/notifications', show: true },
@@ -516,9 +517,41 @@ export function FullscreenMenu({
                   </Link>
                 </motion.li>
 
-                {/* 05 Contact Us */}
+                {/* 05 Careers */}
                 <motion.li
                   custom={4}
+                  initial="closed"
+                  animate={open ? 'open' : 'closed'}
+                  variants={MENU_ROW_VARIANTS}
+                >
+                  <Link
+                    to="/career"
+                    onClick={onClose}
+                    aria-current={isActivePath('/career') ? 'page' : undefined}
+                    className="group flex items-center justify-between py-4 sm:py-5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
+                  >
+                    <span className="flex items-baseline gap-4">
+                      <span className="font-mono text-xs font-medium text-brand-cyan">05</span>
+                      <span
+                        className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-all duration-200 group-hover:translate-x-1 ${
+                          isActivePath('/career')
+                            ? 'text-brand-azure'
+                            : 'text-obsidian-900 group-hover:text-brand-azure'
+                        }`}
+                      >
+                        Careers
+                      </span>
+                    </span>
+                    <ArrowRight
+                      className="h-5 w-5 text-slate-400 transition-transform duration-200 group-hover:translate-x-1.5 group-hover:text-brand-cyan"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </motion.li>
+
+                {/* 06 Contact Us */}
+                <motion.li
+                  custom={5}
                   initial="closed"
                   animate={open ? 'open' : 'closed'}
                   variants={MENU_ROW_VARIANTS}
@@ -530,7 +563,7 @@ export function FullscreenMenu({
                     className="group flex items-center justify-between py-4 sm:py-5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
                   >
                     <span className="flex items-baseline gap-4">
-                      <span className="font-mono text-xs font-medium text-brand-cyan">05</span>
+                      <span className="font-mono text-xs font-medium text-brand-cyan">06</span>
                       <span
                         className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-all duration-200 group-hover:translate-x-1 ${
                           isActivePath('/contact') || isActivePath('/app/conversation')
@@ -548,10 +581,10 @@ export function FullscreenMenu({
                   </Link>
                 </motion.li>
 
-                {/* 06 Signed-in Workspace (Expandable when authenticated) */}
+                {/* 07 Signed-in Workspace (Expandable when authenticated) */}
                 {user && workspaceItems.length > 0 && (
                   <motion.li
-                    custom={5}
+                    custom={6}
                     initial="closed"
                     animate={open ? 'open' : 'closed'}
                     variants={MENU_ROW_VARIANTS}
@@ -565,7 +598,7 @@ export function FullscreenMenu({
                         className="group flex w-full items-center justify-between text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan rounded-md"
                       >
                         <span className="flex items-baseline gap-4">
-                          <span className="font-mono text-xs font-medium text-brand-cyan">06</span>
+                          <span className="font-mono text-xs font-medium text-brand-cyan">07</span>
                           <span
                             className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-all duration-200 group-hover:translate-x-1 ${
                               location.pathname.startsWith('/app')

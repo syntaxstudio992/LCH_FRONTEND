@@ -58,6 +58,7 @@ const ROUTE_TITLES = [
   { prefix: '/app/notifications', label: 'Notifications' },
   { prefix: '/app/profile', label: 'Profile & Settings' },
   { prefix: '/app/admin/users', label: 'User Lifecycle' },
+  { prefix: '/app/admin/career', label: 'Career Management' },
   { prefix: '/app/admin/settings', label: 'Site Settings & CMS' },
   { prefix: '/app/admin/audit-logs', label: 'Audit Logs' },
   { prefix: '/app', label: 'Executive Dashboard' },
@@ -175,6 +176,7 @@ export function AppShell() {
       label: 'Admin Governance',
       items: [
         { to: '/app/admin/users', label: 'User Lifecycle', icon: Users, show: isAdmin },
+        { to: '/app/admin/career', label: 'Career Management', icon: Briefcase, show: isAdmin },
         { to: '/app/admin/settings', label: 'Site Settings & CMS', icon: Settings, show: isAdmin },
         { to: '/app/admin/audit-logs', label: 'Audit Logs', icon: ShieldAlert, show: isAdmin },
       ],

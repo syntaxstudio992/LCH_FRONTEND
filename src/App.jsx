@@ -15,6 +15,7 @@ const lazyNamed = (loader, name) => lazy(() => loader().then((m) => ({ default: 
 const ServicesPage = lazyNamed(() => import('./features/public/ServicesPage'), 'ServicesPage');
 const ServiceDetailPage = lazyNamed(() => import('./features/public/ServiceDetailPage'), 'ServiceDetailPage');
 const AboutPage = lazyNamed(() => import('./features/public/AboutPage'), 'AboutPage');
+const CareerPage = lazyNamed(() => import('./features/public/CareerPage'), 'CareerPage');
 const ContactPage = lazyNamed(() => import('./features/public/ContactPage'), 'ContactPage');
 const PrivacyPolicyPage = lazyNamed(() => import('./features/public/LegalPages'), 'PrivacyPolicyPage');
 const TermsPage = lazyNamed(() => import('./features/public/LegalPages'), 'TermsPage');
@@ -44,6 +45,7 @@ const ReportsPage = lazyNamed(() => import('./features/operations/OperationsPage
 const InvoicesPage = lazyNamed(() => import('./features/billing/BillingAndTicketsPages'), 'InvoicesPage');
 const TicketsPage = lazyNamed(() => import('./features/billing/BillingAndTicketsPages'), 'TicketsPage');
 const AdminAuditLogsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminAuditLogsPage');
+const AdminCareerPage = lazyNamed(() => import('./features/admin/AdminCareerPage'), 'AdminCareerPage');
 const AdminSettingsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminSettingsPage');
 const AdminUsersPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminUsersPage');
 const NotificationsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'NotificationsPage');
@@ -147,6 +149,7 @@ export default function App() {
                       <Route path="/services" element={<ServicesPage />} />
                       <Route path="/services/:slug" element={<ServiceDetailPage />} />
                       <Route path="/about" element={<AboutPage />} />
+                      <Route path="/career" element={<CareerPage />} />
                       <Route path="/contact" element={<ContactPage />} />
                       <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
                       <Route path="/terms-and-conditions" element={<TermsPage />} />
@@ -248,6 +251,14 @@ export default function App() {
                         element={
                           <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
                             <AdminAuditLogsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="admin/career"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                            <AdminCareerPage />
                           </ProtectedRoute>
                         }
                       />

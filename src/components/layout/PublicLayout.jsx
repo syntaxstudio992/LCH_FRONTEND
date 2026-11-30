@@ -18,6 +18,7 @@ import { EASE_OUT_EXPO, PageTransition, ScrollProgressBar } from '../motion/Moti
 const NAV_LINKS = [
   { to: '/', label: 'Home', end: true },
   { to: '/services', label: 'Services', end: false },
+  { to: '/career', label: 'Careers', end: true },
   { to: '/about', label: 'About Us', end: true },
   { to: '/contact', label: 'Contact Us', end: true },
 ];
