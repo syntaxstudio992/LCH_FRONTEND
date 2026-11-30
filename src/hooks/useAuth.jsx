@@ -3,8 +3,10 @@ import { authApi, adminAuthApi } from '../services/endpoints';
 import {
   getAccessToken,
   getAuthScope,
+  getStoredTabSession,
   hasStoredSessionHint,
   refreshAccessToken,
+  restoreStoredTabToken,
   setAuthSession,
 } from '../services/api';
 
@@ -13,6 +15,12 @@ const AuthContext = createContext(null);
 let activeHydrationPromise = null;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const REVOKED_SESSION_CODES = new Set([
+  'TOKEN_REUSE_DETECTED',
+  'ACCOUNT_INACTIVE',
+  'ACCOUNT_LOCKED',
+]);
 
 function isTransientAuthError(err) {
   const status = err?.response?.status;
@@ -26,6 +34,32 @@ async function tryRefreshWithScope(scope) {
   }
   const meRes = scope === 'admin' ? await adminAuthApi.me() : await authApi.me();
   return meRes.data?.user || meRes.data || null;
+}
+
+async function tryFallbackTabSession() {
+  const stored = getStoredTabSession();
+  if (!stored?.token) return null;
+
+  restoreStoredTabToken(stored.token, stored.scope);
+  try {
+    const meRes =
+      stored.scope === 'admin'
+        ? await adminAuthApi.me({ _skipAuthRefresh: true })
+        : await authApi.me({ _skipAuthRefresh: true });
+    const resolvedUser = meRes.data?.user || meRes.data || null;
+    if (resolvedUser) {
+      setAuthSession(stored.token, stored.scope);
+      return resolvedUser;
+    }
+  } catch (err) {
+    const status = err?.response?.status;
+    if (status === 401 || status === 403) {
+      setAuthSession(null);
+      return null;
+    }
+    throw err;
+  }
+  return null;
 }
 
 async function restoreSessionOnce() {
@@ -43,15 +77,26 @@ async function restoreSessionOnce() {
       return await tryRefreshWithScope(primaryScope);
     } catch (err) {
       const status = err?.response?.status;
+      const errCode = err?.response?.data?.error?.code;
+
+      if (REVOKED_SESSION_CODES.has(errCode)) {
+        throw err;
+      }
 
       // On auth failure on stored scope, check whether an active session cookie exists in the alternate portal scope
-      if (status === 401 && attempt === 1) {
+      if ((status === 401 || status === 403) && attempt === 1) {
         const alternateScope = primaryScope === 'admin' ? 'user' : 'admin';
         try {
           return await tryRefreshWithScope(alternateScope);
         } catch (altErr) {
           const altStatus = altErr?.response?.status;
+          const altCode = altErr?.response?.data?.error?.code;
+          if (REVOKED_SESSION_CODES.has(altCode)) {
+            throw altErr;
+          }
           if (altStatus === 401 || altStatus === 403) {
+            const tabUser = await tryFallbackTabSession();
+            if (tabUser) return tabUser;
             throw err;
           }
           if (isTransientAuthError(altErr) && attempt < maxAttempts) {
@@ -60,6 +105,11 @@ async function restoreSessionOnce() {
           }
           throw altErr;
         }
+      }
+
+      if ((status === 401 || status === 403) && attempt > 1) {
+        const tabUser = await tryFallbackTabSession();
+        if (tabUser) return tabUser;
       }
 
       if (isTransientAuthError(err) && attempt < maxAttempts) {
@@ -78,7 +128,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const hydrate = useCallback(async () => {
-    if (!hasStoredSessionHint()) {
+    if (!hasStoredSessionHint() && !getStoredTabSession()) {
       setLoading(false);
       return;
     }

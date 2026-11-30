@@ -125,18 +125,22 @@ export function CodeBadge({ code, className = '' }) {
 }
 
 export function Input({ label, error, className = '', id, ...props }) {
-  const inputId = id || props.name;
+  const generatedId = useId();
+  const inputId = id || props.name || generatedId;
   return (
-    <div className="space-y-1.5">
+    <div className="group/field space-y-1.5">
       {label && (
-        <label htmlFor={inputId} className="block text-xs font-medium text-obsidian-700 dark:text-slate-300">
+        <label
+          htmlFor={inputId}
+          className="block text-xs font-medium text-obsidian-700 transition-colors duration-200 group-focus-within/field:text-brand-azure dark:text-slate-300 dark:group-focus-within/field:text-brand-sky"
+        >
           {label}
         </label>
       )}
       <input
         id={inputId}
-        className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-obsidian-900 placeholder:text-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-cyan/25 focus:border-brand-cyan dark:bg-obsidian-950 dark:text-white dark:border-white/15 dark:placeholder:text-slate-500 ${
-          error ? 'border-rose-400' : 'border-surface-border'
+        className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-obsidian-900 placeholder:text-slate-400 transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-brand-cyan/15 focus:border-brand-cyan focus:shadow-sm dark:bg-obsidian-950 dark:text-white dark:border-white/15 dark:placeholder:text-slate-500 ${
+          error ? 'border-rose-400' : 'border-surface-border hover:border-slate-300 dark:hover:border-white/25'
         } ${className}`}
         {...props}
       />
@@ -196,19 +200,23 @@ export function PhoneInput({
 }
 
 export function Textarea({ label, error, className = '', id, rows = 3, ...props }) {
-  const inputId = id || props.name;
+  const generatedId = useId();
+  const inputId = id || props.name || generatedId;
   return (
-    <div className="space-y-1.5">
+    <div className="group/field space-y-1.5">
       {label && (
-        <label htmlFor={inputId} className="block text-xs font-medium text-obsidian-700 dark:text-slate-300">
+        <label
+          htmlFor={inputId}
+          className="block text-xs font-medium text-obsidian-700 transition-colors duration-200 group-focus-within/field:text-brand-azure dark:text-slate-300 dark:group-focus-within/field:text-brand-sky"
+        >
           {label}
         </label>
       )}
       <textarea
         id={inputId}
         rows={rows}
-        className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-obsidian-900 placeholder:text-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-cyan/25 focus:border-brand-cyan dark:bg-obsidian-950 dark:text-white dark:border-white/15 dark:placeholder:text-slate-500 ${
-          error ? 'border-rose-400' : 'border-surface-border'
+        className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-obsidian-900 placeholder:text-slate-400 transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-brand-cyan/15 focus:border-brand-cyan focus:shadow-sm dark:bg-obsidian-950 dark:text-white dark:border-white/15 dark:placeholder:text-slate-500 ${
+          error ? 'border-rose-400' : 'border-surface-border hover:border-slate-300 dark:hover:border-white/25'
         } ${className}`}
         {...props}
       />
@@ -218,18 +226,22 @@ export function Textarea({ label, error, className = '', id, rows = 3, ...props 
 }
 
 export function Select({ label, error, children, className = '', id, ...props }) {
-  const inputId = id || props.name;
+  const generatedId = useId();
+  const inputId = id || props.name || generatedId;
   return (
-    <div className="space-y-1.5">
+    <div className="group/field space-y-1.5">
       {label && (
-        <label htmlFor={inputId} className="block text-xs font-medium text-obsidian-700 dark:text-slate-300">
+        <label
+          htmlFor={inputId}
+          className="block text-xs font-medium text-obsidian-700 transition-colors duration-200 group-focus-within/field:text-brand-azure dark:text-slate-300 dark:group-focus-within/field:text-brand-sky"
+        >
           {label}
         </label>
       )}
       <select
         id={inputId}
-        className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-obsidian-900 transition focus:outline-none focus:ring-2 focus:ring-brand-cyan/25 focus:border-brand-cyan dark:bg-obsidian-950 dark:text-white dark:border-white/15 ${
-          error ? 'border-rose-400' : 'border-surface-border'
+        className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-obsidian-900 transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-brand-cyan/15 focus:border-brand-cyan focus:shadow-sm dark:bg-obsidian-950 dark:text-white dark:border-white/15 ${
+          error ? 'border-rose-400' : 'border-surface-border hover:border-slate-300 dark:hover:border-white/25'
         } ${className}`}
         {...props}
       >

@@ -33,7 +33,7 @@ export function SiteFooter({ services = [], company = null, user = null }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Lakshya Corporate Hub LinkedIn"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition-colors hover:border-brand-sky hover:text-brand-sky focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-sky hover:bg-white/5 hover:text-brand-sky focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
               >
                 <Linkedin className="h-4 w-4" aria-hidden="true" />
               </a>
@@ -42,7 +42,7 @@ export function SiteFooter({ services = [], company = null, user = null }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Lakshya Corporate Hub Instagram"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition-colors hover:border-brand-sky hover:text-brand-sky focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-sky hover:bg-white/5 hover:text-brand-sky focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
               >
                 <Instagram className="h-4 w-4" aria-hidden="true" />
               </a>
@@ -56,37 +56,37 @@ export function SiteFooter({ services = [], company = null, user = null }) {
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
               <li>
-                <Link to={inWorkspace ? '/app/overview' : '/'} className="transition-colors hover:text-brand-sky">
+                <Link to={inWorkspace ? '/app/overview' : '/'} className="inline-block transition-all duration-200 hover:translate-x-0.5 hover:text-brand-sky">
                   Home
                 </Link>
               </li>
               <li>
-                <Link to={inWorkspace ? '/app/about' : '/about'} className="transition-colors hover:text-brand-sky">
+                <Link to={inWorkspace ? '/app/about' : '/about'} className="inline-block transition-all duration-200 hover:translate-x-0.5 hover:text-brand-sky">
                   About Us
                 </Link>
               </li>
               <li>
                 <Link
                   to={inWorkspace ? '/app/overview#why-choose-lch' : '/#why-choose-lch'}
-                  className="transition-colors hover:text-brand-sky"
+                  className="inline-block transition-all duration-200 hover:translate-x-0.5 hover:text-brand-sky"
                 >
                   Why Choose LCH
                 </Link>
               </li>
               <li>
-                <Link to={inWorkspace ? '/app/conversation' : '/contact'} className="transition-colors hover:text-brand-sky">
+                <Link to={inWorkspace ? '/app/conversation' : '/contact'} className="inline-block transition-all duration-200 hover:translate-x-0.5 hover:text-brand-sky">
                   Contact Us
                 </Link>
               </li>
               <li>
-                <Link to={user ? '/app' : '/login'} className="transition-colors hover:text-brand-sky">
+                <Link to={user ? '/app' : '/login'} className="inline-block transition-all duration-200 hover:translate-x-0.5 hover:text-brand-sky">
                   {user ? 'Executive Dashboard' : 'Client & Staff Portal'}
                 </Link>
               </li>
               <li>
                 <Link
                   to="/admin/login"
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-brand-sky"
+                  className="inline-flex items-center gap-1.5 transition-all duration-200 hover:translate-x-0.5 hover:text-brand-sky"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 text-brand-cyan" aria-hidden="true" />
                   Admin Console
@@ -158,9 +158,9 @@ export function SiteFooter({ services = [], company = null, user = null }) {
               <li className="pt-1">
                 <Link
                   to={inWorkspace ? '/app/explore-services' : '/services'}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-sky transition-colors hover:text-white"
+                  className="group inline-flex items-center gap-1 text-xs font-semibold text-brand-sky transition-colors hover:text-white"
                 >
-                  View All Services <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  View All Services <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </Link>
               </li>
             </ul>

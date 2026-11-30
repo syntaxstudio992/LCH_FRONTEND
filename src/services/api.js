@@ -1,6 +1,9 @@
 import axios from 'axios';
 import { env } from '../config/env';
 
+const TAB_TOKEN_KEY = 'lch_tab_token';
+const TAB_SCOPE_KEY = 'lch_tab_scope';
+
 let accessToken = null;
 let authScope =
   typeof window !== 'undefined' && localStorage.getItem('lch_auth_scope') === 'admin'
@@ -26,9 +29,38 @@ export function setAuthSession(token, scope) {
   if (token) {
     localStorage.setItem('lch_has_session', '1');
     localStorage.setItem('lch_auth_scope', authScope);
+    try {
+      sessionStorage.setItem(TAB_TOKEN_KEY, token);
+      sessionStorage.setItem(TAB_SCOPE_KEY, authScope);
+    } catch {
+    }
   } else {
     localStorage.removeItem('lch_has_session');
     localStorage.removeItem('lch_auth_scope');
+    try {
+      sessionStorage.removeItem(TAB_TOKEN_KEY);
+      sessionStorage.removeItem(TAB_SCOPE_KEY);
+    } catch {
+    }
+  }
+}
+
+export function getStoredTabSession() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const token = sessionStorage.getItem(TAB_TOKEN_KEY);
+    if (!token) return null;
+    const scope = sessionStorage.getItem(TAB_SCOPE_KEY) === 'admin' ? 'admin' : 'user';
+    return { token, scope };
+  } catch {
+    return null;
+  }
+}
+
+export function restoreStoredTabToken(token, scope) {
+  accessToken = token || null;
+  if (scope === 'admin' || scope === 'user') {
+    authScope = scope;
   }
 }
 
@@ -121,6 +153,7 @@ api.interceptors.response.use(
       status === 401 &&
       originalRequest &&
       !originalRequest._retry &&
+      !originalRequest._skipAuthRefresh &&
       !originalRequest.url?.includes('/refresh') &&
       !originalRequest.url?.includes('/login') &&
       !originalRequest.url?.includes('/password')

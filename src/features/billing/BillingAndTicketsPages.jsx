@@ -52,8 +52,15 @@ export function InvoicesPage() {
 
   const isAdmin = user?.role === ROLES.ADMIN;
   const isUser = user?.role === ROLES.USER;
+  const canAccessInvoices = user?.role === ROLES.ADMIN || user?.role === ROLES.CLIENT;
 
   const load = () => {
+    if (!canAccessInvoices) {
+      setBackendRestricted(true);
+      setInvoices([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setBackendRestricted(false);
     const reqs = [invoicesApi.list()];
@@ -65,10 +72,12 @@ export function InvoicesPage() {
         if (sumRes) setSummary(sumRes.data);
       })
       .catch((err) => {
-        if (err?.response?.status === 403 && isUser) {
+        if (err?.response?.status === 403) {
           setBackendRestricted(true);
           setInvoices([]);
-          toast.error('This feature is currently unavailable.', 'Invoices & billing access requires a Client organisation account on the backend API.');
+          if (isUser) {
+            toast.error('This feature is currently unavailable.', 'Invoices & billing access requires a Client organisation account on the backend API.');
+          }
         } else {
           toast.error('Failed to load invoices', extractApiError(err));
         }
@@ -82,7 +91,7 @@ export function InvoicesPage() {
       clientsApi.list({ limit: 50 }).then((res) => setClients(Array.isArray(res.data?.clients) ? res.data.clients : [])).catch(() => {});
       projectsApi.list({ limit: 50 }).then((res) => setProjects(Array.isArray(res.data?.projects) ? res.data.projects : [])).catch(() => {});
     }
-  }, [isAdmin]);
+  }, [isAdmin, canAccessInvoices]);
 
   const openDetail = async (id) => {
     try {

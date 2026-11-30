@@ -391,7 +391,6 @@ export function ContactPage() {
                   <Input
                     label="Expected Timeline"
                     maxLength={120}
-                    placeholder="e.g. 4–6 weeks"
                     value={form.expectedTimeline}
                     onChange={(e) => setForm({ ...form, expectedTimeline: e.target.value })}
                   />
@@ -403,7 +402,6 @@ export function ContactPage() {
                       </span>
                     }
                     maxLength={150}
-                    placeholder="e.g. Bengaluru, Mumbai"
                     readOnly={lockedFields.location}
                     aria-readonly={lockedFields.location}
                     className={lockedFields.location ? '!bg-surface-muted/70 !text-slate-600 dark:!bg-obsidian-900/70 dark:!text-slate-300 cursor-not-allowed' : ''}

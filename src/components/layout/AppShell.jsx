@@ -241,7 +241,8 @@ export function AppShell() {
               <Bell className="h-3.5 w-3.5" />
               {unreadCount > 0 && (
                 <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-cyan px-1 font-mono text-[9px] font-bold text-white">
-                  {unreadCount > 99 ? '99+' : unreadCount}
+                  <span className="absolute inset-0 rounded-full bg-brand-cyan animate-ping opacity-60" aria-hidden="true" />
+                  <span className="relative">{unreadCount > 99 ? '99+' : unreadCount}</span>
                 </span>
               )}
             </NavLink>
@@ -432,7 +433,8 @@ export function AppShell() {
                   <Bell className="h-4 w-4" />
                   {unreadCount > 0 && (
                     <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-cyan px-1 font-mono text-[9px] font-bold text-white">
-                      {unreadCount > 99 ? '99+' : unreadCount}
+                      <span className="absolute inset-0 rounded-full bg-brand-cyan animate-ping opacity-60" aria-hidden="true" />
+                      <span className="relative">{unreadCount > 99 ? '99+' : unreadCount}</span>
                     </span>
                   )}
                 </NavLink>

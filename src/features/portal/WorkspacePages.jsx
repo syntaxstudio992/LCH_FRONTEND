@@ -29,6 +29,7 @@ import { formatDate } from '../../utils/formatters';
 import { isRenderableMedia, isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
 import { SERVICE_CATALOG_META, STRATEGIC_OBJECTIVES, sortServicesList } from '../../data/serviceCatalogMeta';
 import { EmailVerificationBanner } from '../../components/auth/EmailVerificationPrompt';
+import { SectorsShowcase } from '../../components/public/SectorsShowcase';
 import { stripProfileYear } from '../../data/companyInfo';
 import { WhyChooseLchSection } from '../../components/public/WhyChooseLchSection';
 import { EASE_OUT_EXPO } from '../../components/motion/MotionPrimitives';
@@ -145,25 +146,15 @@ export function WorkspaceOverviewPage() {
         </div>
       </Card>
 
-      {industries.length > 0 && (
-        <Card className="p-6">
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-cyan">
-            SECTORS WE SERVE
-          </span>
-          <h2 className="mt-1 font-display text-lg font-bold text-obsidian-900 dark:text-white mb-4">
-            Industries &amp; Client Segments
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {industries.map((ind, idx) => (
-              <div key={ind.key} className="rounded-lg border border-surface-border p-4 dark:border-white/10">
-                <span className="font-mono text-[10px] text-slate-400">0{idx + 1}</span>
-                <h3 className="mt-1 font-display text-sm font-bold text-obsidian-900 dark:text-white">{ind.name}</h3>
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{ind.supportFocus || ind.focus}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+      <Card className="p-6">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-cyan">
+          SECTORS WE SERVE
+        </span>
+        <h2 className="mt-1 font-display text-lg font-bold text-obsidian-900 dark:text-white mb-4">
+          Industries &amp; Client Segments
+        </h2>
+        <SectorsShowcase industries={industries} ctaPath="/app/conversation" compact />
+      </Card>
 
       <WhyChooseLchSection id="why-choose-lch" compact />
     </div>
@@ -769,7 +760,7 @@ export function WorkspaceConversationPage() {
                 <Select label="Estimated Budget" value={form.budgetRange} onChange={(e) => setForm({ ...form, budgetRange: e.target.value })}>
                   {BUDGET_RANGES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
                 </Select>
-                <Input label="Expected Timeline" maxLength={120} placeholder="e.g. 4–6 weeks" value={form.expectedTimeline} onChange={(e) => setForm({ ...form, expectedTimeline: e.target.value })} />
+                <Input label="Expected Timeline" maxLength={120} value={form.expectedTimeline} onChange={(e) => setForm({ ...form, expectedTimeline: e.target.value })} />
                 <Input
                   label={
                     <span className="inline-flex items-center gap-1.5">
@@ -778,7 +769,6 @@ export function WorkspaceConversationPage() {
                     </span>
                   }
                   maxLength={150}
-                  placeholder="e.g. Bengaluru, Mumbai"
                   readOnly={lockedFields.location}
                   aria-readonly={lockedFields.location}
                   title={lockedFields.location ? 'Synced from your profile — click Edit in Profile to change' : undefined}

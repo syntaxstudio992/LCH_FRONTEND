@@ -44,31 +44,38 @@ const ACCORDION_VARIANTS = {
 
 export function HamburgerButton({ open, onClick, className = '' }) {
   return (
-    <button
+    <motion.button
       type="button"
       onClick={onClick}
-      className={`inline-flex h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white/80 text-obsidian-900 transition-colors hover:border-brand-cyan/50 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan dark:border-white/15 dark:bg-obsidian-800/80 dark:text-slate-100 dark:hover:bg-white/10 ${className}`}
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.92 }}
+      transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+      className={`group relative inline-flex h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white/80 text-obsidian-900 transition-colors hover:border-brand-cyan/60 hover:bg-brand-cyan/5 hover:text-brand-azure hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan dark:border-white/15 dark:bg-obsidian-800/80 dark:text-slate-100 dark:hover:border-brand-cyan/50 dark:hover:bg-white/10 dark:hover:text-brand-sky ${className}`}
       aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
       aria-expanded={open}
     >
       <span className="relative flex h-3.5 w-4 min-[380px]:h-4 min-[380px]:w-5 flex-col justify-between" aria-hidden="true">
         <span
           className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-center ${
-            open ? 'translate-y-[6px] min-[380px]:translate-y-[7px] rotate-45' : ''
+            open
+              ? 'translate-y-[6px] min-[380px]:translate-y-[7px] rotate-45'
+              : 'group-hover:w-3/4 group-hover:translate-x-1'
           }`}
         />
         <span
           className={`block h-[2px] w-full rounded-full bg-current transition-all duration-200 ${
-            open ? 'scale-x-0 opacity-0' : 'scale-x-100 opacity-100'
+            open ? 'scale-x-0 opacity-0' : 'scale-x-100 opacity-100 group-hover:bg-brand-cyan'
           }`}
         />
         <span
           className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-center ${
-            open ? '-translate-y-[6px] min-[380px]:-translate-y-[7px] -rotate-45' : ''
+            open
+              ? '-translate-y-[6px] min-[380px]:-translate-y-[7px] -rotate-45'
+              : 'group-hover:w-3/4'
           }`}
         />
       </span>
-    </button>
+    </motion.button>
   );
 }
 
@@ -266,15 +273,18 @@ export function FullscreenMenu({
               >
                 Navigation
               </span>
-              <button
+              <motion.button
                 type="button"
                 autoFocus
                 onClick={onClose}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.92 }}
+                transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
                 aria-label="Close navigation menu"
-                className="inline-flex h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-obsidian-900 transition-colors hover:border-brand-cyan hover:bg-slate-50 hover:text-brand-azure focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
+                className="group inline-flex h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-obsidian-900 transition-colors hover:border-brand-cyan hover:bg-brand-cyan/5 hover:text-brand-azure focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
               >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
+                <X className="h-5 w-5 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90" aria-hidden="true" />
+              </motion.button>
             </div>
           </div>
         </div>

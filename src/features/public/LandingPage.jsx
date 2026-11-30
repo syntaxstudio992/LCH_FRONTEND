@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { ArrowRight, Check, ChevronDown, Pause, Play } from 'lucide-react';
 import { publicApi } from '../../services/endpoints';
 import { Button } from '../../components/ui/Primitives';
@@ -9,9 +9,11 @@ import { sortServicesList } from '../../data/serviceCatalogMeta';
 import { stripProfileYear } from '../../data/companyInfo';
 import { WhyChooseLchSection } from '../../components/public/WhyChooseLchSection';
 import { ServiceTabsShowcase } from '../../components/public/ServiceTabsShowcase';
+import { SectorsShowcase } from '../../components/public/SectorsShowcase';
 import {
   EASE_OUT_EXPO,
   FadeInUp,
+  SpotlightCard,
   StaggerContainer,
   StaggerItem,
 } from '../../components/motion/MotionPrimitives';
@@ -21,10 +23,18 @@ export function LandingPage() {
   const [content, setContent] = useState(null);
   const [industries, setIndustries] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeStep, setActiveStep] = useState(0);
   const [openFaq, setOpenFaq] = useState(0);
   const [videoPaused, setVideoPaused] = useState(false);
   const heroVideoRef = useRef(null);
+  const heroSectionRef = useRef(null);
+  const shouldReduceMotion = useReducedMotion();
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroSectionRef,
+    offset: ['start start', 'end start'],
+  });
+  const heroVideoScale = useTransform(heroScroll, [0, 1], [1, shouldReduceMotion ? 1 : 1.07]);
+  const heroContentY = useTransform(heroScroll, [0, 1], [0, shouldReduceMotion ? 0 : 28]);
+  const heroContentOpacity = useTransform(heroScroll, [0, 0.85], [1, shouldReduceMotion ? 1 : 0.35]);
 
   useEffect(() => {
     const video = heroVideoRef.current;
@@ -79,20 +89,21 @@ export function LandingPage() {
 
   return (
     <div>
-      <section className="relative overflow-hidden border-b border-obsidian-800 bg-obsidian-950 text-white">
-        {/* Full-bleed atmospheric background video */}
-        <video
+      <section ref={heroSectionRef} className="relative overflow-hidden border-b border-obsidian-800 bg-obsidian-950 text-white">
+        {/* Full-bleed atmospheric background video with subtle scroll-linked zoom */}
+        <motion.video
           ref={heroVideoRef}
+          style={{ scale: heroVideoScale }}
           autoPlay
           muted
           loop
           playsInline
           preload="metadata"
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover will-change-transform"
         >
           <source src="/videos/hero-bg.mp4" type="video/mp4" />
-        </video>
+        </motion.video>
 
         {/* Directional dark corporate scrim for readable contrast across all video frames */}
         <div
@@ -104,7 +115,10 @@ export function LandingPage() {
           className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian-950/85 via-transparent to-obsidian-950/40"
         />
 
-        <div className="hero-viewport-pad relative z-10 mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+        <motion.div
+          style={{ y: heroContentY, opacity: heroContentOpacity }}
+          className="hero-viewport-pad relative z-10 mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
+        >
           <div className="max-w-3xl">
             <motion.div
               initial={{ opacity: 0, y: 14 }}
@@ -178,7 +192,7 @@ export function LandingPage() {
               {videoPaused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
             </button>
           </div>
-        </div>
+        </motion.div>
       </section>
 
       <section className="border-b border-surface-border bg-surface-muted/60 dark:border-white/10 dark:bg-obsidian-900/50">
@@ -256,82 +270,40 @@ export function LandingPage() {
             </h2>
           </FadeInUp>
 
-          <div className="grid gap-px overflow-hidden rounded-xl border border-surface-border bg-surface-border sm:grid-cols-2 lg:grid-cols-4 dark:border-white/10 dark:bg-white/10">
-            {processSteps.map((item, idx) => {
-              const selected = idx === activeStep;
-              return (
-                <button
-                  key={item.step}
-                  type="button"
-                  onClick={() => setActiveStep(idx)}
-                  className={`relative p-6 text-left transition-colors ${
-                    selected
-                      ? 'bg-white dark:bg-obsidian-900'
-                      : 'bg-surface-canvas hover:bg-white/80 dark:bg-obsidian-950 dark:hover:bg-obsidian-900/70'
-                  }`}
-                >
-                  {selected && (
-                    <motion.div
-                      layoutId="activeDeliveryStep"
-                      transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
-                      className="absolute inset-x-0 top-0 h-0.5 bg-brand-cyan"
-                    />
-                  )}
-                  <span className="font-mono text-xs font-semibold text-brand-cyan">{item.step}</span>
-                  <h3 className="mt-2 font-display text-lg font-bold text-obsidian-900 dark:text-white">
+          <StaggerContainer className="grid gap-px overflow-hidden rounded-xl border border-surface-border bg-surface-border sm:grid-cols-2 lg:grid-cols-4 dark:border-white/10 dark:bg-white/10">
+            {processSteps.map((item) => (
+              <StaggerItem key={item.step} className="h-full bg-white dark:bg-obsidian-900">
+                <div className="group relative h-full p-6 transition-colors hover:bg-surface-canvas dark:hover:bg-obsidian-800/70">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-semibold text-brand-cyan">{item.step}</span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-brand-cyan/40 transition-transform duration-200 group-hover:scale-150 group-hover:bg-brand-cyan" />
+                  </div>
+                  <h3 className="mt-2.5 font-display text-lg font-bold text-obsidian-900 dark:text-white">
                     {item.title}
                   </h3>
                   <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                     {item.summary || item.description}
                   </p>
-                </button>
-              );
-            })}
-          </div>
-
-          <AnimatePresence mode="wait">
-            {processSteps[activeStep] && (
-              <motion.div
-                key={processSteps[activeStep].step || activeStep}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
-                className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-brand-cyan/25 bg-white px-5 py-4 shadow-card dark:border-brand-cyan/30 dark:bg-obsidian-900"
-              >
-                <div className="flex items-start sm:items-center gap-3">
-                  <span className="inline-flex h-7 shrink-0 items-center rounded-md bg-brand-cyan/10 px-2.5 font-mono text-xs font-semibold text-brand-azure dark:text-brand-sky">
-                    Stage {processSteps[activeStep].step}
-                  </span>
-                  <div className="text-xs sm:text-sm text-obsidian-800 dark:text-slate-200">
-                    <span className="font-semibold text-obsidian-900 dark:text-white">
-                      {processSteps[activeStep].title}:
-                    </span>{' '}
-                    {processSteps[activeStep].summary || processSteps[activeStep].description}
-                  </div>
                 </div>
-                {ENGAGEMENT_CHECKPOINTS[activeStep] && (
-                  <span className="shrink-0 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                    Checkpoint: {ENGAGEMENT_CHECKPOINTS[activeStep]}
-                  </span>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
+              </StaggerItem>
+            ))}
+          </StaggerContainer>
 
           <FadeInUp delay={0.1}>
             <div className="mt-8 rounded-xl bg-brand-navy p-6 sm:p-8 text-white dark:bg-obsidian-800 dark:border dark:border-white/10">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-300">
                 Client Engagement Checkpoints
               </p>
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <StaggerContainer stagger={0.04} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 {ENGAGEMENT_CHECKPOINTS.map((cp, i) => (
-                  <div key={i} className="flex items-start gap-2.5 text-xs text-slate-200 leading-relaxed">
-                    <span className="font-mono text-[11px] font-semibold text-sky-300">0{i + 1}</span>
-                    <span>{cp}</span>
-                  </div>
+                  <StaggerItem key={i}>
+                    <div className="flex items-start gap-2.5 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs text-slate-200 leading-relaxed transition-colors hover:border-sky-300/35 hover:bg-white/[0.06]">
+                      <span className="font-mono text-[11px] font-semibold text-sky-300">0{i + 1}</span>
+                      <span>{cp}</span>
+                    </div>
+                  </StaggerItem>
                 ))}
-              </div>
+              </StaggerContainer>
             </div>
           </FadeInUp>
         </div>
@@ -343,28 +315,14 @@ export function LandingPage() {
             04 / SECTORS WE SERVE
           </span>
           <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-obsidian-900 dark:text-white">
-            Industries & client segments
+            Industries &amp; client segments
           </h2>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-            Supporting organisations across industries with scoped, capability-verified delivery.
+            Select a sector card to explore how LCH structures capability-verified delivery for your industry.
           </p>
         </FadeInUp>
 
-        <StaggerContainer className="grid gap-px overflow-hidden rounded-xl border border-surface-border bg-surface-border sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10 dark:bg-white/10">
-          {industries.map((ind, idx) => (
-            <StaggerItem key={ind.key} className="h-full bg-white dark:bg-obsidian-900">
-              <div className="h-full p-6 transition-colors hover:bg-surface-canvas dark:hover:bg-obsidian-800/50">
-                <span className="font-mono text-[11px] text-slate-400">0{idx + 1}</span>
-                <h3 className="mt-2 font-display text-base font-bold text-obsidian-900 dark:text-white">
-                  {ind.name}
-                </h3>
-                <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {ind.supportFocus || ind.focus}
-                </p>
-              </div>
-            </StaggerItem>
-          ))}
-        </StaggerContainer>
+        <SectorsShowcase industries={industries} loading={loading} ctaPath="/contact" />
       </section>
 
       {(portfolio.length > 0 || testimonials.length > 0) && (
@@ -383,7 +341,7 @@ export function LandingPage() {
                 <StaggerContainer className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {portfolio.map((item) => (
                     <StaggerItem key={item._id || item.title} className="h-full">
-                      <div className="h-full rounded-xl border border-surface-border bg-white p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-cyan/40 hover:shadow-elevated dark:border-white/10 dark:bg-obsidian-900">
+                      <SpotlightCard className="h-full p-6 hover:-translate-y-0.5 hover:border-brand-cyan/40">
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-cyan">
                           {(item.vertical || 'lch').toUpperCase()} • {item.clientSegment || 'Enterprise'}
                         </span>
@@ -403,7 +361,7 @@ export function LandingPage() {
                             ))}
                           </ul>
                         )}
-                      </div>
+                      </SpotlightCard>
                     </StaggerItem>
                   ))}
                 </StaggerContainer>
@@ -420,18 +378,20 @@ export function LandingPage() {
                 <StaggerContainer className="mt-4 grid gap-6 md:grid-cols-2">
                   {testimonials.map((t) => (
                     <StaggerItem key={t._id || t.authorName} className="h-full">
-                      <blockquote className="h-full rounded-xl border border-surface-border bg-white p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-cyan/40 hover:shadow-card dark:border-white/10 dark:bg-obsidian-900">
-                        <p className="text-sm text-obsidian-800 dark:text-slate-200 leading-relaxed">
-                          “{t.quote}”
-                        </p>
-                        <footer className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                          <span className="font-semibold text-obsidian-900 dark:text-white">
-                            {t.authorName}
-                            {t.roleOrCompany ? ` — ${t.roleOrCompany}` : ''}
-                          </span>
-                          {t.rating && <span className="font-mono text-brand-cyan">{t.rating}/5</span>}
-                        </footer>
-                      </blockquote>
+                      <SpotlightCard className="h-full p-6 hover:-translate-y-0.5 hover:border-brand-cyan/40">
+                        <blockquote>
+                          <p className="text-sm text-obsidian-800 dark:text-slate-200 leading-relaxed">
+                            “{t.quote}”
+                          </p>
+                          <footer className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                            <span className="font-semibold text-obsidian-900 dark:text-white">
+                              {t.authorName}
+                              {t.roleOrCompany ? ` — ${t.roleOrCompany}` : ''}
+                            </span>
+                            {t.rating && <span className="font-mono text-brand-cyan">{t.rating}/5</span>}
+                          </footer>
+                        </blockquote>
+                      </SpotlightCard>
                     </StaggerItem>
                   ))}
                 </StaggerContainer>
@@ -459,37 +419,54 @@ export function LandingPage() {
               </div>
 
               <div className="lg:col-span-8 divide-y divide-surface-border border-y border-surface-border dark:divide-white/10 dark:border-white/10">
-                {faqs.map((faq, idx) => (
-                  <div key={faq._id || idx}>
-                    <button
-                      type="button"
-                      onClick={() => setOpenFaq(openFaq === idx ? -1 : idx)}
-                      className="flex w-full items-center justify-between py-5 text-left font-display text-sm sm:text-base font-semibold text-obsidian-900 dark:text-white hover:text-brand-cyan transition-colors"
+                {faqs.map((faq, idx) => {
+                  const isOpen = openFaq === idx;
+                  return (
+                    <div
+                      key={faq._id || idx}
+                      className={`relative transition-colors duration-200 ${
+                        isOpen ? 'bg-brand-cyan/[0.03] dark:bg-white/[0.02]' : 'hover:bg-surface-canvas/60 dark:hover:bg-white/[0.01]'
+                      }`}
                     >
-                      <span>{faq.question || faq.q}</span>
-                      <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                          openFaq === idx ? 'rotate-180 text-brand-cyan' : ''
-                        }`}
-                      />
-                    </button>
-                    <AnimatePresence initial={false}>
-                      {openFaq === idx && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-                          className="overflow-hidden"
-                        >
-                          <p className="pb-5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                            {faq.answer || faq.a}
-                          </p>
-                        </motion.div>
+                      {isOpen && (
+                        <motion.span
+                          layoutId="activeFaqAccent"
+                          transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+                          className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-brand-cyan"
+                          aria-hidden="true"
+                        />
                       )}
-                    </AnimatePresence>
-                  </div>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                        aria-expanded={isOpen}
+                        className="flex w-full items-center justify-between px-4 py-5 text-left font-display text-sm sm:text-base font-semibold text-obsidian-900 dark:text-white hover:text-brand-cyan transition-colors"
+                      >
+                        <span>{faq.question || faq.q}</span>
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180 text-brand-cyan' : ''
+                          }`}
+                        />
+                      </button>
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                            className="overflow-hidden"
+                          >
+                            <p className="px-4 pb-5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                              {faq.answer || faq.a}
+                            </p>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

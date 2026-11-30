@@ -6,7 +6,10 @@ function configureCookieProxy(proxy) {
     const setCookie = proxyRes.headers['set-cookie'];
     if (Array.isArray(setCookie)) {
       proxyRes.headers['set-cookie'] = setCookie.map((cookie) =>
-        cookie.replace(/;\s*Secure/gi, '')
+        cookie
+          .replace(/;\s*Secure/gi, '')
+          .replace(/;\s*Partitioned/gi, '')
+          .replace(/;\s*SameSite=None/gi, '; SameSite=Lax')
       );
     }
   });

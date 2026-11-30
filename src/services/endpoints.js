@@ -33,7 +33,7 @@ export const authApi = {
   acceptInvite: (payload) => api.post('/auth/accept-invite', payload).then((r) => r.data),
   forgotPassword: (payload) => api.post('/auth/forgot-password', payload).then((r) => r.data),
   resetPassword: (payload) => api.post('/auth/reset-password', payload).then((r) => r.data),
-  me: () => api.get('/auth/me').then((r) => r.data),
+  me: (config) => api.get('/auth/me', config).then((r) => r.data),
   changePassword: (payload) => api.patch('/auth/me/password', payload).then((r) => r.data),
 };
 
@@ -72,7 +72,7 @@ export const adminAuthApi = {
   login: (payload) => api.post('/admin/auth/login', payload).then((r) => r.data),
   refresh: () => refreshAccessToken('admin'),
   logout: () => api.post('/admin/auth/logout').then((r) => r.data),
-  me: () => api.get('/admin/auth/me').then((r) => r.data),
+  me: (config) => api.get('/admin/auth/me', config).then((r) => r.data),
   changePassword: (payload) => api.patch('/admin/auth/password', payload).then((r) => r.data),
 };
 
