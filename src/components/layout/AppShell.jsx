@@ -147,7 +147,7 @@ export function AppShell() {
       items: [
         { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true, show: true },
         { to: '/app/projects', label: 'Projects', icon: FolderKanban, show: true },
-        { to: '/app/tickets', label: 'Support Tickets', icon: LifeBuoy, show: isAdmin || role === ROLES.DELIVERY_LEAD || isClientOrg },
+        { to: '/app/tickets', label: 'Support Tickets', icon: LifeBuoy, show: role === ROLES.DELIVERY_LEAD || isClientOrg },
         { to: '/app/invoices', label: 'Invoices', icon: Receipt, show: isAdmin || isClientOrUser },
         { to: '/app/clients', label: 'My Organisation', icon: Building2, show: isClientOrg },
       ],
@@ -166,7 +166,7 @@ export function AppShell() {
       items: [
         { to: '/app/inquiries', label: 'Inquiries CRM', icon: Inbox, show: isAdmin || role === ROLES.DELIVERY_LEAD },
         { to: '/app/clients', label: 'Clients', icon: Building2, show: isInternal && role !== ROLES.SPECIALIST },
-        { to: '/app/tasks', label: 'Tasks', icon: CheckSquare, show: STAFF_ROLES.includes(role) },
+        { to: '/app/tasks', label: 'Tasks', icon: CheckSquare, show: STAFF_ROLES.includes(role) && !isAdmin },
         { to: '/app/services', label: 'Service Catalogue', icon: Layers, show: isInternal && role !== ROLES.SPECIALIST },
         { to: '/app/reports', label: 'Reports & Export', icon: BarChart3, show: isInternal },
       ],

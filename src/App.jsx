@@ -195,7 +195,7 @@ export default function App() {
                       <Route
                         path="tasks"
                         element={
-                          <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                          <ProtectedRoute allowedRoles={STAFF_ROLES.filter((r) => r !== ROLES.ADMIN)}>
                             <TasksPage />
                           </ProtectedRoute>
                         }
@@ -204,7 +204,7 @@ export default function App() {
                       <Route
                         path="tickets"
                         element={
-                          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.DELIVERY_LEAD, ROLES.CLIENT]}>
+                          <ProtectedRoute allowedRoles={[ROLES.DELIVERY_LEAD, ROLES.CLIENT]}>
                             <TicketsPage />
                           </ProtectedRoute>
                         }

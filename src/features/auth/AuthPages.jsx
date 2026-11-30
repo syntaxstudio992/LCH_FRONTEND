@@ -363,41 +363,6 @@ function OtpDigitInput({ label = '6-Digit Verification OTP *', value = '', onCha
   );
 }
 
-function VerifyMailHint({ email }) {
-  const navigate = useNavigate();
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  const visible = isValidEmail(cleanEmail);
-
-  return (
-    <AnimatePresence initial={false}>
-      {visible && (
-        <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          exit={{ opacity: 0, height: 0 }}
-          transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-          className="overflow-hidden"
-        >
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-brand-cyan/25 bg-brand-cyan/5 px-3 py-2 text-xs dark:border-brand-cyan/30 dark:bg-brand-cyan/10">
-            <span className="text-slate-600 dark:text-slate-300 truncate">
-              Need to verify this email?
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => navigate(`/verify-email?email=${encodeURIComponent(cleanEmail)}`)}
-              className="shrink-0 !h-7 !px-2.5 !text-xs"
-            >
-              <MailCheck className="h-3.5 w-3.5 text-brand-cyan" /> Verify Mail
-            </Button>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
 export function LoginPage() {
   const { login, user, loading: authLoading } = useAuth();
   const toast = useToast();
@@ -405,7 +370,6 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [unverifiedEmail, setUnverifiedEmail] = useState('');
 
   if (!authLoading && user) {
     return <Navigate to="/app" replace />;
@@ -414,18 +378,12 @@ export function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setUnverifiedEmail('');
     try {
       await login(email, password, false);
       toast.success('Welcome back', 'Signed in to Lakshya Corporate Hub.');
       navigate('/app');
     } catch (err) {
-      const code = err?.response?.data?.error?.code;
-      const msg = extractApiError(err, 'Invalid email or password');
-      if (code === 'EMAIL_NOT_VERIFIED') {
-        setUnverifiedEmail(String(email || '').trim().toLowerCase());
-      }
-      toast.error('Sign in failed', msg);
+      toast.error('Sign in failed', extractApiError(err, 'Invalid email or password'));
     } finally {
       setLoading(false);
     }
@@ -438,44 +396,14 @@ export function LoginPage() {
       title="Sign in to LCH"
       subtitle="Access your Lakshya Corporate Hub workspace."
     >
-      <AnimatePresence initial={false}>
-        {unverifiedEmail && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-            className="overflow-hidden mb-4"
-          >
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-100 space-y-2">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300 mt-0.5" />
-                <p className="leading-relaxed">
-                  Your email <span className="font-semibold">{unverifiedEmail}</span> is not verified yet. Please verify your email address before signing in.
-                </p>
-              </div>
-              <Link
-                to={`/verify-email?email=${encodeURIComponent(unverifiedEmail)}`}
-                className="inline-flex items-center gap-1.5 font-semibold text-brand-azure hover:underline dark:text-brand-sky"
-              >
-                <MailCheck className="h-3.5 w-3.5" /> Verify Email Now <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Input
-            label="Work Email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <VerifyMailHint email={email} />
-        </div>
+        <Input
+          label="Work Email"
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
         <PasswordInput
           label="Password"
           required
@@ -495,20 +423,12 @@ export function LoginPage() {
         </Button>
       </form>
 
-      <div className="mt-6 border-t border-surface-border pt-5 dark:border-white/10 space-y-2.5 text-center text-xs text-slate-500 dark:text-slate-400">
-        <p>
-          New to LCH?{' '}
-          <Link to="/signup" className="font-semibold text-brand-cyan hover:underline">
-            Create an account
-          </Link>
-        </p>
-        <p>
-          Pending verification?{' '}
-          <Link to="/verify-email" className="font-medium text-slate-600 hover:text-brand-cyan hover:underline dark:text-slate-300">
-            Verify email with OTP
-          </Link>
-        </p>
-      </div>
+      <p className="mt-6 border-t border-surface-border pt-5 dark:border-white/10 text-center text-xs text-slate-500 dark:text-slate-400">
+        New to LCH?{' '}
+        <Link to="/signup" className="font-semibold text-brand-cyan hover:underline">
+          Create an account
+        </Link>
+      </p>
     </AuthShell>
   );
 }
