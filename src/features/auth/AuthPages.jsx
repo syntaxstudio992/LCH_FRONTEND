@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ShieldCheck,
   ArrowRight,
@@ -9,9 +10,12 @@ import {
   Eye,
   EyeOff,
   Check,
+  AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import { LchLogo } from '../../components/brand/LchLogo';
 import { Button, Input, PhoneInput } from '../../components/ui/Primitives';
+import { EASE_OUT_EXPO } from '../../components/motion/MotionPrimitives';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { ThemeToggle, useTheme } from '../../hooks/useTheme';
@@ -141,6 +145,41 @@ function PasswordInput({ label, value, onChange, placeholder = '', ...props }) {
   );
 }
 
+function VerifyMailHint({ email }) {
+  const navigate = useNavigate();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const visible = isValidEmail(cleanEmail);
+
+  return (
+    <AnimatePresence initial={false}>
+      {visible && (
+        <motion.div
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: 'auto' }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+          className="overflow-hidden"
+        >
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-brand-cyan/25 bg-brand-cyan/5 px-3 py-2 text-xs dark:border-brand-cyan/30 dark:bg-brand-cyan/10">
+            <span className="text-slate-600 dark:text-slate-300 truncate">
+              Need to verify this email?
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate(`/verify-email?email=${encodeURIComponent(cleanEmail)}`)}
+              className="shrink-0 !h-7 !px-2.5 !text-xs"
+            >
+              <MailCheck className="h-3.5 w-3.5 text-brand-cyan" /> Verify Mail
+            </Button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export function LoginPage() {
   const { login, user, loading: authLoading } = useAuth();
   const toast = useToast();
@@ -148,6 +187,7 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
 
   if (!authLoading && user) {
     return <Navigate to="/app" replace />;
@@ -156,12 +196,18 @@ export function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setUnverifiedEmail('');
     try {
       await login(email, password, false);
       toast.success('Welcome back', 'Signed in to Lakshya Corporate Hub.');
       navigate('/app');
     } catch (err) {
-      toast.error('Sign in failed', extractApiError(err, 'Invalid email or password'));
+      const code = err?.response?.data?.error?.code;
+      const msg = extractApiError(err, 'Invalid email or password');
+      if (code === 'EMAIL_NOT_VERIFIED') {
+        setUnverifiedEmail(String(email || '').trim().toLowerCase());
+      }
+      toast.error('Sign in failed', msg);
     } finally {
       setLoading(false);
     }
@@ -172,14 +218,34 @@ export function LoginPage() {
       title="Sign in to LCH"
       subtitle="Access your Lakshya Corporate Hub workspace."
     >
+      {unverifiedEmail && (
+        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-100 space-y-2">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300 mt-0.5" />
+            <p className="leading-relaxed">
+              Your email <span className="font-semibold">{unverifiedEmail}</span> is not verified yet. Please verify your email address before signing in.
+            </p>
+          </div>
+          <Link
+            to={`/verify-email?email=${encodeURIComponent(unverifiedEmail)}`}
+            className="inline-flex items-center gap-1.5 font-semibold text-brand-azure hover:underline dark:text-brand-sky"
+          >
+            <MailCheck className="h-3.5 w-3.5" /> Verify Email Now <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Input
-          label="Work Email"
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+        <div className="space-y-2">
+          <Input
+            label="Work Email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <VerifyMailHint email={email} />
+        </div>
         <PasswordInput
           label="Password"
           required
@@ -199,12 +265,20 @@ export function LoginPage() {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
-        New to LCH?{' '}
-        <Link to="/signup" className="font-semibold text-brand-cyan hover:underline">
-          Create an account
-        </Link>
-      </p>
+      <div className="mt-6 space-y-2 text-center text-xs text-slate-500 dark:text-slate-400">
+        <p>
+          New to LCH?{' '}
+          <Link to="/signup" className="font-semibold text-brand-cyan hover:underline">
+            Create an account
+          </Link>
+        </p>
+        <p>
+          Pending verification?{' '}
+          <Link to="/verify-email" className="font-medium text-slate-600 hover:text-brand-cyan hover:underline dark:text-slate-300">
+            Verify email with OTP
+          </Link>
+        </p>
+      </div>
     </AuthShell>
   );
 }
@@ -464,15 +538,28 @@ export function SignupPage() {
 export function VerifyEmailPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { user, setUser } = useAuth();
   const toast = useToast();
-  const [email, setEmail] = useState(params.get('email') || '');
+  const initialEmail = params.get('email') || user?.email || '';
+  const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(params.get('email') ? 60 : 0);
+  const [maxAttemptsHit, setMaxAttemptsHit] = useState(false);
+
+  useEffect(() => {
+    if (cooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
 
   const handleVerify = async (e) => {
     e.preventDefault();
     const cleanEmail = String(email || '').trim().toLowerCase();
-    const cleanOtp = otp.trim();
+    const cleanOtp = String(otp || '').replace(/\D/g, '').slice(0, 6);
     if (!isValidEmail(cleanEmail)) {
       toast.error('Invalid email', 'Enter the email address used during signup.');
       return;
@@ -483,10 +570,22 @@ export function VerifyEmailPage() {
     }
     setLoading(true);
     try {
-      await authApi.verifyEmail({ email: cleanEmail, otp: cleanOtp });
-      toast.success('Email verified', 'You can now sign in to your account.');
-      navigate('/login');
+      const res = await authApi.verifyEmail({
+        email: cleanEmail,
+        otp: cleanOtp,
+        purpose: 'email_verification',
+      });
+      const verifiedUser = res?.data?.user;
+      if (user && verifiedUser) {
+        setUser((prev) => ({ ...(prev || {}), ...verifiedUser, emailVerified: true }));
+      }
+      toast.success('Email verified', res?.message || 'Email verified successfully. You may now sign in.');
+      navigate(user ? '/app' : '/login');
     } catch (err) {
+      const code = err?.response?.data?.error?.code;
+      if (code === 'OTP_MAX_ATTEMPTS') {
+        setMaxAttemptsHit(true);
+      }
       toast.error('Verification failed', extractApiError(err));
     } finally {
       setLoading(false);
@@ -499,37 +598,68 @@ export function VerifyEmailPage() {
       toast.error('Email required', 'Enter your account email before requesting a new OTP.');
       return;
     }
+    if (cooldown > 0 || resending) return;
+    setResending(true);
     try {
-      await authApi.resendVerification({ email: cleanEmail });
-      toast.info('OTP Resent', 'If the account exists, a new 6-digit code has been emailed.');
+      const res = await authApi.resendVerification({
+        email: cleanEmail,
+        purpose: 'email_verification',
+      });
+      setMaxAttemptsHit(false);
+      setCooldown(60);
+      toast.info(
+        'OTP Sent',
+        res?.message || 'If an eligible account matches that email, a verification OTP has been sent.'
+      );
     } catch (err) {
+      const code = err?.response?.data?.error?.code;
+      if (code === 'VERIFICATION_COOLDOWN') {
+        setCooldown(60);
+      }
       toast.error('Could not resend', extractApiError(err));
+    } finally {
+      setResending(false);
     }
   };
 
   return (
     <AuthShell title="Verify your email" subtitle="Enter the 6-digit OTP sent to your inbox (5-minute expiry).">
+      {maxAttemptsHit && (
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>Maximum OTP attempts exceeded. Please request a fresh verification code below.</span>
+        </div>
+      )}
       <form onSubmit={handleVerify} className="space-y-4">
         <Input label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Input
           label="6-Digit OTP"
           required
+          inputMode="numeric"
           maxLength={6}
+          placeholder="482910"
           className="font-mono tracking-[0.35em] text-center text-lg"
           value={otp}
-          onChange={(e) => setOtp(e.target.value)}
+          onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
         />
         <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
           <MailCheck className="h-4 w-4" /> Verify Email
         </Button>
       </form>
-      <button
-        type="button"
-        onClick={handleResend}
-        className="mt-4 block w-full text-center text-xs font-semibold text-brand-cyan hover:underline"
-      >
-        Resend verification OTP
-      </button>
+      <div className="mt-4 flex items-center justify-between text-xs">
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={cooldown > 0 || resending}
+          className="inline-flex items-center gap-1.5 font-semibold text-brand-cyan hover:underline disabled:text-slate-400 disabled:no-underline"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} />
+          {cooldown > 0 ? `Resend OTP in ${cooldown}s` : 'Resend verification OTP'}
+        </button>
+        <Link to={user ? '/app' : '/login'} className="text-slate-500 hover:underline dark:text-slate-400">
+          {user ? 'Back to Workspace' : 'Back to Sign In'}
+        </Link>
+      </div>
     </AuthShell>
   );
 }

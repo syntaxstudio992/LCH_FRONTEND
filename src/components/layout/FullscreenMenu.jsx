@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -17,6 +18,29 @@ import { Avatar, Button } from '../ui/Primitives';
 import { INTERNAL_ROLES, ROLES, STAFF_ROLES, VERTICALS } from '../../utils/constants';
 import { getAvatarUrl } from '../../utils/formatters';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
+import { EASE_OUT_EXPO } from '../motion/MotionPrimitives';
+
+const MENU_ROW_VARIANTS = {
+  closed: { opacity: 0, y: 14 },
+  open: (i) => ({
+    opacity: 1,
+    y: 0,
+    transition: {
+      delay: 0.05 + i * 0.045,
+      duration: 0.34,
+      ease: EASE_OUT_EXPO,
+    },
+  }),
+};
+
+const ACCORDION_VARIANTS = {
+  collapsed: { height: 0, opacity: 0 },
+  expanded: {
+    height: 'auto',
+    opacity: 1,
+    transition: { duration: 0.26, ease: EASE_OUT_EXPO },
+  },
+};
 
 export function HamburgerButton({ open, onClick, className = '' }) {
   return (
@@ -29,17 +53,17 @@ export function HamburgerButton({ open, onClick, className = '' }) {
     >
       <span className="relative flex h-3.5 w-4 min-[380px]:h-4 min-[380px]:w-5 flex-col justify-between" aria-hidden="true">
         <span
-          className={`block h-[2px] w-full rounded-full bg-current transition-all duration-200 origin-center ${
+          className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-center ${
             open ? 'translate-y-[6px] min-[380px]:translate-y-[7px] rotate-45' : ''
           }`}
         />
         <span
-          className={`block h-[2px] w-full rounded-full bg-current transition-opacity duration-150 ${
-            open ? 'opacity-0' : 'opacity-100'
+          className={`block h-[2px] w-full rounded-full bg-current transition-all duration-200 ${
+            open ? 'scale-x-0 opacity-0' : 'scale-x-100 opacity-100'
           }`}
         />
         <span
-          className={`block h-[2px] w-full rounded-full bg-current transition-all duration-200 origin-center ${
+          className={`block h-[2px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-center ${
             open ? '-translate-y-[6px] min-[380px]:-translate-y-[7px] -rotate-45' : ''
           }`}
         />
@@ -262,7 +286,12 @@ export function FullscreenMenu({
             <nav aria-label="Full screen navigation" className="lg:col-span-7">
               <ul className="divide-y divide-slate-200 border-y border-slate-200">
                 {/* 01 Home */}
-                <li>
+                <motion.li
+                  custom={0}
+                  initial="closed"
+                  animate={open ? 'open' : 'closed'}
+                  variants={MENU_ROW_VARIANTS}
+                >
                   <Link
                     to={user && location.pathname.startsWith('/app') ? '/app/overview' : '/'}
                     onClick={onClose}
@@ -272,7 +301,7 @@ export function FullscreenMenu({
                     <span className="flex items-baseline gap-4">
                       <span className="font-mono text-xs font-medium text-brand-cyan">01</span>
                       <span
-                        className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-colors ${
+                        className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-all duration-200 group-hover:translate-x-1 ${
                           isActivePath('/') || isActivePath('/app/overview')
                             ? 'text-brand-azure'
                             : 'text-obsidian-900 group-hover:text-brand-azure'
@@ -286,10 +315,15 @@ export function FullscreenMenu({
                       aria-hidden="true"
                     />
                   </Link>
-                </li>
+                </motion.li>
 
                 {/* 02 About Us (Expandable) */}
-                <li>
+                <motion.li
+                  custom={1}
+                  initial="closed"
+                  animate={open ? 'open' : 'closed'}
+                  variants={MENU_ROW_VARIANTS}
+                >
                   <div className="py-4 sm:py-5">
                     <button
                       type="button"
@@ -301,7 +335,7 @@ export function FullscreenMenu({
                       <span className="flex items-baseline gap-4">
                         <span className="font-mono text-xs font-medium text-brand-cyan">02</span>
                         <span
-                          className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-colors ${
+                          className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-all duration-200 group-hover:translate-x-1 ${
                             isActivePath('/about') || isActivePath('/app/about')
                               ? 'text-brand-azure'
                               : 'text-obsidian-900 group-hover:text-brand-azure'
@@ -311,52 +345,68 @@ export function FullscreenMenu({
                         </span>
                       </span>
                       <ChevronDown
-                        className={`h-5 w-5 text-slate-500 transition-transform duration-200 ${
+                        className={`h-5 w-5 text-slate-500 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           expandedGroup === 'about' ? 'rotate-180 text-brand-cyan' : 'group-hover:text-brand-cyan'
                         }`}
                         aria-hidden="true"
                       />
                     </button>
 
-                    {expandedGroup === 'about' && (
-                      <ul id={aboutPanelId} className="mt-4 ml-8 grid gap-2 sm:grid-cols-2 border-l-2 border-slate-200 pl-4">
-                        <li>
-                          <Link
-                            to={user && location.pathname.startsWith('/app') ? '/app/about' : '/about'}
-                            onClick={onClose}
-                            className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-brand-azure"
-                          >
-                            <span>Company Overview &amp; Model</span>
-                            <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                          </Link>
-                        </li>
-                        <li>
-                          <Link
-                            to={user && location.pathname.startsWith('/app') ? '/app/overview#why-choose-lch' : '/#why-choose-lch'}
-                            onClick={onClose}
-                            className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-brand-azure"
-                          >
-                            <span>Why Choose LCH</span>
-                            <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                          </Link>
-                        </li>
-                        <li>
-                          <Link
-                            to="/about#working-principles"
-                            onClick={onClose}
-                            className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-brand-azure"
-                          >
-                            <span>Working Principles</span>
-                            <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                          </Link>
-                        </li>
-                      </ul>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {expandedGroup === 'about' && (
+                        <motion.div
+                          key="about-panel"
+                          initial="collapsed"
+                          animate="expanded"
+                          exit="collapsed"
+                          variants={ACCORDION_VARIANTS}
+                          className="overflow-hidden"
+                        >
+                          <ul id={aboutPanelId} className="mt-4 ml-8 grid gap-2 sm:grid-cols-2 border-l-2 border-brand-cyan/30 pl-4">
+                            <li>
+                              <Link
+                                to={user && location.pathname.startsWith('/app') ? '/app/about' : '/about'}
+                                onClick={onClose}
+                                className="group/sub flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-all hover:translate-x-0.5 hover:bg-slate-50 hover:text-brand-azure"
+                              >
+                                <span>Company Overview &amp; Model</span>
+                                <ArrowRight className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover/sub:translate-x-0.5 group-hover/sub:text-brand-cyan" aria-hidden="true" />
+                              </Link>
+                            </li>
+                            <li>
+                              <Link
+                                to={user && location.pathname.startsWith('/app') ? '/app/overview#why-choose-lch' : '/#why-choose-lch'}
+                                onClick={onClose}
+                                className="group/sub flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-all hover:translate-x-0.5 hover:bg-slate-50 hover:text-brand-azure"
+                              >
+                                <span>Why Choose LCH</span>
+                                <ArrowRight className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover/sub:translate-x-0.5 group-hover/sub:text-brand-cyan" aria-hidden="true" />
+                              </Link>
+                            </li>
+                            <li>
+                              <Link
+                                to="/about#working-principles"
+                                onClick={onClose}
+                                className="group/sub flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-all hover:translate-x-0.5 hover:bg-slate-50 hover:text-brand-azure"
+                              >
+                                <span>Working Principles</span>
+                                <ArrowRight className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover/sub:translate-x-0.5 group-hover/sub:text-brand-cyan" aria-hidden="true" />
+                              </Link>
+                            </li>
+                          </ul>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
-                </li>
+                </motion.li>
 
                 {/* 03 What We Do / Services (Expandable) */}
-                <li>
+                <motion.li
+                  custom={2}
+                  initial="closed"
+                  animate={open ? 'open' : 'closed'}
+                  variants={MENU_ROW_VARIANTS}
+                >
                   <div className="py-4 sm:py-5">
                     <button
                       type="button"
@@ -368,7 +418,7 @@ export function FullscreenMenu({
                       <span className="flex items-baseline gap-4">
                         <span className="font-mono text-xs font-medium text-brand-cyan">03</span>
                         <span
-                          className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-colors ${
+                          className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-all duration-200 group-hover:translate-x-1 ${
                             isActivePath('/services') || isActivePath('/app/explore-services')
                               ? 'text-brand-azure'
                               : 'text-obsidian-900 group-hover:text-brand-azure'
@@ -378,50 +428,66 @@ export function FullscreenMenu({
                         </span>
                       </span>
                       <ChevronDown
-                        className={`h-5 w-5 text-slate-500 transition-transform duration-200 ${
+                        className={`h-5 w-5 text-slate-500 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           expandedGroup === 'services' ? 'rotate-180 text-brand-cyan' : 'group-hover:text-brand-cyan'
                         }`}
                         aria-hidden="true"
                       />
                     </button>
 
-                    {expandedGroup === 'services' && (
-                      <div id={servicesPanelId} className="mt-4 ml-8 border-l-2 border-slate-200 pl-4 space-y-2">
-                        <ul className="grid gap-1.5 sm:grid-cols-2">
-                          {serviceItems.map((svc) => (
-                            <li key={svc.to}>
-                              <Link
-                                to={
-                                  user && location.pathname.startsWith('/app')
-                                    ? svc.to.replace('/services/', '/app/explore-services/')
-                                    : svc.to
-                                }
-                                onClick={onClose}
-                                className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-brand-azure"
-                              >
-                                <span className="truncate">
-                                  <span className="mr-2 font-mono text-[11px] text-brand-cyan">{svc.code}</span>
-                                  {svc.label}
-                                </span>
-                                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                        <Link
-                          to={user && location.pathname.startsWith('/app') ? '/app/explore-services' : '/services'}
-                          onClick={onClose}
-                          className="inline-flex items-center gap-1.5 px-3 pt-1 text-xs font-semibold text-brand-navy hover:text-brand-cyan"
+                    <AnimatePresence initial={false}>
+                      {expandedGroup === 'services' && (
+                        <motion.div
+                          key="services-panel"
+                          initial="collapsed"
+                          animate="expanded"
+                          exit="collapsed"
+                          variants={ACCORDION_VARIANTS}
+                          className="overflow-hidden"
                         >
-                          View All Service Verticals <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Link>
-                      </div>
-                    )}
+                          <div id={servicesPanelId} className="mt-4 ml-8 border-l-2 border-brand-cyan/30 pl-4 space-y-2">
+                            <ul className="grid gap-1.5 sm:grid-cols-2">
+                              {serviceItems.map((svc) => (
+                                <li key={svc.to}>
+                                  <Link
+                                    to={
+                                      user && location.pathname.startsWith('/app')
+                                        ? svc.to.replace('/services/', '/app/explore-services/')
+                                        : svc.to
+                                    }
+                                    onClick={onClose}
+                                    className="group/sub flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-all hover:translate-x-0.5 hover:bg-slate-50 hover:text-brand-azure"
+                                  >
+                                    <span className="truncate">
+                                      <span className="mr-2 font-mono text-[11px] text-brand-cyan">{svc.code}</span>
+                                      {svc.label}
+                                    </span>
+                                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-hover/sub:translate-x-0.5 group-hover/sub:text-brand-cyan" aria-hidden="true" />
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                            <Link
+                              to={user && location.pathname.startsWith('/app') ? '/app/explore-services' : '/services'}
+                              onClick={onClose}
+                              className="group/all inline-flex items-center gap-1.5 px-3 pt-1 text-xs font-semibold text-brand-navy hover:text-brand-cyan"
+                            >
+                              View All Service Verticals <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/all:translate-x-1" aria-hidden="true" />
+                            </Link>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
-                </li>
+                </motion.li>
 
                 {/* 04 Our Work  */}
-                <li>
+                <motion.li
+                  custom={3}
+                  initial="closed"
+                  animate={open ? 'open' : 'closed'}
+                  variants={MENU_ROW_VARIANTS}
+                >
                   <Link
                     to={hasPortfolio ? '/#portfolio' : '/#practice-areas'}
                     onClick={onClose}
@@ -429,7 +495,7 @@ export function FullscreenMenu({
                   >
                     <span className="flex items-baseline gap-4">
                       <span className="font-mono text-xs font-medium text-brand-cyan">04</span>
-                      <span className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-obsidian-900 transition-colors group-hover:text-brand-azure">
+                      <span className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-obsidian-900 transition-all duration-200 group-hover:translate-x-1 group-hover:text-brand-azure">
                         Our Work
                       </span>
                     </span>
@@ -438,10 +504,15 @@ export function FullscreenMenu({
                       aria-hidden="true"
                     />
                   </Link>
-                </li>
+                </motion.li>
 
                 {/* 05 Contact Us */}
-                <li>
+                <motion.li
+                  custom={4}
+                  initial="closed"
+                  animate={open ? 'open' : 'closed'}
+                  variants={MENU_ROW_VARIANTS}
+                >
                   <Link
                     to={user && location.pathname.startsWith('/app') ? '/app/conversation' : '/contact'}
                     onClick={onClose}
@@ -451,7 +522,7 @@ export function FullscreenMenu({
                     <span className="flex items-baseline gap-4">
                       <span className="font-mono text-xs font-medium text-brand-cyan">05</span>
                       <span
-                        className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-colors ${
+                        className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-all duration-200 group-hover:translate-x-1 ${
                           isActivePath('/contact') || isActivePath('/app/conversation')
                             ? 'text-brand-azure'
                             : 'text-obsidian-900 group-hover:text-brand-azure'
@@ -465,11 +536,16 @@ export function FullscreenMenu({
                       aria-hidden="true"
                     />
                   </Link>
-                </li>
+                </motion.li>
 
                 {/* 06 Signed-in Workspace (Expandable when authenticated) */}
                 {user && workspaceItems.length > 0 && (
-                  <li>
+                  <motion.li
+                    custom={5}
+                    initial="closed"
+                    animate={open ? 'open' : 'closed'}
+                    variants={MENU_ROW_VARIANTS}
+                  >
                     <div className="py-4 sm:py-5">
                       <button
                         type="button"
@@ -481,7 +557,7 @@ export function FullscreenMenu({
                         <span className="flex items-baseline gap-4">
                           <span className="font-mono text-xs font-medium text-brand-cyan">06</span>
                           <span
-                            className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-colors ${
+                            className={`font-display text-2xl sm:text-3xl font-bold tracking-tight transition-all duration-200 group-hover:translate-x-1 ${
                               location.pathname.startsWith('/app')
                                 ? 'text-brand-azure'
                                 : 'text-obsidian-900 group-hover:text-brand-azure'
@@ -491,37 +567,53 @@ export function FullscreenMenu({
                           </span>
                         </span>
                         <ChevronDown
-                          className={`h-5 w-5 text-slate-500 transition-transform duration-200 ${
+                          className={`h-5 w-5 text-slate-500 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                             expandedGroup === 'workspace' ? 'rotate-180 text-brand-cyan' : 'group-hover:text-brand-cyan'
                           }`}
                           aria-hidden="true"
                         />
                       </button>
 
-                      {expandedGroup === 'workspace' && (
-                        <ul id={workspacePanelId} className="mt-4 ml-8 grid gap-1.5 sm:grid-cols-2 border-l-2 border-slate-200 pl-4">
-                          {workspaceItems.map((item) => (
-                            <li key={`${item.to}-${item.label}`}>
-                              <Link
-                                to={item.to}
-                                onClick={onClose}
-                                className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-brand-azure"
-                              >
-                                <span className="truncate">{item.label}</span>
-                                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                      <AnimatePresence initial={false}>
+                        {expandedGroup === 'workspace' && (
+                          <motion.div
+                            key="workspace-panel"
+                            initial="collapsed"
+                            animate="expanded"
+                            exit="collapsed"
+                            variants={ACCORDION_VARIANTS}
+                            className="overflow-hidden"
+                          >
+                            <ul id={workspacePanelId} className="mt-4 ml-8 grid gap-1.5 sm:grid-cols-2 border-l-2 border-brand-cyan/30 pl-4">
+                              {workspaceItems.map((item) => (
+                                <li key={`${item.to}-${item.label}`}>
+                                  <Link
+                                    to={item.to}
+                                    onClick={onClose}
+                                    className="group/sub flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-all hover:translate-x-0.5 hover:bg-slate-50 hover:text-brand-azure"
+                                  >
+                                    <span className="truncate">{item.label}</span>
+                                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-hover/sub:translate-x-0.5 group-hover/sub:text-brand-cyan" aria-hidden="true" />
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
-                  </li>
+                  </motion.li>
                 )}
               </ul>
             </nav>
 
             {/* Secondary corporate & portal panel */}
-            <aside className="lg:col-span-5 lg:border-l lg:border-slate-200 lg:pl-12 flex flex-col justify-between gap-8">
+            <motion.aside
+              initial={{ opacity: 0, x: 16 }}
+              animate={open ? { opacity: 1, x: 0 } : { opacity: 0, x: 16 }}
+              transition={{ delay: 0.14, duration: 0.36, ease: EASE_OUT_EXPO }}
+              className="lg:col-span-5 lg:border-l lg:border-slate-200 lg:pl-12 flex flex-col justify-between gap-8"
+            >
               <div className="space-y-6">
                 <div>
                   <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-cyan">
@@ -633,7 +725,7 @@ export function FullscreenMenu({
                   Esc to close
                 </span>
               </div>
-            </aside>
+            </motion.aside>
           </div>
         </div>
       </div>

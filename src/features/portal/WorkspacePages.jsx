@@ -28,6 +28,7 @@ import {
 import { formatDate } from '../../utils/formatters';
 import { isRenderableMedia, isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
 import { SERVICE_CATALOG_META, STRATEGIC_OBJECTIVES, sortServicesList } from '../../data/serviceCatalogMeta';
+import { EmailVerificationBanner } from '../../components/auth/EmailVerificationPrompt';
 import { stripProfileYear } from '../../data/companyInfo';
 import { WhyChooseLchSection } from '../../components/public/WhyChooseLchSection';
 import { EASE_OUT_EXPO } from '../../components/motion/MotionPrimitives';
@@ -489,6 +490,7 @@ export function WorkspaceConversationPage() {
 
   const userCompany = user?.companyName || user?.client?.companyName || '';
   const userLocation = [user?.city, user?.state].filter(Boolean).join(', ');
+  const isEmailUnverified = Boolean(user && user.emailVerified === false);
   const lockedFields = {
     name: Boolean(user && String(user.name || '').trim()),
     email: Boolean(user && String(user.email || '').trim()),
@@ -572,6 +574,10 @@ export function WorkspaceConversationPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isEmailUnverified) {
+      toast.error('Email verification required', 'Please verify your email address before submitting a query.');
+      return;
+    }
     const cleanName = sanitizeText(lockedFields.name ? user.name : form.name, 120);
     const cleanEmail = String((lockedFields.email ? user.email : form.email) || '').trim().toLowerCase();
     const phoneCheck = validatePhoneNumber(lockedFields.phone ? user.phone : form.phone, { required: true });
@@ -668,6 +674,9 @@ export function WorkspaceConversationPage() {
             </motion.div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              {isEmailUnverified && (
+                <EmailVerificationBanner email={user?.email} />
+              )}
               {hasLockedProfileFields && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-surface-border bg-surface-canvas/80 px-4 py-2.5 text-xs text-slate-600 dark:border-white/10 dark:bg-obsidian-950/70 dark:text-slate-300">
                   <div className="flex items-center gap-2">
@@ -798,8 +807,15 @@ export function WorkspaceConversationPage() {
                 onChange={(e) => setForm({ ...form, message: e.target.value })}
               />
 
-              <Button type="submit" variant="primary" size="lg" loading={submitting} className="w-full">
-                <Send className="h-4 w-4" /> Submit Requirement
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={submitting}
+                disabled={isEmailUnverified}
+                className="w-full"
+              >
+                <Send className="h-4 w-4" /> {isEmailUnverified ? 'Verify Email to Submit Requirement' : 'Submit Requirement'}
               </Button>
             </form>
           )}

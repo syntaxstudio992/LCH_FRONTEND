@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import { LchLogo } from '../brand/LchLogo';
 import { Avatar, Button } from '../ui/Primitives';
@@ -12,7 +13,7 @@ import { CommandPalette } from './CommandPalette';
 import { publicApi } from '../../services/endpoints';
 import { getAvatarUrl } from '../../utils/formatters';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
-import { PageTransition, ScrollProgressBar } from '../motion/MotionPrimitives';
+import { EASE_OUT_EXPO, PageTransition, ScrollProgressBar } from '../motion/MotionPrimitives';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home', end: true },
@@ -90,14 +91,26 @@ export function PublicLayout() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `relative whitespace-nowrap rounded-lg px-2.5 xl:px-3 py-2 text-[13px] xl:text-sm font-medium transition ${
+                  `relative whitespace-nowrap rounded-lg px-2.5 xl:px-3 py-2 text-[13px] xl:text-sm font-medium transition-colors duration-200 ${
                     isActive
-                      ? 'text-brand-azure bg-brand-cyan/10 font-semibold dark:text-brand-sky dark:bg-white/10'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-obsidian-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
+                      ? 'text-brand-azure font-semibold dark:text-brand-sky'
+                      : 'text-slate-600 hover:bg-slate-100/80 hover:text-obsidian-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
                   }`
                 }
               >
-                {item.label}
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="publicTopNavActive"
+                        transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+                        className="absolute inset-0 rounded-lg bg-brand-cyan/10 border border-brand-cyan/20 dark:bg-white/10 dark:border-white/15 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{item.label}</span>
+                  </>
+                )}
               </NavLink>
             ))}
           </nav>

@@ -56,6 +56,7 @@ import {
 import { extractApiError } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
+import { EmailVerificationBanner } from '../../components/auth/EmailVerificationPrompt';
 import { ROLES, VERTICALS, SEGMENTS } from '../../utils/constants';
 import { formatDate, formatDateTime, getAvatarUrl } from '../../utils/formatters';
 import {
@@ -2408,10 +2409,18 @@ export function ProfilePage() {
   };
 
   const currentAvatarUrl = avatarPreview || getAvatarUrl(user);
+  const isEmailUnverified = Boolean(user && user.emailVerified === false);
 
   return (
     <div className="space-y-6">
       <PageHeader badge="SELF-SERVICE" title="Profile, Security & Assets" description="Manage your profile photo, personal & organisation details, password rotation, and uploaded media." />
+      {isEmailUnverified && (
+        <EmailVerificationBanner
+          email={user?.email}
+          title="Verify your email address"
+          description="Your email address is not verified yet. Verify it with a 6-digit OTP to unlock query submissions and keep your account active."
+        />
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-surface-border dark:border-white/10">
@@ -2426,7 +2435,18 @@ export function ProfilePage() {
               </div>
               <div>
                 <p className="font-display text-sm font-bold text-obsidian-900 dark:text-white">{user?.name}</p>
-                <p className="text-xs text-slate-500">{user?.email}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs text-slate-500">{user?.email}</p>
+                  {user?.emailVerified === true ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                      <CheckCircle2 className="h-3 w-3" /> Verified
+                    </span>
+                  ) : user?.emailVerified === false ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                      <AlertTriangle className="h-3 w-3" /> Unverified
+                    </span>
+                  ) : null}
+                </div>
                 <p className="mt-0.5 text-[11px] text-slate-400">JPG, PNG, WebP or GIF • Max 5 MB</p>
               </div>
             </div>

@@ -10,6 +10,7 @@ import { isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/sec
 import { sortServicesList } from '../../data/serviceCatalogMeta';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
 import { Button, Card, Input, PhoneInput, Select, ServiceVerticalsDropdown, Textarea } from '../../components/ui/Primitives';
+import { EmailVerificationBanner } from '../../components/auth/EmailVerificationPrompt';
 
 export function ContactPage() {
   const { user, loading: authLoading } = useAuth();
@@ -23,6 +24,7 @@ export function ContactPage() {
 
   const userCompany = user?.companyName || user?.client?.companyName || '';
   const userLocation = [user?.city, user?.state].filter(Boolean).join(', ');
+  const isEmailUnverified = Boolean(user && user.emailVerified === false);
   const lockedFields = {
     name: Boolean(user && String(user.name || '').trim()),
     email: Boolean(user && String(user.email || '').trim()),
@@ -108,6 +110,10 @@ export function ContactPage() {
     }
     if (!user) {
       toast.error('Please sign in first', 'You need to sign in or create an account before submitting this form.');
+      return;
+    }
+    if (isEmailUnverified) {
+      toast.error('Email verification required', 'Please verify your email address before submitting an inquiry.');
       return;
     }
     const cleanName = sanitizeText(lockedFields.name ? user.name : form.name, 120);
@@ -278,6 +284,9 @@ export function ContactPage() {
                     </div>
                   </div>
                 )}
+                {!authLoading && user && isEmailUnverified && (
+                  <EmailVerificationBanner email={user?.email} />
+                )}
                 {!authLoading && user && hasLockedProfileFields && (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-surface-border bg-surface-canvas/80 px-4 py-2.5 text-xs text-slate-600 dark:border-white/10 dark:bg-obsidian-950/70 dark:text-slate-300">
                     <div className="flex items-center gap-2">
@@ -435,8 +444,15 @@ export function ContactPage() {
                   </span>
                 </label>
 
-                <Button type="submit" variant="primary" size="lg" loading={submitting} className="w-full">
-                  <Send className="h-4 w-4" /> Submit Inquiry
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  loading={submitting}
+                  disabled={isEmailUnverified}
+                  className="w-full"
+                >
+                  <Send className="h-4 w-4" /> {isEmailUnverified ? 'Verify Email to Submit Inquiry' : 'Submit Inquiry'}
                 </Button>
               </form>
             )}
