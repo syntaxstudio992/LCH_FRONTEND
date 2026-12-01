@@ -20,6 +20,7 @@ import { useToast } from '../../hooks/useToast';
 import { BUDGET_RANGES, ROLES, SEGMENTS } from '../../utils/constants';
 import { formatDate, formatDateTime, getAvatarUrl } from '../../utils/formatters';
 import { isRenderableMedia, isSafeHttpUrl, sanitizeText, validatePhoneNumber, validateUploadFile } from '../../utils/security';
+import { FadeInUp, StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
 import {
   Avatar,
   Button,
@@ -425,6 +426,7 @@ export function InquiriesPage() {
       ) : items.length === 0 ? (
         <EmptyState icon={Inbox} title="No inquiries found" description="Inbound inquiries or matching filters will appear here." />
       ) : (
+        <FadeInUp>
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -512,6 +514,7 @@ export function InquiriesPage() {
             </div>
           )}
         </Card>
+        </FadeInUp>
       )}
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Internal Lead" maxWidth="max-w-2xl">
@@ -1054,38 +1057,40 @@ export function ClientsPage() {
       ) : clients.length === 0 ? (
         <EmptyState icon={Building2} title="No clients yet" description="Convert an inquiry or add a client organisation directly." />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <StaggerContainer className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {clients.map((c) => (
-            <Card key={c._id} className="p-5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between">
-                  <CodeBadge code={c.code} />
-                  <StatusBadge status={c.status} />
-                </div>
-                <div className="mt-3 flex items-center gap-3">
-                  {isRenderableMedia(c.logo) ? (
-                    <img src={c.logo.url} alt={c.companyName} className="h-10 w-10 rounded-lg object-cover border border-surface-border" />
-                  ) : null}
-                  <div>
-                    <h3 className="font-display text-base font-bold text-obsidian-900 dark:text-white">{c.companyName}</h3>
-                    <p className="text-xs capitalize text-slate-500 mt-0.5">{c.segment?.replace('_', ' ')}</p>
+            <StaggerItem key={c._id} className="h-full">
+              <Card hoverable className="h-full p-5 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <CodeBadge code={c.code} />
+                    <StatusBadge status={c.status} />
                   </div>
-                </div>
-                {c.contacts?.[0] && (
-                  <div className="mt-4 border-t border-surface-border pt-3 text-xs text-slate-600 dark:border-white/10 dark:text-slate-300">
-                    <p className="font-semibold text-obsidian-800 dark:text-white">{c.contacts[0].name}</p>
-                    <p>{c.contacts[0].email}</p>
+                  <div className="mt-3 flex items-center gap-3">
+                    {isRenderableMedia(c.logo) ? (
+                      <img src={c.logo.url} alt={c.companyName} className="h-10 w-10 rounded-lg object-cover border border-surface-border" />
+                    ) : null}
+                    <div>
+                      <h3 className="font-display text-base font-bold text-obsidian-900 dark:text-white">{c.companyName}</h3>
+                      <p className="text-xs capitalize text-slate-500 mt-0.5">{c.segment?.replace('_', ' ')}</p>
+                    </div>
                   </div>
-                )}
-              </div>
-              <div className="mt-4 pt-3 border-t border-surface-border dark:border-white/10">
-                <Button size="sm" variant="secondary" className="w-full" onClick={() => openClient(c._id)}>
-                  <Eye className="h-3.5 w-3.5" /> View & Manage
-                </Button>
-              </div>
-            </Card>
+                  {c.contacts?.[0] && (
+                    <div className="mt-4 border-t border-surface-border pt-3 text-xs text-slate-600 dark:border-white/10 dark:text-slate-300">
+                      <p className="font-semibold text-obsidian-800 dark:text-white">{c.contacts[0].name}</p>
+                      <p>{c.contacts[0].email}</p>
+                    </div>
+                  )}
+                </div>
+                <div className="mt-4 pt-3 border-t border-surface-border dark:border-white/10">
+                  <Button size="sm" variant="secondary" className="w-full" onClick={() => openClient(c._id)}>
+                    <Eye className="h-3.5 w-3.5" /> View & Manage
+                  </Button>
+                </div>
+              </Card>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerContainer>
       )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Register Client Organisation">

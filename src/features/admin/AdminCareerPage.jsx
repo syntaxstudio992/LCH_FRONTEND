@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  AlertTriangle,
   Briefcase,
   Check,
   ExternalLink,
   Eye,
   FileText,
   Filter,
+  Lock,
   Mail,
   Minus,
   Phone,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
+  Sparkles,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { careerApi } from '../../services/endpoints';
@@ -27,6 +32,7 @@ import {
   Drawer,
   EmptyState,
   Input,
+  Modal,
   PageHeader,
   Select,
   Skeleton,
@@ -36,8 +42,38 @@ import {
 
 const APPLICATION_STATUSES = ['Pending', 'Reviewed', 'Shortlisted', 'Rejected', 'Selected'];
 
+const PREDEFINED_DOMAIN_NAMES = new Set([
+  'full stack developer',
+  'backend developer',
+  'frontend developer',
+  'freelancer',
+  'other',
+]);
+
+function isPredefinedDomain(domain) {
+  if (domain?.isPredefined === true || domain?.isProtected === true) return true;
+  return PREDEFINED_DOMAIN_NAMES.has(String(domain?.name || '').trim().toLowerCase());
+}
+
 function handleCareerApiError(toast, err) {
+  const code = err?.response?.data?.error?.code;
+  const backendMsg = err?.response?.data?.error?.message;
   const status = err?.response?.status;
+
+  if (code === 'PREDEFINED_DOMAIN_PROTECTED') {
+    toast.error(
+      'Protected career domain',
+      backendMsg || 'Predefined career domains cannot be deleted; set openingCount to 0 instead.'
+    );
+    return;
+  }
+  if (code === 'CAREER_DOMAIN_NOT_FOUND') {
+    toast.error(
+      'Career domain not found',
+      backendMsg || 'This career domain could not be found or may have already been removed.'
+    );
+    return;
+  }
   if (!err?.response || status === 404 || status >= 500) {
     toast.error('Not available at this moment.');
     return;
@@ -52,8 +88,11 @@ export function AdminCareerPage() {
   // Opening Management State
   const [domains, setDomains] = useState([]);
   const [domainsLoading, setDomainsLoading] = useState(true);
+  const [domainFilter, setDomainFilter] = useState('all');
   const [countDrafts, setCountDrafts] = useState({});
   const [savingDomainId, setSavingDomainId] = useState(null);
+  const [deletingDomainId, setDeletingDomainId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [customName, setCustomName] = useState('');
   const [customCount, setCustomCount] = useState('1');
   const [addingCustom, setAddingCustom] = useState(false);
@@ -145,6 +184,23 @@ export function AdminCareerPage() {
     [domains]
   );
 
+  const customDomainsCount = useMemo(
+    () => domains.filter((d) => !isPredefinedDomain(d)).length,
+    [domains]
+  );
+
+  const openDomainsCount = useMemo(
+    () => domains.filter((d) => Number(d.openingCount) > 0).length,
+    [domains]
+  );
+
+  const filteredDomains = useMemo(() => {
+    if (domainFilter === 'open') return domains.filter((d) => Number(d.openingCount) > 0);
+    if (domainFilter === 'closed') return domains.filter((d) => (Number(d.openingCount) || 0) <= 0);
+    if (domainFilter === 'custom') return domains.filter((d) => !isPredefinedDomain(d));
+    return domains;
+  }, [domains, domainFilter]);
+
   const updateDraft = (id, nextVal) => {
     const sanitized = String(nextVal).replace(/[^\d]/g, '');
     setCountDrafts((prev) => ({ ...prev, [id]: sanitized }));
@@ -154,6 +210,13 @@ export function AdminCareerPage() {
     const current = Math.max(0, parseInt(countDrafts[id] || '0', 10) || 0);
     const next = Math.max(0, current + delta);
     setCountDrafts((prev) => ({ ...prev, [id]: String(next) }));
+  };
+
+  const resetDraft = (domain) => {
+    setCountDrafts((prev) => ({
+      ...prev,
+      [domain._id]: String(Math.max(0, Number(domain.openingCount) || 0)),
+    }));
   };
 
   const handleSaveCount = async (domain) => {
@@ -179,6 +242,71 @@ export function AdminCareerPage() {
       handleCareerApiError(toast, err);
     } finally {
       setSavingDomainId(null);
+    }
+  };
+
+  const handlePauseInstead = async (domain) => {
+    if (!domain?._id || savingDomainId || deletingDomainId) return;
+    setSavingDomainId(domain._id);
+    try {
+      const res = await careerApi.updateDomain(domain._id, { openingCount: 0 });
+      const updated = res?.data?.domain;
+      if (updated) {
+        setDomains((prev) => prev.map((d) => (d._id === updated._id ? updated : d)));
+        setCountDrafts((prev) => ({ ...prev, [updated._id]: String(updated.openingCount) }));
+      } else {
+        await loadDomains();
+      }
+      setDeleteTarget(null);
+      toast.success('Domain paused', `${domain.name} opening count set to 0.`);
+    } catch (err) {
+      handleCareerApiError(toast, err);
+    } finally {
+      setSavingDomainId(null);
+    }
+  };
+
+  const handleDeleteDomain = async () => {
+    if (!deleteTarget?._id || deletingDomainId) return;
+    if (isPredefinedDomain(deleteTarget)) {
+      toast.error(
+        'Protected career domain',
+        'Predefined career domains cannot be deleted; set openingCount to 0 instead.'
+      );
+      setDeleteTarget(null);
+      return;
+    }
+
+    const targetId = deleteTarget._id;
+    const targetName = deleteTarget.name;
+    setDeletingDomainId(targetId);
+    try {
+      const res = await careerApi.deleteDomain(targetId);
+      const removedId = res?.data?.deletedDomainId || targetId;
+      const removedName = res?.data?.name || targetName;
+
+      setDomains((prev) => prev.filter((d) => d._id !== removedId));
+      setCountDrafts((prev) => {
+        const next = { ...prev };
+        delete next[removedId];
+        return next;
+      });
+      if (filters.domain === targetName || filters.domain === removedName) {
+        setFilters((prev) => ({ ...prev, domain: '', page: 1 }));
+      }
+      setDeleteTarget(null);
+      toast.success('Career domain deleted', res?.message || `${removedName} has been removed.`);
+    } catch (err) {
+      const code = err?.response?.data?.error?.code;
+      handleCareerApiError(toast, err);
+      if (code === 'CAREER_DOMAIN_NOT_FOUND') {
+        setDeleteTarget(null);
+        await loadDomains();
+      } else if (code === 'PREDEFINED_DOMAIN_PROTECTED') {
+        setDeleteTarget(null);
+      }
+    } finally {
+      setDeletingDomainId(null);
     }
   };
 
@@ -278,13 +406,23 @@ export function AdminCareerPage() {
       {/* KPI Summary Strip */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-4">
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Configured Job Domains</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Configured Job Domains</p>
+            <span className="font-mono text-[10px] font-medium text-slate-400 dark:text-slate-500">
+              {Math.max(0, domains.length - customDomainsCount)} core · {customDomainsCount} custom
+            </span>
+          </div>
           <p className="mt-2 font-display text-2xl font-bold text-obsidian-900 dark:text-white tabular-nums">
             {domains.length}
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Live Openings</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Live Openings</p>
+            <span className="font-mono text-[10px] font-medium text-emerald-600/80 dark:text-emerald-400/80">
+              Across {openDomainsCount} active {openDomainsCount === 1 ? 'domain' : 'domains'}
+            </span>
+          </div>
           <p className="mt-2 font-display text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
             {totalOpenings}
           </p>
@@ -341,6 +479,53 @@ export function AdminCareerPage() {
             transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
             className="space-y-6"
           >
+            {!domainsLoading && domains.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-surface-border bg-surface-canvas p-1 dark:border-white/10 dark:bg-obsidian-950">
+                  {[
+                    { key: 'all', label: 'All Domains', count: domains.length },
+                    { key: 'open', label: 'Open', count: openDomainsCount },
+                    { key: 'closed', label: 'No Openings', count: Math.max(0, domains.length - openDomainsCount) },
+                    { key: 'custom', label: 'Custom', count: customDomainsCount },
+                  ].map((pill) => {
+                    const selected = domainFilter === pill.key;
+                    return (
+                      <button
+                        key={pill.key}
+                        type="button"
+                        onClick={() => setDomainFilter(pill.key)}
+                        className={`relative rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                          selected
+                            ? 'text-obsidian-900 dark:text-white'
+                            : 'text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white'
+                        }`}
+                      >
+                        {selected && (
+                          <motion.span
+                            layoutId="adminDomainFilterPill"
+                            transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                            className="absolute inset-0 rounded-lg bg-white shadow-xs dark:bg-obsidian-800"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="relative z-10 inline-flex items-center gap-1.5">
+                          <span>{pill.label}</span>
+                          <span className="font-mono text-[10px] text-slate-400 dark:text-slate-400">
+                            {pill.count}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <p className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <Lock className="h-3 w-3 text-slate-400" />
+                  Core domains cannot be deleted — set opening count to 0 to pause hiring.
+                </p>
+              </div>
+            )}
+
             {domainsLoading ? (
               <div className="grid gap-4 md:grid-cols-2">
                 {[1, 2, 3, 4].map((i) => (
@@ -353,95 +538,170 @@ export function AdminCareerPage() {
                 title="Not available at this moment."
                 description="No job domains were returned from the Career API."
               />
+            ) : filteredDomains.length === 0 ? (
+              <EmptyState
+                icon={Briefcase}
+                title="No matching job domains"
+                description="Try switching the domain filter pill above or add a custom domain below."
+                action={
+                  <Button size="sm" variant="secondary" onClick={() => setDomainFilter('all')}>
+                    Show All Domains
+                  </Button>
+                }
+              />
             ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                {domains.map((domain) => {
-                  const currentCount = Math.max(0, Number(domain.openingCount) || 0);
-                  const draftValue = countDrafts[domain._id] ?? String(currentCount);
-                  const isDirty = Number(draftValue) !== currentCount;
-                  const isSaving = savingDomainId === domain._id;
+              <motion.div layout className="grid gap-4 md:grid-cols-2">
+                <AnimatePresence mode="popLayout">
+                  {filteredDomains.map((domain) => {
+                    const currentCount = Math.max(0, Number(domain.openingCount) || 0);
+                    const draftValue = countDrafts[domain._id] ?? String(currentCount);
+                    const parsedDraft = draftValue === '' ? null : Number(draftValue);
+                    const isDirty = parsedDraft === null || parsedDraft !== currentCount;
+                    const isSaving = savingDomainId === domain._id;
+                    const isDeleting = deletingDomainId === domain._id;
+                    const isProtected = isPredefinedDomain(domain);
 
-                  return (
-                    <Card key={domain._id} className="p-5 flex flex-col justify-between gap-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <h3 className="font-display text-base font-bold text-obsidian-900 dark:text-white">
-                            {domain.name}
-                          </h3>
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            {domain.availabilityStatus ||
-                              (currentCount > 0
-                                ? `${currentCount} ${currentCount === 1 ? 'opening' : 'openings'} available`
-                                : 'Currently having no openings')}
-                          </p>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                    return (
+                      <motion.div
+                        key={domain._id}
+                        layout
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                      >
+                        <Card
+                          className={`relative h-full p-5 flex flex-col justify-between gap-4 transition-colors ${
                             currentCount > 0
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-                              : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-400'
+                              ? 'border-emerald-500/25 dark:border-emerald-500/20'
+                              : ''
                           }`}
                         >
-                          {currentCount > 0 ? `${currentCount} Open` : '0 Open'}
-                        </span>
-                      </div>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="font-display text-base font-bold text-obsidian-900 dark:text-white truncate">
+                                  {domain.name}
+                                </h3>
+                                {isProtected ? (
+                                  <span
+                                    title="Core predefined domain — protected from deletion"
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400"
+                                  >
+                                    <Lock className="h-2.5 w-2.5" /> Core
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-brand-cyan/30 bg-brand-cyan/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-brand-azure dark:text-brand-sky">
+                                    <Sparkles className="h-2.5 w-2.5" /> Custom
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                {domain.availabilityStatus ||
+                                  (currentCount > 0
+                                    ? `${currentCount} ${currentCount === 1 ? 'opening' : 'openings'} available`
+                                    : 'Currently having no openings')}
+                              </p>
+                            </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-border pt-3.5 dark:border-white/10">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => stepDraft(domain._id, -1)}
-                            disabled={isSaving || Number(draftValue) <= 0}
-                            aria-label={`Decrease opening count for ${domain.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-surface-border bg-white text-obsidian-800 hover:bg-surface-muted disabled:opacity-40 dark:border-white/15 dark:bg-obsidian-950 dark:text-slate-200"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            aria-label={`Opening count for ${domain.name}`}
-                            value={draftValue}
-                            onChange={(e) => updateDraft(domain._id, e.target.value)}
-                            className="h-8 w-20 rounded-lg border border-surface-border bg-white px-2 text-center font-mono text-sm font-semibold text-obsidian-900 focus:outline-none focus:ring-2 focus:ring-brand-cyan/25 focus:border-brand-cyan dark:border-white/15 dark:bg-obsidian-950 dark:text-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => stepDraft(domain._id, 1)}
-                            disabled={isSaving}
-                            aria-label={`Increase opening count for ${domain.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-surface-border bg-white text-obsidian-800 hover:bg-surface-muted disabled:opacity-40 dark:border-white/15 dark:bg-obsidian-950 dark:text-slate-200"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                                  currentCount > 0
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+                                    : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-400'
+                                }`}
+                              >
+                                {currentCount > 0 ? `${currentCount} Open` : '0 Open'}
+                              </span>
 
-                        <Button
-                          size="sm"
-                          variant={isDirty ? 'primary' : 'secondary'}
-                          loading={isSaving}
-                          disabled={!isDirty || isSaving}
-                          onClick={() => handleSaveCount(domain)}
-                        >
-                          <Check className="h-3.5 w-3.5" /> Save Count
-                        </Button>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
+                              {!isProtected && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(domain)}
+                                  disabled={isDeleting || isSaving}
+                                  title={`Delete custom domain ${domain.name}`}
+                                  aria-label={`Delete custom domain ${domain.name}`}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-border pt-3.5 dark:border-white/10">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => stepDraft(domain._id, -1)}
+                                disabled={isSaving || isDeleting || Number(draftValue) <= 0}
+                                aria-label={`Decrease opening count for ${domain.name}`}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-surface-border bg-white text-obsidian-800 hover:bg-surface-muted disabled:opacity-40 dark:border-white/15 dark:bg-obsidian-950 dark:text-slate-200"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <input
+                                type="number"
+                                min={0}
+                                step={1}
+                                aria-label={`Opening count for ${domain.name}`}
+                                value={draftValue}
+                                onChange={(e) => updateDraft(domain._id, e.target.value)}
+                                className="h-8 w-20 rounded-lg border border-surface-border bg-white px-2 text-center font-mono text-sm font-semibold text-obsidian-900 focus:outline-none focus:ring-2 focus:ring-brand-cyan/25 focus:border-brand-cyan dark:border-white/15 dark:bg-obsidian-950 dark:text-white"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => stepDraft(domain._id, 1)}
+                                disabled={isSaving || isDeleting}
+                                aria-label={`Increase opening count for ${domain.name}`}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-surface-border bg-white text-obsidian-800 hover:bg-surface-muted disabled:opacity-40 dark:border-white/15 dark:bg-obsidian-950 dark:text-slate-200"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                              {isDirty && (
+                                <button
+                                  type="button"
+                                  onClick={() => resetDraft(domain)}
+                                  disabled={isSaving || isDeleting}
+                                  title="Reset unsaved count"
+                                  aria-label={`Reset unsaved opening count for ${domain.name}`}
+                                  className="ml-0.5 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-surface-muted hover:text-obsidian-900 dark:hover:bg-white/10 dark:hover:text-white"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            <Button
+                              size="sm"
+                              variant={isDirty ? 'primary' : 'secondary'}
+                              loading={isSaving}
+                              disabled={!isDirty || isSaving || isDeleting}
+                              onClick={() => handleSaveCount(domain)}
+                            >
+                              <Check className="h-3.5 w-3.5" /> Save Count
+                            </Button>
+                          </div>
+                        </Card>
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
+              </motion.div>
             )}
 
             {otherDomain && (
               <Card className="p-5">
-                <div className="mb-3">
-                  <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
-                    Add Custom Domain (via Other)
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Create a new custom career domain (e.g. DevOps Engineer, QA Engineer) with an initial opening count.
-                  </p>
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
+                      Add Custom Domain (via Other)
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Create a new custom career domain (e.g. UI/UX Designer, DevOps Engineer) with an initial opening count. Custom domains can be removed anytime.
+                    </p>
+                  </div>
                 </div>
                 <form onSubmit={handleAddCustomDomain} className="grid gap-3 sm:grid-cols-12 sm:items-end">
                   <div className="sm:col-span-6">
@@ -740,6 +1000,88 @@ export function AdminCareerPage() {
           </div>
         )}
       </Drawer>
+
+      {/* Delete Custom Domain Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => !deletingDomainId && !savingDomainId && setDeleteTarget(null)}
+        title="Delete Custom Domain"
+        subtitle="Remove a custom job category created by an administrator."
+        maxWidth="max-w-md"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              <div className="space-y-1">
+                <p className="font-semibold">
+                  Remove <span className="underline decoration-rose-400/60 underline-offset-2">{deleteTarget.name}</span> permanently?
+                </p>
+                <p className="text-rose-700/90 dark:text-rose-200/80 leading-relaxed">
+                  {Number(deleteTarget.openingCount) > 0
+                    ? `This custom domain currently lists ${deleteTarget.openingCount} active ${
+                        Number(deleteTarget.openingCount) === 1 ? 'opening' : 'openings'
+                      }. Deleting it immediately removes the role card from the public Career page.`
+                    : 'This custom domain will be permanently removed from the Career page and domain selector.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-surface-border bg-surface-canvas/70 p-3.5 text-xs dark:border-white/10 dark:bg-obsidian-950/60">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-500 dark:text-slate-400">Domain Name</span>
+                <span className="font-semibold text-obsidian-900 dark:text-white">{deleteTarget.name}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <span className="text-slate-500 dark:text-slate-400">Domain Type</span>
+                <span className="font-mono text-[11px] font-semibold text-brand-azure dark:text-brand-sky">
+                  Custom Domain
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <span className="text-slate-500 dark:text-slate-400">Current Openings</span>
+                <span className="font-mono font-semibold text-obsidian-900 dark:text-white tabular-nums">
+                  {Math.max(0, Number(deleteTarget.openingCount) || 0)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={Boolean(deletingDomainId) || Boolean(savingDomainId)}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </Button>
+              {Number(deleteTarget.openingCount) > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={savingDomainId === deleteTarget._id}
+                  disabled={Boolean(deletingDomainId)}
+                  onClick={() => handlePauseInstead(deleteTarget)}
+                >
+                  Pause Instead (Set 0)
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                loading={deletingDomainId === deleteTarget._id}
+                disabled={Boolean(savingDomainId)}
+                onClick={handleDeleteDomain}
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete Domain
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

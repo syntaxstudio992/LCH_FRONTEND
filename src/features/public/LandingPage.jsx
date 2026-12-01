@@ -153,7 +153,7 @@ export function LandingPage() {
                   <Button
                     variant="secondary"
                     size="lg"
-                    className="!border-white/30 !bg-white/10 !text-white hover:!bg-white/20 backdrop-blur-xs"
+                    className="!border-white/30 !bg-white/10 !text-white hover:!bg-white/20 backdrop-blur-sm"
                   >
                     {hero?.ctaSecondary || 'Explore Service Verticals'}
                   </Button>
@@ -187,7 +187,7 @@ export function LandingPage() {
               onClick={toggleHeroVideo}
               aria-label={videoPaused ? 'Play background video' : 'Pause background video'}
               title={videoPaused ? 'Play background video' : 'Pause background video'}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center self-start sm:self-end rounded-lg border border-white/20 bg-obsidian-950/60 text-white backdrop-blur-xs transition-colors hover:border-sky-300 hover:bg-obsidian-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center self-start sm:self-end rounded-lg border border-white/20 bg-obsidian-950/60 text-white backdrop-blur-sm transition-colors hover:border-sky-300 hover:bg-obsidian-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
             >
               {videoPaused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
             </button>

@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
+  ArrowUp,
   Instagram,
   Linkedin,
   Mail,
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 import { LchLogo } from '../brand/LchLogo';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
+import { FadeInUp } from '../motion/MotionPrimitives';
 
 export function SiteFooter({ services = [], company = null, user = null }) {
   const location = useLocation();
@@ -16,10 +18,19 @@ export function SiteFooter({ services = [], company = null, user = null }) {
   const contactPhone = company?.contact?.phone || OFFICIAL_CONTACT.phone;
   const contactEmail = company?.contact?.email || OFFICIAL_CONTACT.email;
 
+  const scrollToTop = (e) => {
+    const scrollContainer = e.currentTarget.closest('.overflow-y-auto');
+    if (scrollContainer && scrollContainer.scrollTop > 0) {
+      scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <footer className="border-t border-slate-200 bg-obsidian-950 text-slate-300 dark:border-white/10">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+        <FadeInUp className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* Brand & Description */}
           <div className="sm:col-span-2 lg:col-span-4 space-y-5">
             <LchLogo to={inWorkspace ? '/app/overview' : '/'} variant="dark" />
@@ -197,7 +208,7 @@ export function SiteFooter({ services = [], company = null, user = null }) {
               </li>
             </ul>
           </div>
-        </div>
+        </FadeInUp>
 
         {/* Bottom Legal & Copyright Bar */}
         <div className="mt-12 flex flex-col gap-4 border-t border-white/10 pt-7 text-xs text-slate-500 md:flex-row md:items-center md:justify-between">
@@ -210,6 +221,15 @@ export function SiteFooter({ services = [], company = null, user = null }) {
             <Link to="/terms-and-conditions" className="transition-colors hover:text-slate-200">
               Terms &amp; Conditions
             </Link>
+            <button
+              type="button"
+              onClick={scrollToTop}
+              className="group inline-flex items-center gap-1 rounded-md border border-white/10 px-2.5 py-1 text-[11px] font-medium text-slate-400 transition-colors hover:border-brand-sky/50 hover:text-brand-sky"
+              aria-label="Scroll back to top"
+            >
+              <span>Top</span>
+              <ArrowUp className="h-3 w-3 transition-transform duration-200 group-hover:-translate-y-0.5" />
+            </button>
           </div>
         </div>
       </div>

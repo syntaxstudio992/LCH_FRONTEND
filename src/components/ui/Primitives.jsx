@@ -429,7 +429,12 @@ export function TableSkeleton({ rows = 5 }) {
 
 export function EmptyState({ icon: Icon, title, description, action }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-surface-border bg-white/60 px-6 py-14 text-center dark:border-white/15 dark:bg-obsidian-900/40">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+      className="flex flex-col items-center justify-center rounded-xl border border-dashed border-surface-border bg-white/60 px-6 py-14 text-center dark:border-white/15 dark:bg-obsidian-900/40"
+    >
       {Icon && (
         <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-surface-muted text-slate-600 dark:bg-obsidian-800 dark:text-slate-300">
           <Icon className="h-5 w-5" />
@@ -438,11 +443,13 @@ export function EmptyState({ icon: Icon, title, description, action }) {
       <h3 className="font-display text-base font-semibold text-obsidian-900 dark:text-white">{title}</h3>
       {description && <p className="mt-1.5 max-w-md text-sm text-slate-500 dark:text-slate-400">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
-    </div>
+    </motion.div>
   );
 }
 
 export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'max-w-lg' }) {
+  const headingId = useId();
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === 'Escape' && onClose?.();
@@ -458,9 +465,13 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-950/50 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose?.();
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-950/55 p-4 backdrop-blur-sm overscroll-contain"
           role="dialog"
           aria-modal="true"
+          aria-labelledby={headingId}
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.97, y: 8 }}
@@ -471,7 +482,7 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
           >
             <div className="flex items-start justify-between border-b border-surface-border px-6 py-4 dark:border-white/10">
               <div>
-                <h2 className="font-display text-lg font-semibold text-obsidian-900 dark:text-white">{title}</h2>
+                <h2 id={headingId} className="font-display text-lg font-semibold text-obsidian-900 dark:text-white">{title}</h2>
                 {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
               </div>
               <button
@@ -483,7 +494,7 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="max-h-[80vh] overflow-y-auto p-6">{children}</div>
+            <div className="max-h-[80vh] overflow-y-auto p-6 overscroll-contain">{children}</div>
           </motion.div>
         </motion.div>
       )}
@@ -512,7 +523,7 @@ export function Drawer({ open, onClose, title, subtitle, children, width = 'max-
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose?.();
           }}
-          className="fixed inset-0 z-50 flex justify-end bg-obsidian-950/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-obsidian-950/55 backdrop-blur-sm overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-labelledby={headingId}

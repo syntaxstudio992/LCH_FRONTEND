@@ -284,6 +284,7 @@ export const careerApi = {
   listDomains: () => api.get('/career').then((r) => r.data),
   getDomain: (id) => api.get(`/career/${id}`).then((r) => r.data),
   updateDomain: (id, payload) => api.put(`/career/${id}`, payload).then((r) => r.data),
+  deleteDomain: (id) => api.delete(`/career/${id}`).then((r) => r.data),
   apply: (payload) => api.post('/career/apply', payload).then((r) => r.data),
   listApplications: (params) => api.get('/career/applications', { params }).then((r) => r.data),
   getApplication: (id) => api.get(`/career/applications/${id}`).then((r) => r.data),

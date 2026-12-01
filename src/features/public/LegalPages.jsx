@@ -2,16 +2,17 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Mail, Phone } from 'lucide-react';
 import { Card } from '../../components/ui/Primitives';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
+import { FadeInUp } from '../../components/motion/MotionPrimitives';
 
 export function PrivacyPolicyPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8 space-y-8">
-      <div>
+      <FadeInUp>
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white"
+          className="group inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white transition-colors"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
+          <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" /> Back to Home
         </Link>
         <p className="mt-5 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
           LEGAL &amp; DATA GOVERNANCE
@@ -22,9 +23,10 @@ export function PrivacyPolicyPage() {
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
           Lakshya Corporate Hub (LCH)
         </p>
-      </div>
+      </FadeInUp>
 
-      <Card className="p-6 sm:p-8 space-y-6 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+      <FadeInUp delay={0.06}>
+        <Card className="p-6 sm:p-8 space-y-6 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
         <section className="space-y-2">
           <h2 className="font-display text-lg font-bold text-obsidian-900 dark:text-white">
             1. Information We Collect
@@ -75,6 +77,7 @@ export function PrivacyPolicyPage() {
           </div>
         </section>
       </Card>
+      </FadeInUp>
     </div>
   );
 }
@@ -82,12 +85,12 @@ export function PrivacyPolicyPage() {
 export function TermsPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8 space-y-8">
-      <div>
+      <FadeInUp>
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white"
+          className="group inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white transition-colors"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
+          <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" /> Back to Home
         </Link>
         <p className="mt-5 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
           ENGAGEMENT TERMS
@@ -98,9 +101,10 @@ export function TermsPage() {
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
           Lakshya Corporate Hub (LCH)
         </p>
-      </div>
+      </FadeInUp>
 
-      <Card className="p-6 sm:p-8 space-y-6 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+      <FadeInUp delay={0.06}>
+        <Card className="p-6 sm:p-8 space-y-6 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
         <section className="space-y-2">
           <h2 className="font-display text-lg font-bold text-obsidian-900 dark:text-white">
             1. Scope-First Engagement Model
@@ -152,6 +156,7 @@ export function TermsPage() {
           </div>
         </section>
       </Card>
+      </FadeInUp>
     </div>
   );
 }

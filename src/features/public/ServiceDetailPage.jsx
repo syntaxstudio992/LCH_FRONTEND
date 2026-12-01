@@ -6,6 +6,7 @@ import { isRenderableMedia } from '../../utils/security';
 import { Button, Card, Skeleton } from '../../components/ui/Primitives';
 import { ENGAGEMENT_CHECKPOINTS, VERTICALS } from '../../utils/constants';
 import { SERVICE_CATALOG_META } from '../../data/serviceCatalogMeta';
+import { FadeInUp, SpotlightCard, StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
 
 export function ServiceDetailPage() {
   const { slug } = useParams();
@@ -49,14 +50,14 @@ export function ServiceDetailPage() {
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
       <Link
         to="/services"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white"
+        className="group inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white transition-colors"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> All Service Verticals
+        <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" /> All Service Verticals
       </Link>
 
       <div className="mt-6 grid gap-10 lg:grid-cols-12">
         <div className="lg:col-span-8 space-y-8">
-          <div className="border-b border-surface-border pb-6 dark:border-white/10">
+          <FadeInUp className="border-b border-surface-border pb-6 dark:border-white/10">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
               SERVICE LINE {meta.number} • {meta.label}
             </span>
@@ -78,70 +79,78 @@ export function ServiceDetailPage() {
                 className="mt-5 h-56 w-full rounded-xl object-cover border border-surface-border dark:border-white/10"
               />
             )}
-          </div>
+          </FadeInUp>
 
           <div>
-            <h2 className="font-display text-lg font-bold text-obsidian-900 dark:text-white">
-              Proposed Service Areas
-            </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {rich.scopeNote}
-            </p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <FadeInUp>
+              <h2 className="font-display text-lg font-bold text-obsidian-900 dark:text-white">
+                Proposed Service Areas
+              </h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {rich.scopeNote}
+              </p>
+            </FadeInUp>
+            <StaggerContainer className="mt-4 grid gap-4 sm:grid-cols-2">
               {rich.areas.map((area, idx) => (
-                <Card key={area.title} className={`p-4 border-l-2 ${idx % 2 === 0 ? 'border-l-brand-navy dark:border-l-brand-cyan' : 'border-l-brand-cyan dark:border-l-sky-400'}`}>
-                  <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
-                    {area.title}
-                  </h3>
-                  <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {area.detail}
-                  </p>
-                </Card>
+                <StaggerItem key={area.title} className="h-full">
+                  <SpotlightCard className={`h-full p-4 border-l-2 hover:-translate-y-0.5 ${idx % 2 === 0 ? 'border-l-brand-navy dark:border-l-brand-cyan' : 'border-l-brand-cyan dark:border-l-sky-400'}`}>
+                    <h3 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
+                      {area.title}
+                    </h3>
+                    <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {area.detail}
+                    </p>
+                  </SpotlightCard>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerContainer>
           </div>
 
-          <Card className="p-6 sm:p-7">
-            <h2 className="font-display text-lg font-bold text-obsidian-900 dark:text-white">
-              Deliverables &amp; Engagement Outputs
-            </h2>
-            <ul className="mt-5 grid gap-3.5 sm:grid-cols-2">
-              {(service.deliverables || []).map((item) => (
-                <li key={item} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
-                  <Check className="h-4 w-4 shrink-0 text-brand-cyan mt-0.5" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <FadeInUp>
+            <Card className="p-6 sm:p-7">
+              <h2 className="font-display text-lg font-bold text-obsidian-900 dark:text-white">
+                Deliverables &amp; Engagement Outputs
+              </h2>
+              <ul className="mt-5 grid gap-3.5 sm:grid-cols-2">
+                {(service.deliverables || []).map((item) => (
+                  <li key={item} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                    <Check className="h-4 w-4 shrink-0 text-brand-cyan mt-0.5" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </FadeInUp>
 
-          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-6 dark:border-amber-500/20 dark:bg-amber-950/20">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400 mt-0.5" />
-              <div className="space-y-2 text-sm text-amber-950 dark:text-amber-200">
-                <h3 className="font-display font-bold">Scope Boundaries &amp; Working Principles</h3>
-                <p className="text-xs leading-relaxed">
-                  {service.disclaimer || rich.workingPrinciple}
-                </p>
-                {service.defaultExclusions?.length > 0 && (
-                  <div className="pt-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-1">
-                      Standard Exclusions (Unless Explicitly Scoped)
-                    </p>
-                    <ul className="list-disc pl-5 text-xs space-y-1 text-amber-900 dark:text-amber-300">
-                      {service.defaultExclusions.map((ex, i) => (
-                        <li key={i}>{ex}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+          <FadeInUp delay={0.05}>
+            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-6 dark:border-amber-500/20 dark:bg-amber-950/20">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400 mt-0.5" />
+                <div className="space-y-2 text-sm text-amber-950 dark:text-amber-200">
+                  <h3 className="font-display font-bold">Scope Boundaries &amp; Working Principles</h3>
+                  <p className="text-xs leading-relaxed">
+                    {service.disclaimer || rich.workingPrinciple}
+                  </p>
+                  {service.defaultExclusions?.length > 0 && (
+                    <div className="pt-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-1">
+                        Standard Exclusions (Unless Explicitly Scoped)
+                      </p>
+                      <ul className="list-disc pl-5 text-xs space-y-1 text-amber-900 dark:text-amber-300">
+                        {service.defaultExclusions.map((ex, i) => (
+                          <li key={i}>{ex}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+          </FadeInUp>
         </div>
 
         <div className="lg:col-span-4 space-y-6">
-          <div className="[@media(min-width:1024px)_and_(min-height:700px)]:sticky [@media(min-width:1024px)_and_(min-height:700px)]:top-24 space-y-5">
+          <FadeInUp delay={0.06} className="[@media(min-width:1024px)_and_(min-height:700px)]:sticky [@media(min-width:1024px)_and_(min-height:700px)]:top-24 space-y-5">
             <div className="rounded-xl border border-surface-border bg-brand-navy p-6 text-white shadow-elevated dark:border-white/10 dark:bg-obsidian-900">
               <p className="font-mono text-[11px] uppercase tracking-wider text-sky-300">
                 Engagement Brief
@@ -153,9 +162,9 @@ export function ServiceDetailPage() {
               <div className="mt-6 space-y-2.5">
                 <Link
                   to={`/contact?service=${service._id}`}
-                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-brand-navy shadow-sm transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                  className="group inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-brand-navy shadow-sm transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
                 >
-                  Start a Conversation <ArrowRight className="h-4 w-4" />
+                  Start a Conversation <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </Link>
                 <Link
                   to="/signup"
@@ -179,7 +188,7 @@ export function ServiceDetailPage() {
                 ))}
               </ul>
             </Card>
-          </div>
+          </FadeInUp>
         </div>
       </div>
     </div>

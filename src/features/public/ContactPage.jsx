@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Instagram, Linkedin, Lock, Mail, Phone, Send } from 'lucide-react';
 import { publicApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
@@ -11,6 +12,7 @@ import { sortServicesList } from '../../data/serviceCatalogMeta';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
 import { Button, Card, Input, PhoneInput, Select, ServiceVerticalsDropdown, Textarea } from '../../components/ui/Primitives';
 import { EmailVerificationBanner } from '../../components/auth/EmailVerificationPrompt';
+import { EASE_OUT_EXPO, FadeInUp } from '../../components/motion/MotionPrimitives';
 
 export function ContactPage() {
   const { user, loading: authLoading } = useAuth();
@@ -183,7 +185,7 @@ export function ContactPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="grid gap-10 lg:grid-cols-5">
-        <div className="lg:col-span-2 space-y-6">
+        <FadeInUp className="lg:col-span-2 space-y-6">
           <div>
             <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
               START A CONVERSATION
@@ -196,7 +198,7 @@ export function ContactPage() {
             </p>
           </div>
 
-          <div className="rounded-xl bg-brand-navy p-6 text-white space-y-4 text-sm dark:bg-obsidian-900 dark:border dark:border-white/10">
+          <div className="rounded-xl bg-brand-navy p-6 text-white space-y-4 text-sm shadow-elevated dark:bg-obsidian-900 dark:border dark:border-white/10">
             <div>
               <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Email</p>
               <a
@@ -220,7 +222,7 @@ export function ContactPage() {
                 href={OFFICIAL_CONTACT.linkedin}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-300 hover:text-sky-300 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:text-sky-300"
               >
                 <Linkedin className="h-3.5 w-3.5" /> LinkedIn
               </a>
@@ -228,40 +230,57 @@ export function ContactPage() {
                 href={OFFICIAL_CONTACT.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-300 hover:text-sky-300 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:text-sky-300"
               >
                 <Instagram className="h-3.5 w-3.5" /> Instagram
               </a>
             </div>
           </div>
-        </div>
+        </FadeInUp>
 
-        <div className="lg:col-span-3">
+        <FadeInUp delay={0.08} className="lg:col-span-3">
           <Card className="p-6 sm:p-8">
-            {submittedCode ? (
-              <div className="py-10 text-center space-y-4">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-                  <Check className="h-6 w-6" />
-                </div>
-                <h2 className="font-display text-2xl font-bold text-obsidian-900 dark:text-white">Requirement Received</h2>
-                {submittedCode !== 'RECEIVED' && (
-                  <p className="text-sm text-slate-600 dark:text-slate-300">
-                    Reference ID: <span className="font-mono font-semibold text-obsidian-900 dark:text-white">{submittedCode}</span>
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <Button variant="secondary" onClick={() => setSubmittedCode(null)}>
-                    Submit Another Inquiry
-                  </Button>
-                  {user && (
-                    <Link to="/app">
-                      <Button variant="primary">Back to Dashboard</Button>
-                    </Link>
+            <AnimatePresence mode="wait">
+              {submittedCode ? (
+                <motion.div
+                  key="inquiry-submitted"
+                  initial={{ opacity: 0, scale: 0.97, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+                  className="py-10 text-center space-y-4"
+                >
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                    <Check className="h-6 w-6" />
+                  </div>
+                  <h2 className="font-display text-2xl font-bold text-obsidian-900 dark:text-white">Requirement Received</h2>
+                  {submittedCode !== 'RECEIVED' && (
+                    <p className="text-sm text-slate-600 dark:text-slate-300">
+                      Reference ID: <span className="font-mono font-semibold text-obsidian-900 dark:text-white">{submittedCode}</span>
+                    </p>
                   )}
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <Button variant="secondary" onClick={() => setSubmittedCode(null)}>
+                      Submit Another Inquiry
+                    </Button>
+                    {user && (
+                      <Link to="/app">
+                        <Button variant="primary">Back to Dashboard</Button>
+                      </Link>
+                    )}
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.form
+                  key="inquiry-form"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  onSubmit={handleSubmit}
+                  noValidate
+                  className="space-y-5"
+                >
                 {!authLoading && !user && (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-300/70 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
                     <div className="flex items-start sm:items-center gap-2.5">
@@ -452,10 +471,11 @@ export function ContactPage() {
                 >
                   <Send className="h-4 w-4" /> {isEmailUnverified ? 'Verify Email to Submit Inquiry' : 'Submit Inquiry'}
                 </Button>
-              </form>
-            )}
+              </motion.form>
+              )}
+            </AnimatePresence>
           </Card>
-        </div>
+        </FadeInUp>
       </div>
     </div>
   );

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Layers, ShieldCheck } from 'lucide-react';
 import { publicApi } from '../../services/endpoints';
 import { isRenderableMedia } from '../../utils/security';
 import { Skeleton, Button } from '../../components/ui/Primitives';
 import { ENGAGEMENT_CHECKPOINTS, VERTICALS } from '../../utils/constants';
 import { SERVICE_CATALOG_META, sortServicesList } from '../../data/serviceCatalogMeta';
-import { FadeInUp } from '../../components/motion/MotionPrimitives';
+import { EASE_OUT_EXPO, FadeInUp } from '../../components/motion/MotionPrimitives';
 
 export function ServicesPage() {
   const [services, setServices] = useState([]);
@@ -40,38 +41,45 @@ export function ServicesPage() {
       </FadeInUp>
 
       <div className="mt-8 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setVertical('')}
-          className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-            vertical === ''
-              ? 'bg-brand-navy text-white shadow-sm dark:bg-brand-cyan dark:text-obsidian-950'
-              : 'bg-white border border-surface-border text-slate-600 hover:bg-surface-muted dark:bg-obsidian-900 dark:border-white/10 dark:text-slate-300'
-          }`}
-        >
-          All Verticals
-        </button>
-        {Object.values(VERTICALS).map((v) => (
-          <button
-            key={v.key}
-            type="button"
-            onClick={() => setVertical(v.key)}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-              vertical === v.key
-                ? 'bg-brand-navy text-white shadow-sm dark:bg-brand-cyan dark:text-obsidian-950'
-                : 'bg-white border border-surface-border text-slate-600 hover:bg-surface-muted dark:bg-obsidian-900 dark:border-white/10 dark:text-slate-300'
-            }`}
-          >
-            {v.number} {v.label}
-          </button>
-        ))}
+        {[
+          { key: '', label: 'All Verticals' },
+          ...Object.values(VERTICALS).map((v) => ({ key: v.key, label: `${v.number} ${v.label}` })),
+        ].map((tab) => {
+          const active = vertical === tab.key;
+          return (
+            <button
+              key={tab.key || 'all'}
+              type="button"
+              onClick={() => setVertical(tab.key)}
+              className={`relative rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
+                active
+                  ? 'text-white dark:text-obsidian-950'
+                  : 'bg-white border border-surface-border text-slate-600 hover:bg-surface-muted dark:bg-obsidian-900 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="servicesVerticalFilter"
+                  transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                  className="absolute inset-0 rounded-lg bg-brand-navy shadow-sm dark:bg-brand-cyan"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="relative z-10">{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-8 space-y-8">
         {loading ? (
           [1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-64 w-full" />)
         ) : services.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-surface-border bg-white p-10 text-center dark:border-white/10 dark:bg-obsidian-900">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-xl border border-dashed border-surface-border bg-white p-10 text-center dark:border-white/10 dark:bg-obsidian-900"
+          >
             <Layers className="mx-auto h-8 w-8 text-slate-400" />
             <p className="mt-3 text-sm font-medium text-obsidian-900 dark:text-white">
               No active services matched this filter.
@@ -83,65 +91,79 @@ export function ServicesPage() {
             >
               Show all verticals
             </button>
-          </div>
+          </motion.div>
         ) : (
-          services.map((s) => {
-            const meta = VERTICALS[s.vertical] || VERTICALS.it;
-            const rich = SERVICE_CATALOG_META[s.vertical] || SERVICE_CATALOG_META.it;
-            const showImage = isRenderableMedia(s.image);
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={vertical || 'all'}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+              className="space-y-8"
+            >
+              {services.map((s, idx) => {
+                const meta = VERTICALS[s.vertical] || VERTICALS.it;
+                const rich = SERVICE_CATALOG_META[s.vertical] || SERVICE_CATALOG_META.it;
+                const showImage = isRenderableMedia(s.image);
 
-            return (
-              <div
-                key={s._id}
-                className={`rounded-xl border border-surface-border bg-white p-6 sm:p-8 border-l-4 ${meta.borderAccent} shadow-card transition-all hover:shadow-elevated dark:border-white/10 dark:bg-obsidian-900`}
-              >
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                  <div className="max-w-2xl">
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-azure dark:text-brand-sky">
-                        SERVICE LINE {meta.number} • {meta.label}
-                      </span>
-                    </div>
-                    <Link to={`/services/${s.slug}`} className="mt-2 flex items-start gap-3.5 group">
-                      {showImage && (
-                        <img
-                          src={s.image.url}
-                          alt={s.name}
-                          className="h-14 w-14 shrink-0 rounded-xl object-cover border border-surface-border dark:border-white/10"
-                        />
-                      )}
-                      <div>
-                        <h2 className="font-display text-2xl font-bold text-obsidian-900 group-hover:text-brand-azure dark:text-white dark:group-hover:text-brand-sky transition">
-                          {s.name}
-                        </h2>
-                        <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {s.description || rich.subtitle}
-                        </p>
-                        {s.shortDescription && (
-                          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                            {s.shortDescription}
-                          </p>
-                        )}
+                return (
+                  <motion.div
+                    key={s._id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.26, delay: Math.min(idx * 0.05, 0.25), ease: EASE_OUT_EXPO }}
+                    className={`rounded-xl border border-surface-border bg-white p-6 sm:p-8 border-l-4 ${meta.borderAccent} shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated dark:border-white/10 dark:bg-obsidian-900`}
+                  >
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                      <div className="max-w-2xl">
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-azure dark:text-brand-sky">
+                            SERVICE LINE {meta.number} • {meta.label}
+                          </span>
+                        </div>
+                        <Link to={`/services/${s.slug}`} className="mt-2 flex items-start gap-3.5 group">
+                          {showImage && (
+                            <img
+                              src={s.image.url}
+                              alt={s.name}
+                              className="h-14 w-14 shrink-0 rounded-xl object-cover border border-surface-border transition-transform duration-300 group-hover:scale-105 dark:border-white/10"
+                            />
+                          )}
+                          <div>
+                            <h2 className="font-display text-2xl font-bold text-obsidian-900 group-hover:text-brand-azure dark:text-white dark:group-hover:text-brand-sky transition">
+                              {s.name}
+                            </h2>
+                            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                              {s.description || rich.subtitle}
+                            </p>
+                            {s.shortDescription && (
+                              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                                {s.shortDescription}
+                              </p>
+                            )}
+                          </div>
+                        </Link>
                       </div>
-                    </Link>
-                  </div>
 
-                  <div className="flex flex-wrap lg:flex-col gap-2.5 shrink-0 lg:items-end">
-                    <Link to={`/services/${s.slug}`} className="w-full sm:w-auto">
-                      <Button variant="secondary" size="sm" className="w-full">
-                        Full Scope &amp; Terms <ArrowRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </Link>
-                    <Link to={`/contact?service=${s._id}`} className="w-full sm:w-auto">
-                      <Button variant="primary" size="sm" className="w-full">
-                        Start Conversation
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            );
-          })
+                      <div className="flex flex-wrap lg:flex-col gap-2.5 shrink-0 lg:items-end">
+                        <Link to={`/services/${s.slug}`} className="w-full sm:w-auto">
+                          <Button variant="secondary" size="sm" className="group w-full">
+                            Full Scope &amp; Terms <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                          </Button>
+                        </Link>
+                        <Link to={`/contact?service=${s._id}`} className="w-full sm:w-auto">
+                          <Button variant="primary" size="sm" className="w-full">
+                            Start Conversation
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+          </AnimatePresence>
         )}
       </div>
 

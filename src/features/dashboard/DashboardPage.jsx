@@ -575,43 +575,44 @@ export function DashboardPage() {
               View full service catalogue →
             </Link>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {services.map((svc) => {
               const meta = VERTICALS[svc.vertical] || VERTICALS.it;
               return (
-                <div
-                  key={svc._id}
-                  className={`flex flex-col justify-between rounded-xl border border-surface-border bg-surface-canvas/60 p-4 border-l-4 ${meta.borderAccent} transition hover:border-brand-cyan/40 hover:bg-white dark:border-white/10 dark:bg-obsidian-950/60 dark:hover:bg-obsidian-900/70`}
-                >
-                  <Link to={`/app/explore-services/${svc.slug}`} className="group block">
-                    <span className="font-mono text-[10px] font-semibold uppercase text-slate-400">
-                      {meta.number} • {meta.label}
-                    </span>
-                    <h3 className="mt-1.5 font-display text-sm font-bold text-obsidian-900 group-hover:text-brand-azure dark:text-white dark:group-hover:text-brand-sky transition">
-                      {svc.name}
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
-                      {svc.shortDescription}
-                    </p>
-                  </Link>
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-surface-border pt-3 dark:border-white/10">
-                    <Link
-                      to={`/app/explore-services/${svc.slug}`}
-                      className="text-xs font-medium text-slate-600 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white"
-                    >
-                      Scope
+                <StaggerItem key={svc._id} className="h-full">
+                  <div
+                    className={`flex h-full flex-col justify-between rounded-xl border border-surface-border bg-surface-canvas/60 p-4 border-l-4 ${meta.borderAccent} transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-cyan/40 hover:bg-white hover:shadow-card dark:border-white/10 dark:bg-obsidian-950/60 dark:hover:bg-obsidian-900/70`}
+                  >
+                    <Link to={`/app/explore-services/${svc.slug}`} className="group block">
+                      <span className="font-mono text-[10px] font-semibold uppercase text-slate-400">
+                        {meta.number} • {meta.label}
+                      </span>
+                      <h3 className="mt-1.5 font-display text-sm font-bold text-obsidian-900 group-hover:text-brand-azure dark:text-white dark:group-hover:text-brand-sky transition">
+                        {svc.name}
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                        {svc.shortDescription}
+                      </p>
                     </Link>
-                    <Link
-                      to={`/app/conversation?service=${svc._id}`}
-                      className="inline-flex items-center gap-1 rounded-lg bg-brand-navy px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-obsidian-800 dark:bg-brand-cyan dark:text-obsidian-950"
-                    >
-                      Select <ArrowUpRight className="h-3 w-3" />
-                    </Link>
+                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-surface-border pt-3 dark:border-white/10">
+                      <Link
+                        to={`/app/explore-services/${svc.slug}`}
+                        className="text-xs font-medium text-slate-600 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white"
+                      >
+                        Scope
+                      </Link>
+                      <Link
+                        to={`/app/conversation?service=${svc._id}`}
+                        className="group inline-flex items-center gap-1 rounded-lg bg-brand-navy px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-obsidian-800 dark:bg-brand-cyan dark:text-obsidian-950 transition"
+                      >
+                        Select <ArrowUpRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      </Link>
+                    </div>
                   </div>
-                </div>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerContainer>
         </Card>
       )}
     </div>
