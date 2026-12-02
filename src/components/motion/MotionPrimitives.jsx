@@ -95,10 +95,10 @@ export function RadialProgressRing({ percent = 75, size = 64, strokeWidth = 5, l
 export function FadeInUp({ children, delay = 0, className = '' }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 14 }}
+      initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-30px' }}
-      transition={{ duration: 0.4, delay, ease: EASE_OUT_EXPO }}
+      viewport={{ once: true, amount: 0.1, margin: '0px 0px -45px 0px' }}
+      transition={{ duration: 0.5, delay, ease: EASE_OUT_EXPO }}
       className={className}
     >
       {children}
@@ -106,12 +106,12 @@ export function FadeInUp({ children, delay = 0, className = '' }) {
   );
 }
 
-export function StaggerContainer({ children, className = '', stagger = 0.05 }) {
+export function StaggerContainer({ children, className = '', stagger = 0.06 }) {
   return (
     <motion.div
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, margin: '-30px' }}
+      viewport={{ once: true, amount: 0.1, margin: '0px 0px -45px 0px' }}
       variants={{
         hidden: {},
         visible: {
@@ -131,11 +131,11 @@ export function StaggerItem({ children, className = '' }) {
   return (
     <motion.div
       variants={{
-        hidden: { opacity: 0, y: 12 },
+        hidden: { opacity: 0, y: 18 },
         visible: {
           opacity: 1,
           y: 0,
-          transition: { duration: 0.35, ease: EASE_OUT_EXPO },
+          transition: { duration: 0.45, ease: EASE_OUT_EXPO },
         },
       }}
       className={className}
