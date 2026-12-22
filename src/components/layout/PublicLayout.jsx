@@ -7,7 +7,6 @@ import { Avatar, Button } from '../ui/Primitives';
 import { OfflineBanner } from './OfflineBanner';
 import { FullscreenMenu, HamburgerButton } from './FullscreenMenu';
 import { SiteFooter } from './SiteFooter';
-import { SocialLinksGroup } from '../public/SocialLinksGroup';
 import { useAuth } from '../../hooks/useAuth';
 import { ThemeToggle, useTheme } from '../../hooks/useTheme';
 import { CommandPalette } from './CommandPalette';
@@ -131,13 +130,6 @@ export function PublicLayout() {
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <SocialLinksGroup
-              channels={socialChannels}
-              fallbackLinks={company?.socialLinks}
-              variant="compact"
-              tone={isDark ? 'dark' : 'light'}
-              className="hidden 2xl:flex mr-1"
-            />
             <div className="hidden lg:flex items-center gap-2">
               <div className="hidden xl:block">
                 <CommandPalette />
