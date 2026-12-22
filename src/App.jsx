@@ -46,6 +46,7 @@ const InvoicesPage = lazyNamed(() => import('./features/billing/BillingAndTicket
 const TicketsPage = lazyNamed(() => import('./features/billing/BillingAndTicketsPages'), 'TicketsPage');
 const AdminAuditLogsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminAuditLogsPage');
 const AdminCareerPage = lazyNamed(() => import('./features/admin/AdminCareerPage'), 'AdminCareerPage');
+const AdminSocialMediaPage = lazyNamed(() => import('./features/admin/AdminSocialMediaPage'), 'AdminSocialMediaPage');
 const AdminSettingsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminSettingsPage');
 const AdminUsersPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminUsersPage');
 const NotificationsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'NotificationsPage');
@@ -259,6 +260,14 @@ export default function App() {
                         element={
                           <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
                             <AdminCareerPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="admin/social-media"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                            <AdminSocialMediaPage />
                           </ProtectedRoute>
                         }
                       />

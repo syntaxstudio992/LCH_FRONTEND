@@ -4,14 +4,17 @@ import {
   Building2,
   UserPlus,
   ArrowRightLeft,
+  Download,
   Eye,
   Archive,
+  Filter,
   Plus,
   Upload,
   Trash2,
   Search,
   Send,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { adminApi, clientsApi, inquiriesApi, publicApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
@@ -61,8 +64,23 @@ export function InquiriesPage() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [segmentFilter, setSegmentFilter] = useState('');
-  const [includeArchived, setIncludeArchived] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState('');
+  const [budgetFilter, setBudgetFilter] = useState('');
+  const [assignedFilter, setAssignedFilter] = useState('');
+  const [convertedFilter, setConvertedFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [includeArchived, setIncludeArchived] = useState('false');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [addingNote, setAddingNote] = useState(false);
+  const [deletingNoteId, setDeletingNoteId] = useState(null);
+  const [archiveTarget, setArchiveTarget] = useState(null);
+  const [archiving, setArchiving] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState(null);
   const [convertTarget, setConvertTarget] = useState(null);
@@ -90,15 +108,32 @@ export function InquiriesPage() {
   });
   const isAdmin = user?.role === ROLES.ADMIN;
 
-  const load = (nextPage = page) => {
-    setLoading(true);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const buildFilterParams = (nextPage = page) => {
     const params = { page: nextPage, limit: 20 };
     if (statusFilter) params.status = statusFilter;
     if (segmentFilter) params.segment = segmentFilter;
-    if (includeArchived) params.includeArchived = 'true';
-    if (search.trim()) params.search = search.trim();
+    if (sourceFilter) params.source = sourceFilter;
+    if (budgetFilter) params.budgetRange = budgetFilter;
+    if (assignedFilter) params.assignedTo = assignedFilter;
+    if (convertedFilter) params.converted = convertedFilter;
+    if (fromDate) params.fromDate = fromDate;
+    if (toDate) params.toDate = toDate;
+    if (includeArchived === 'true' || includeArchived === 'only') params.includeArchived = includeArchived;
+    if (debouncedSearch) params.search = debouncedSearch;
+    return params;
+  };
+
+  const load = (nextPage = page) => {
+    setLoading(true);
     inquiriesApi
-      .list(params)
+      .list(buildFilterParams(nextPage))
       .then((res) => {
         const list = res.data?.inquiries ?? res.data;
         setItems(Array.isArray(list) ? list : []);
@@ -110,7 +145,19 @@ export function InquiriesPage() {
 
   useEffect(() => {
     load(page);
-  }, [page, statusFilter, segmentFilter, includeArchived]);
+  }, [
+    page,
+    statusFilter,
+    segmentFilter,
+    sourceFilter,
+    budgetFilter,
+    assignedFilter,
+    convertedFilter,
+    fromDate,
+    toDate,
+    includeArchived,
+    debouncedSearch,
+  ]);
 
   useEffect(() => {
     publicApi
@@ -132,7 +179,19 @@ export function InquiriesPage() {
     const onRefresh = () => load(page);
     window.addEventListener('lch:admin-refresh', onRefresh);
     return () => window.removeEventListener('lch:admin-refresh', onRefresh);
-  }, [page, statusFilter, segmentFilter, includeArchived, search]);
+  }, [
+    page,
+    statusFilter,
+    segmentFilter,
+    sourceFilter,
+    budgetFilter,
+    assignedFilter,
+    convertedFilter,
+    fromDate,
+    toDate,
+    includeArchived,
+    debouncedSearch,
+  ]);
 
   const syncEditFields = (inq) => {
     if (!inq) return;
@@ -166,6 +225,7 @@ export function InquiriesPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (creating) return;
     const cleanName = sanitizeText(createForm.name.trim(), 120);
     if (cleanName.length < 2) {
       toast.error('Invalid name', 'Contact name must be at least 2 characters.');
@@ -184,6 +244,7 @@ export function InquiriesPage() {
       toast.error('Brief too short', 'Please provide at least 5 characters for the brief.');
       return;
     }
+    setCreating(true);
     try {
       await inquiriesApi.create({
         name: cleanName,
@@ -217,11 +278,14 @@ export function InquiriesPage() {
       load(1);
     } catch (err) {
       toast.error('Lead creation failed', extractApiError(err));
+    } finally {
+      setCreating(false);
     }
   };
 
   const handleUpdateStatus = async (e) => {
     e.preventDefault();
+    if (updatingStatus) return;
     if (editStatus === 'lost' && !lostReason.trim()) {
       toast.error('Lost reason required', 'Provide a brief reason when marking an inquiry lost.');
       return;
@@ -235,6 +299,7 @@ export function InquiriesPage() {
       }
       followUpIso = new Date(ts).toISOString();
     }
+    setUpdatingStatus(true);
     try {
       const res = await inquiriesApi.update(detail._id, {
         status: editStatus,
@@ -249,12 +314,15 @@ export function InquiriesPage() {
       load(page);
     } catch (err) {
       toast.error('Update failed', extractApiError(err));
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
   const handleAddNote = async (e) => {
     e.preventDefault();
-    if (!noteText.trim()) return;
+    if (addingNote || !noteText.trim()) return;
+    setAddingNote(true);
     try {
       const res = await inquiriesApi.addNote(detail._id, noteText.trim());
       setDetail((prev) => ({ ...(prev || {}), ...(res.data?.inquiry || {}) }));
@@ -262,7 +330,52 @@ export function InquiriesPage() {
       toast.success('Internal note appended');
     } catch (err) {
       toast.error('Note failed', extractApiError(err));
+    } finally {
+      setAddingNote(false);
     }
+  };
+
+  const handleDeleteNote = async (noteId) => {
+    if (!detail?._id || !noteId || deletingNoteId === noteId) return;
+    setDeletingNoteId(noteId);
+    try {
+      const res = await inquiriesApi.deleteNote(detail._id, noteId);
+      setDetail((prev) => ({ ...(prev || {}), ...(res.data?.inquiry || {}) }));
+      toast.success('Internal note removed');
+    } catch (err) {
+      toast.error('Delete failed', extractApiError(err));
+    } finally {
+      setDeletingNoteId(null);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const { page: _p, limit: _l, ...exportFilters } = buildFilterParams(1);
+      await inquiriesApi.exportCsv(exportFilters);
+      toast.success('CSV exported', 'Filtered inquiries downloaded.');
+    } catch (err) {
+      toast.error('Export failed', extractApiError(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const clearFilters = () => {
+    setSearch('');
+    setDebouncedSearch('');
+    setStatusFilter('');
+    setSegmentFilter('');
+    setSourceFilter('');
+    setBudgetFilter('');
+    setAssignedFilter('');
+    setConvertedFilter('');
+    setFromDate('');
+    setToDate('');
+    setIncludeArchived('false');
+    setPage(1);
   };
 
   const openConvertModal = (inq) => {
@@ -321,14 +434,21 @@ export function InquiriesPage() {
     }
   };
 
-  const handleArchive = async (id) => {
+  const handleArchiveConfirm = async () => {
+    if (!archiveTarget?._id || archiving) return;
+    setArchiving(true);
     try {
-      await inquiriesApi.archive(id);
+      await inquiriesApi.archive(archiveTarget._id);
       toast.success('Inquiry archived');
-      setDetail(null);
+      if (detail?._id === archiveTarget._id) {
+        setDetail(null);
+      }
+      setArchiveTarget(null);
       load(page);
     } catch (err) {
       toast.error('Archive failed', extractApiError(err));
+    } finally {
+      setArchiving(false);
     }
   };
 
@@ -340,6 +460,9 @@ export function InquiriesPage() {
         description="Track inbound website & referral leads, internal notes, and convert qualified briefs into client accounts."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={handleExportCsv} loading={exporting}>
+              <Download className="h-4 w-4" /> Export CSV
+            </Button>
             {isAdmin && (
               <Button variant="secondary" size="sm" onClick={() => load(page)} disabled={loading}>
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
@@ -354,72 +477,180 @@ export function InquiriesPage() {
         }
       />
 
-      <div className="sticky top-16 z-20 mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-surface-border bg-white/95 p-3 shadow-card backdrop-blur-md dark:border-white/10 dark:bg-obsidian-900/95">
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            maxLength={100}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        {['', ...INQUIRY_STATUSES].map((st) => {
+          const active = statusFilter === st;
+          return (
+            <button
+              key={st || 'all'}
+              type="button"
+              onClick={() => {
+                setStatusFilter(st);
                 setPage(1);
-                load(1);
-              }
-            }}
-            placeholder="Search name, company, email, code..."
-            className="w-full rounded-lg border border-surface-border bg-white pl-9 pr-3 py-2 text-sm dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
-          />
-        </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
-        >
-          <option value="">All Statuses</option>
-          {INQUIRY_STATUSES.map((st) => (
-            <option key={st} value={st}>{st.replace('_', ' ')}</option>
-          ))}
-        </select>
-        <select
-          value={segmentFilter}
-          onChange={(e) => {
-            setSegmentFilter(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
-        >
-          <option value="">All Segments</option>
-          {SEGMENTS.map((s) => (
-            <option key={s.value} value={s.value}>{s.label}</option>
-          ))}
-        </select>
-        <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={includeArchived}
+              }}
+              className={`rounded-full border px-3 py-1 text-xs font-medium capitalize transition ${
+                active
+                  ? 'border-brand-cyan bg-brand-cyan/15 text-obsidian-950 font-semibold dark:border-brand-sky dark:bg-brand-sky/20 dark:text-white'
+                  : 'border-surface-border bg-white text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-obsidian-900 dark:text-slate-300'
+              }`}
+            >
+              {st ? st.replace('_', ' ') : 'All Statuses'}
+            </button>
+          );
+        })}
+      </div>
+
+      <search className="sticky top-16 z-20 mb-5 block space-y-3 rounded-xl border border-surface-border bg-white/95 p-3 shadow-card backdrop-blur-md dark:border-white/10 dark:bg-obsidian-900/95">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" aria-hidden="true" />
+            <input
+              type="search"
+              maxLength={100}
+              aria-label="Search inquiries by name, email, phone, company, or code"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  setDebouncedSearch(search.trim());
+                  setPage(1);
+                }
+              }}
+              placeholder="Search name, phone, company, email, code..."
+              className="w-full rounded-lg border border-surface-border bg-white pl-9 pr-3 py-2 text-sm dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+            />
+          </div>
+          <select
+            aria-label="Filter by segment"
+            value={segmentFilter}
             onChange={(e) => {
-              setIncludeArchived(e.target.checked);
+              setSegmentFilter(e.target.value);
               setPage(1);
             }}
-          />
-          Include archived
-        </label>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => {
-            setPage(1);
-            load(1);
-          }}
-        >
-          Apply
-        </Button>
-      </div>
+            className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+          >
+            <option value="">All Segments</option>
+            {SEGMENTS.map((s) => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by source"
+            value={sourceFilter}
+            onChange={(e) => {
+              setSourceFilter(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+          >
+            <option value="">All Sources</option>
+            {INQUIRY_SOURCES.map((src) => (
+              <option key={src.value} value={src.value}>{src.label}</option>
+            ))}
+          </select>
+          <Button
+            size="sm"
+            variant={showAdvancedFilters ? 'primary' : 'secondary'}
+            onClick={() => setShowAdvancedFilters((v) => !v)}
+          >
+            <Filter className="h-3.5 w-3.5" /> Filters
+          </Button>
+          {(search || statusFilter || segmentFilter || sourceFilter || budgetFilter || assignedFilter || convertedFilter || fromDate || toDate || includeArchived !== 'false') && (
+            <Button size="sm" variant="ghost" onClick={clearFilters}>
+              <X className="h-3.5 w-3.5" /> Clear
+            </Button>
+          )}
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="grid gap-2.5 border-t border-surface-border pt-3 sm:grid-cols-2 lg:grid-cols-5 dark:border-white/10">
+            <select
+              aria-label="Filter by budget range"
+              value={budgetFilter}
+              onChange={(e) => {
+                setBudgetFilter(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+            >
+              <option value="">All Budgets</option>
+              {BUDGET_RANGES.map((b) => (
+                <option key={b.value} value={b.value}>{b.label}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by assignee"
+              value={assignedFilter}
+              onChange={(e) => {
+                setAssignedFilter(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+            >
+              <option value="">All Assignees</option>
+              <option value="unassigned">Unassigned Only</option>
+              {staffList.map((stf) => (
+                <option key={stf._id} value={stf._id}>{stf.name}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by conversion status"
+              value={convertedFilter}
+              onChange={(e) => {
+                setConvertedFilter(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+            >
+              <option value="">All Lead Types</option>
+              <option value="false">Pending Conversion</option>
+              <option value="true">Converted to Client</option>
+            </select>
+
+            <select
+              aria-label="Archive visibility"
+              value={includeArchived}
+              onChange={(e) => {
+                setIncludeArchived(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-surface-border bg-white px-3 py-2 text-xs font-medium dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+            >
+              <option value="false">Active Inquiries Only</option>
+              <option value="true">Include Archived</option>
+              <option value="only">Archived Only</option>
+            </select>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <input
+                type="date"
+                aria-label="Received from date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-lg border border-surface-border bg-white px-2 py-1.5 text-xs dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+              />
+              <input
+                type="date"
+                aria-label="Received to date"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-lg border border-surface-border bg-white px-2 py-1.5 text-xs dark:bg-obsidian-900 dark:border-white/15 dark:text-white"
+              />
+            </div>
+          </div>
+        )}
+      </search>
 
       {loading ? (
         <Card><TableSkeleton /></Card>
@@ -432,19 +663,19 @@ export function InquiriesPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-surface-border bg-surface-canvas text-xs font-semibold uppercase text-slate-500 dark:border-white/10 dark:bg-obsidian-950">
                 <tr>
-                  <th className="px-5 py-3.5">Lead &amp; Contact</th>
-                  <th className="px-5 py-3.5">Segment &amp; Source</th>
-                  <th className="px-5 py-3.5">Budget &amp; Timeline</th>
-                  <th className="px-5 py-3.5">Services</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5">Received</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-3.5 py-3">Lead &amp; Contact</th>
+                  <th className="px-3 py-3">Segment &amp; Source</th>
+                  <th className="px-3 py-3">Budget &amp; Timeline</th>
+                  <th className="px-3 py-3">Services</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">Received</th>
+                  <th className="px-3.5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border dark:divide-white/10">
                 {items.map((inq) => (
                   <tr key={inq._id} className="hover:bg-surface-canvas/60 dark:hover:bg-white/5">
-                    <td className="px-5 py-4">
+                    <td className="px-3.5 py-3">
                       <div className="flex flex-wrap items-center gap-2">
                         {inq.code && <CodeBadge code={inq.code} />}
                         <p className="font-semibold text-obsidian-900 dark:text-white">{inq.companyName || inq.name}</p>
@@ -461,16 +692,16 @@ export function InquiriesPage() {
                         <p className="text-[11px] text-slate-400 mt-0.5">{inq.location}</p>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-300">
+                    <td className="px-3 py-3 text-xs text-slate-600 dark:text-slate-300">
                       <p className="font-medium">{getSegmentLabel(inq.segment)}</p>
                       <p className="font-mono text-[10px] uppercase text-slate-400 mt-0.5">{inq.source || 'website'}</p>
                     </td>
-                    <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-300">
+                    <td className="px-3 py-3 text-xs text-slate-600 dark:text-slate-300">
                       <p className="font-medium">{getBudgetLabel(inq.budgetRange)}</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">{inq.expectedTimeline || 'Timeline flexible'}</p>
                     </td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-wrap gap-1">
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap gap-1 max-w-[180px]">
                         {(inq.services || []).map((s, idx) => (
                           <span key={idx} className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-obsidian-800 dark:text-slate-300">
                             {s.name || s}
@@ -478,15 +709,15 @@ export function InquiriesPage() {
                         ))}
                       </div>
                     </td>
-                    <td className="px-5 py-4"><StatusBadge status={inq.status} /></td>
-                    <td className="px-5 py-4 text-xs text-slate-500 tabular-nums whitespace-nowrap">{formatDate(inq.createdAt)}</td>
-                    <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
+                    <td className="px-3 py-3"><StatusBadge status={inq.status} /></td>
+                    <td className="px-3 py-3 text-xs text-slate-500 tabular-nums whitespace-nowrap">{formatDate(inq.createdAt)}</td>
+                    <td className="px-3.5 py-3 text-right space-x-1.5 whitespace-nowrap">
                       <Button size="sm" variant="secondary" onClick={() => openDetail(inq._id)}>
                         <Eye className="h-3.5 w-3.5" /> Inspect
                       </Button>
-                      {isAdmin && !inq.clientId && (
+                      {isAdmin && !inq.clientId && !inq.isArchived && (
                         <Button size="sm" variant="primary" onClick={() => openConvertModal(inq)}>
-                          <ArrowRightLeft className="h-3.5 w-3.5" /> Convert to Client
+                          <ArrowRightLeft className="h-3.5 w-3.5" /> Convert
                         </Button>
                       )}
                       {inq.clientId && (
@@ -572,7 +803,7 @@ export function InquiriesPage() {
             </div>
           </div>
           <Textarea label="Requirement Brief *" required minLength={5} maxLength={2000} value={createForm.message} onChange={(e) => setCreateForm({ ...createForm, message: e.target.value })} />
-          <Button type="submit" variant="primary" className="w-full">Save Lead</Button>
+          <Button type="submit" variant="primary" className="w-full" loading={creating}>Save Lead</Button>
         </form>
       </Modal>
 
@@ -602,7 +833,7 @@ export function InquiriesPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={detail.status} />
-                {isAdmin && !detail.clientId && (
+                {isAdmin && !detail.clientId && !detail.isArchived && (
                   <Button type="button" size="sm" variant="primary" onClick={() => openConvertModal(detail)}>
                     <ArrowRightLeft className="h-3.5 w-3.5" /> Convert to Client
                   </Button>
@@ -739,14 +970,14 @@ export function InquiriesPage() {
                   <Input label="Lost Reason *" required value={lostReason} onChange={(e) => setLostReason(e.target.value)} />
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button type="submit" size="sm" variant="primary">Save Inquiry Updates</Button>
-                  {!detail.clientId && (
+                  <Button type="submit" size="sm" variant="primary" loading={updatingStatus}>Save Inquiry Updates</Button>
+                  {!detail.clientId && !detail.isArchived && (
                     <Button type="button" size="sm" variant="secondary" onClick={() => openConvertModal(detail)}>
                       <ArrowRightLeft className="h-3.5 w-3.5" /> Convert to Client
                     </Button>
                   )}
                   {!detail.isArchived && (
-                    <Button type="button" size="sm" variant="danger" onClick={() => handleArchive(detail._id)}>
+                    <Button type="button" size="sm" variant="danger" onClick={() => setArchiveTarget(detail)}>
                       <Archive className="h-3.5 w-3.5" /> Archive
                     </Button>
                   )}
@@ -756,13 +987,27 @@ export function InquiriesPage() {
 
             <div className="border-t border-surface-border pt-3 dark:border-white/10 space-y-2">
               <p className="text-xs font-semibold uppercase text-slate-500">Internal Notes ({detail.notes?.length || 0})</p>
-              <div className="max-h-36 overflow-y-auto space-y-2">
+              <div className="max-h-40 overflow-y-auto space-y-2">
                 {(detail.notes || []).map((n, idx) => (
-                  <div key={n._id || idx} className="rounded-lg border border-surface-border p-2.5 text-xs dark:border-white/10">
-                    <p className="text-obsidian-800 dark:text-slate-200">{n.text}</p>
-                    <p className="mt-1 text-[10px] text-slate-400">
-                      {n.by?.name ? `${n.by.name} • ` : ''}{formatDateTime(n.at)}
-                    </p>
+                  <div key={n._id || idx} className="flex items-start justify-between gap-2 rounded-lg border border-surface-border p-2.5 text-xs dark:border-white/10">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-obsidian-800 dark:text-slate-200 whitespace-pre-wrap">{n.text}</p>
+                      <p className="mt-1 text-[10px] text-slate-400">
+                        {n.by?.name ? `${n.by.name} • ` : ''}{formatDateTime(n.at)}
+                      </p>
+                    </div>
+                    {isAdmin && n._id && (
+                      <button
+                        type="button"
+                        disabled={deletingNoteId === n._id}
+                        onClick={() => handleDeleteNote(n._id)}
+                        aria-label="Delete note"
+                        title="Delete note"
+                        className="shrink-0 rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -775,7 +1020,7 @@ export function InquiriesPage() {
                     aria-label="Internal note"
                     className="flex-1 rounded-lg border border-surface-border px-3 py-1.5 text-xs dark:bg-obsidian-950 dark:border-white/15 dark:text-white"
                   />
-                  <Button type="submit" size="sm" variant="secondary">
+                  <Button type="submit" size="sm" variant="secondary" loading={addingNote}>
                     <Send className="h-3.5 w-3.5" />
                   </Button>
                 </form>
@@ -784,6 +1029,30 @@ export function InquiriesPage() {
           </div>
         )}
       </Drawer>
+
+      <Modal
+        open={Boolean(archiveTarget)}
+        onClose={() => !archiving && setArchiveTarget(null)}
+        title="Archive Inquiry"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Archive inquiry{' '}
+            <span className="font-mono font-semibold text-obsidian-900 dark:text-white">
+              {archiveTarget?.code || archiveTarget?.name}
+            </span>
+            ? You can still view it later using the Archived filter.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" disabled={archiving} onClick={() => setArchiveTarget(null)}>
+              Cancel
+            </Button>
+            <Button variant="danger" loading={archiving} onClick={handleArchiveConfirm}>
+              Archive Inquiry
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={Boolean(convertTarget)}

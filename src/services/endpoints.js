@@ -9,13 +9,14 @@ export const healthApi = {
 };
 
 export const publicApi = {
-  getOverview: () => api.get('/public/overview').then((r) => r.data),
-  getContent: () => api.get('/public/content').then((r) => r.data),
+  getOverview: (params) => api.get('/public/overview', { params }).then((r) => r.data),
+  getContent: (params) => api.get('/public/content', { params }).then((r) => r.data),
+  getSocialLinks: (params) => api.get('/public/social-links', { params }).then((r) => r.data),
   getIndustries: () => api.get('/public/industries').then((r) => r.data),
   getServices: (vertical) =>
     api.get('/public/services', { params: vertical ? { vertical } : {} }).then((r) => r.data),
   getServiceBySlug: (slug) => api.get(`/public/services/${encodeURIComponent(slug)}`).then((r) => r.data),
-  submitInquiry: (payload) => api.post('/public/inquiries', payload).then((r) => r.data),
+  submitInquiry: (payload, config = {}) => api.post('/public/inquiries', payload, config).then((r) => r.data),
   getSitemap: () => api.get('/public/sitemap.xml', { responseType: 'text' }).then((r) => r.data),
   getRobots: () => api.get('/public/robots.txt', { responseType: 'text' }).then((r) => r.data),
   sitemapUrl: `${env.apiBaseUrl}/public/sitemap.xml`,
@@ -102,6 +103,14 @@ export const adminApi = {
     return api.post('/admin/content/media', fd, multipartHeaders).then((r) => r.data);
   },
   broadcastNotification: (payload) => api.post('/admin/notifications', payload).then((r) => r.data),
+  listSocialLinks: () => api.get('/admin/social-links').then((r) => r.data),
+  createSocialLink: (payload) => api.post('/admin/social-links', payload).then((r) => r.data),
+  updateSocialLink: (id, payload) => api.patch(`/admin/social-links/${id}`, payload).then((r) => r.data),
+  deleteSocialLink: (id) => api.delete(`/admin/social-links/${id}`).then((r) => r.data),
+  reorderSocialLinks: (orderedIds) =>
+    api.patch('/admin/social-links/reorder', { orderedIds }).then((r) => r.data),
+  seedDefaultSocialLinks: (mode = 'merge') =>
+    api.post('/admin/social-links/seed-defaults', { mode }).then((r) => r.data),
   auditLogs: (params) => api.get('/admin/audit-logs', { params }).then((r) => r.data),
 };
 
@@ -126,6 +135,8 @@ export const inquiriesApi = {
   create: (payload) => api.post('/inquiries', payload).then((r) => r.data),
   update: (id, payload) => api.patch(`/inquiries/${id}`, payload).then((r) => r.data),
   addNote: (id, text) => api.post(`/inquiries/${id}/notes`, { text }).then((r) => r.data),
+  deleteNote: (id, noteId) => api.delete(`/inquiries/${id}/notes/${noteId}`).then((r) => r.data),
+  exportCsv: (params) => secureDownload('/inquiries/export', 'lch-inquiries.csv', { params }),
   convert: (id, payload) => api.post(`/inquiries/${id}/convert`, payload).then((r) => r.data),
   archive: (id) => api.delete(`/inquiries/${id}`).then((r) => r.data),
 };
@@ -271,7 +282,8 @@ export const invoicesApi = {
 export const reportsApi = {
   mySummary: () => api.get('/reports/my-summary').then((r) => r.data),
   summary: () => api.get('/reports/summary').then((r) => r.data),
-  downloadInquiriesCsv: () => secureDownload('/reports/inquiries.csv', 'lch-inquiries.csv'),
+  downloadInquiriesCsv: (params) =>
+    secureDownload('/reports/inquiries.csv', 'lch-inquiries.csv', { params }),
 };
 
 export const notificationsApi = {

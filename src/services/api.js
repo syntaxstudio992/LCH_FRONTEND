@@ -179,23 +179,35 @@ api.interceptors.response.use(
   }
 );
 
-export async function secureDownload(path, fallbackFilename = 'download') {
-  const response = await api.get(path, { responseType: 'blob' });
-  const contentType = String(response.headers?.['content-type'] || '').toLowerCase();
-  if (contentType.includes('text/html') || contentType.includes('application/javascript')) {
-    throw new Error('Blocked unsafe download content type.');
-  }
+export async function secureDownload(path, fallbackFilename = 'download', config = {}) {
+  try {
+    const response = await api.get(path, { ...config, responseType: 'blob' });
+    const contentType = String(response.headers?.['content-type'] || '').toLowerCase();
+    if (contentType.includes('text/html') || contentType.includes('application/javascript')) {
+      throw new Error('Blocked unsafe download content type.');
+    }
 
-  const blob = new Blob([response.data], { type: contentType || 'application/octet-stream' });
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = objectUrl;
-  link.download = fallbackFilename;
-  link.rel = 'noopener noreferrer';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    const blob = new Blob([response.data], { type: contentType || 'application/octet-stream' });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = fallbackFilename;
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  } catch (err) {
+    if (err?.response?.data instanceof Blob) {
+      try {
+        const text = await err.response.data.text();
+        err.response.data = JSON.parse(text);
+      } catch {
+        // Ignore non-JSON blob error body
+      }
+    }
+    throw err;
+  }
 }
 
 export function extractApiError(err, fallback = 'Request could not be completed. Please try again.') {

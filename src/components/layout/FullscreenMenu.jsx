@@ -3,16 +3,14 @@ import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
-  ArrowUpRight,
   ChevronDown,
-  Instagram,
   LayoutDashboard,
-  Linkedin,
   LogOut,
   Mail,
   Phone,
   X,
 } from 'lucide-react';
+import { SocialLinksGroup } from '../public/SocialLinksGroup';
 import { LchLogo } from '../brand/LchLogo';
 import { Avatar, Button } from '../ui/Primitives';
 import { INTERNAL_ROLES, ROLES, STAFF_ROLES, VERTICALS } from '../../utils/constants';
@@ -97,6 +95,8 @@ export function FullscreenMenu({
   open,
   onClose,
   services = [],
+  company = null,
+  socialChannels = [],
   user = null,
   onSignOut,
   hasPortfolio = false,
@@ -234,6 +234,7 @@ export function FullscreenMenu({
         { label: 'Reports & Export', to: '/app/reports', show: isInternal },
         { label: 'User Lifecycle', to: '/app/admin/users', show: isAdmin },
         { label: 'Career Management', to: '/app/admin/career', show: isAdmin },
+        { label: 'Social Media', to: '/app/admin/social-media', show: isAdmin },
         { label: 'Site Settings & CMS', to: '/app/admin/settings', show: isAdmin },
         { label: 'Audit Logs', to: '/app/admin/audit-logs', show: isAdmin },
         { label: 'Notifications', to: '/app/notifications', show: true },
@@ -722,48 +723,30 @@ export function FullscreenMenu({
                   </p>
                   <div className="space-y-2.5 text-sm text-slate-700">
                     <a
-                      href={`tel:${OFFICIAL_CONTACT.phone}`}
+                      href={`tel:${company?.contact?.phone || OFFICIAL_CONTACT.phone}`}
                       className="flex items-center gap-2.5 font-medium hover:text-brand-azure transition-colors"
                     >
                       <Phone className="h-4 w-4 text-brand-cyan shrink-0" aria-hidden="true" />
-                      <span>{OFFICIAL_CONTACT.phone}</span>
+                      <span>{company?.contact?.phone || OFFICIAL_CONTACT.phone}</span>
                     </a>
                     <a
-                      href={`mailto:${OFFICIAL_CONTACT.email}`}
+                      href={`mailto:${company?.contact?.email || OFFICIAL_CONTACT.email}`}
                       className="flex items-center gap-2.5 font-medium hover:text-brand-azure transition-colors break-all"
                     >
                       <Mail className="h-4 w-4 text-brand-cyan shrink-0" aria-hidden="true" />
-                      <span>{OFFICIAL_CONTACT.email}</span>
+                      <span>{company?.contact?.email || OFFICIAL_CONTACT.email}</span>
                     </a>
                   </div>
                 </div>
               </div>
 
               <div className="border-t border-slate-200 pt-5 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <a
-                    href={OFFICIAL_CONTACT.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Lakshya Corporate Hub on LinkedIn"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-obsidian-900 transition hover:border-brand-cyan hover:text-brand-azure"
-                  >
-                    <Linkedin className="h-3.5 w-3.5 text-brand-cyan" aria-hidden="true" />
-                    LinkedIn
-                    <ArrowUpRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                  </a>
-                  <a
-                    href={OFFICIAL_CONTACT.instagram}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Lakshya Corporate Hub on Instagram"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-obsidian-900 transition hover:border-brand-cyan hover:text-brand-azure"
-                  >
-                    <Instagram className="h-3.5 w-3.5 text-brand-cyan" aria-hidden="true" />
-                    Instagram
-                    <ArrowUpRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                  </a>
-                </div>
+                <SocialLinksGroup
+                  channels={socialChannels}
+                  fallbackLinks={company?.socialLinks}
+                  variant="pill"
+                  tone="light"
+                />
                 <span className="font-mono text-[11px] text-slate-400">
                   Esc to close
                 </span>

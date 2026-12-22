@@ -630,6 +630,7 @@ export function ReportsPage() {
   const toast = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   const loadReports = () => {
     setLoading(true);
@@ -670,11 +671,16 @@ export function ReportsPage() {
             <Button
               variant="primary"
               size="sm"
-              onClick={() =>
+              loading={exportingCsv}
+              onClick={() => {
+                if (exportingCsv) return;
+                setExportingCsv(true);
                 reportsApi
                   .downloadInquiriesCsv()
+                  .then(() => toast.success('CSV exported', 'Inquiries pipeline downloaded.'))
                   .catch((err) => toast.error('Export failed', extractApiError(err)))
-              }
+                  .finally(() => setExportingCsv(false));
+              }}
             >
               <Download className="h-4 w-4" /> Export Inquiries CSV
             </Button>

@@ -2,8 +2,6 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUp,
-  Instagram,
-  Linkedin,
   Mail,
   Phone,
   ShieldCheck,
@@ -11,8 +9,9 @@ import {
 import { LchLogo } from '../brand/LchLogo';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
 import { FadeInUp } from '../motion/MotionPrimitives';
+import { SocialLinksGroup } from '../public/SocialLinksGroup';
 
-export function SiteFooter({ services = [], company = null, user = null }) {
+export function SiteFooter({ services = [], company = null, socialChannels = [], user = null }) {
   const location = useLocation();
   const inWorkspace = Boolean(user && location.pathname.startsWith('/app'));
   const contactPhone = company?.contact?.phone || OFFICIAL_CONTACT.phone;
@@ -38,26 +37,13 @@ export function SiteFooter({ services = [], company = null, user = null }) {
               Lakshya Corporate Hub (LCH) unites HR &amp; Recruitment, IT &amp; Software Development, Digital
               Marketing, and E-Commerce support under one coordinated corporate partner.
             </p>
-            <div className="flex items-center gap-3 pt-1">
-              <a
-                href={OFFICIAL_CONTACT.linkedin}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Lakshya Corporate Hub LinkedIn"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-sky hover:bg-white/5 hover:text-brand-sky focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
-              >
-                <Linkedin className="h-4 w-4" aria-hidden="true" />
-              </a>
-              <a
-                href={OFFICIAL_CONTACT.instagram}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Lakshya Corporate Hub Instagram"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-sky hover:bg-white/5 hover:text-brand-sky focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-sky"
-              >
-                <Instagram className="h-4 w-4" aria-hidden="true" />
-              </a>
-            </div>
+            <SocialLinksGroup
+              channels={socialChannels}
+              fallbackLinks={company?.socialLinks}
+              variant="compact"
+              tone="dark"
+              className="pt-1"
+            />
           </div>
 
           {/* Quick Links */}

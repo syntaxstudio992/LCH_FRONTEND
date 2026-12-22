@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell,
@@ -1307,6 +1307,7 @@ export function AdminSettingsPage() {
         socialLinks: cleanSocials,
       });
       hydrateCms(res.data?.websiteContent);
+      window.dispatchEvent(new CustomEvent('lch:social-updated'));
       toast.success('Website Hero, About & Social updated');
     } catch (err) {
       toast.error('Save failed', extractApiError(err));
@@ -1568,7 +1569,15 @@ export function AdminSettingsPage() {
                 </div>
                 <Input label="Announcement Eyebrow" value={content.announcementBanner} onChange={(e) => setContent({ ...content, announcementBanner: e.target.value })} />
                 <div className="border-t border-surface-border pt-4 dark:border-white/10 space-y-3">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Official Social Links</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">Official Social Links</p>
+                    <Link
+                      to="/app/admin/social-media"
+                      className="text-xs font-semibold text-brand-azure hover:underline dark:text-brand-sky"
+                    >
+                      Manage Order, Handles &amp; Enable/Disable →
+                    </Link>
+                  </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Input label="LinkedIn URL" value={socialLinks.linkedin} onChange={(e) => setSocialLinks({ ...socialLinks, linkedin: e.target.value })} />
                     <Input label="Instagram URL" value={socialLinks.instagram} onChange={(e) => setSocialLinks({ ...socialLinks, instagram: e.target.value })} />

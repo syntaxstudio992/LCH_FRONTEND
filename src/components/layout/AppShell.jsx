@@ -14,6 +14,7 @@ import {
   Receipt,
   BarChart3,
   Settings,
+  Share2,
   ShieldAlert,
   Bell,
   LogOut,
@@ -59,6 +60,7 @@ const ROUTE_TITLES = [
   { prefix: '/app/profile', label: 'Profile & Settings' },
   { prefix: '/app/admin/users', label: 'User Lifecycle' },
   { prefix: '/app/admin/career', label: 'Career Management' },
+  { prefix: '/app/admin/social-media', label: 'Social Media' },
   { prefix: '/app/admin/settings', label: 'Site Settings & CMS' },
   { prefix: '/app/admin/audit-logs', label: 'Audit Logs' },
   { prefix: '/app', label: 'Executive Dashboard' },
@@ -70,6 +72,7 @@ export function AppShell() {
   const [apiReady, setApiReady] = useState(true);
   const [services, setServices] = useState([]);
   const [company, setCompany] = useState(null);
+  const [socialChannels, setSocialChannels] = useState([]);
   const [hasPortfolio, setHasPortfolio] = useState(false);
   const { user, logout } = useAuth();
   const { theme } = useTheme();
@@ -84,6 +87,25 @@ export function AppShell() {
   }, [location.pathname, location.hash]);
 
   useEffect(() => {
+    const loadShellOverview = (event) => {
+      if (Array.isArray(event?.detail?.channels)) {
+        setSocialChannels(event.detail.channels);
+      }
+      publicApi
+        .getOverview(event ? { _v: Date.now() } : undefined)
+        .then((res) => {
+          const comp = res?.data?.company || null;
+          const wc = res?.data?.websiteContent || {};
+          setCompany(comp ? { ...comp, socialLinks: wc.socialLinks } : null);
+          setSocialChannels(wc.socialChannels || []);
+          const portfolioItems = (wc.portfolio || []).filter(
+            (p) => !(p.thumbnail && p.thumbnail.sizeBytes != null && Number(p.thumbnail.sizeBytes) < 256)
+          );
+          setHasPortfolio(portfolioItems.length > 0);
+        })
+        .catch(() => {});
+    };
+
     healthApi
       .checkV1()
       .then((res) => setApiReady(Boolean(res?.success)))
@@ -92,16 +114,9 @@ export function AppShell() {
       .getServices()
       .then((res) => setServices(sortServicesList(res?.data?.services || [])))
       .catch(() => {});
-    publicApi
-      .getOverview()
-      .then((res) => {
-        setCompany(res?.data?.company || null);
-        const portfolioItems = (res?.data?.websiteContent?.portfolio || []).filter(
-          (p) => !(p.thumbnail && p.thumbnail.sizeBytes != null && Number(p.thumbnail.sizeBytes) < 256)
-        );
-        setHasPortfolio(portfolioItems.length > 0);
-      })
-      .catch(() => {});
+    loadShellOverview();
+    window.addEventListener('lch:social-updated', loadShellOverview);
+    return () => window.removeEventListener('lch:social-updated', loadShellOverview);
   }, []);
 
   useEffect(() => {
@@ -177,6 +192,7 @@ export function AppShell() {
       items: [
         { to: '/app/admin/users', label: 'User Lifecycle', icon: Users, show: isAdmin },
         { to: '/app/admin/career', label: 'Career Management', icon: Briefcase, show: isAdmin },
+        { to: '/app/admin/social-media', label: 'Social Media', icon: Share2, show: isAdmin },
         { to: '/app/admin/settings', label: 'Site Settings & CMS', icon: Settings, show: isAdmin },
         { to: '/app/admin/audit-logs', label: 'Audit Logs', icon: ShieldAlert, show: isAdmin },
       ],
@@ -452,6 +468,8 @@ export function AppShell() {
             open={menuOpen}
             onClose={() => setMenuOpen(false)}
             services={services}
+            company={company}
+            socialChannels={socialChannels}
             user={user}
             onSignOut={handleLogout}
             hasPortfolio={hasPortfolio}
@@ -466,6 +484,7 @@ export function AppShell() {
           <SiteFooter
             services={services}
             company={company}
+            socialChannels={socialChannels}
             user={user}
           />
       </div>

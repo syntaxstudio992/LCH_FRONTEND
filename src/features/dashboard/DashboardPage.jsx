@@ -22,6 +22,7 @@ import {
   Settings,
   Building2,
   Briefcase,
+  Share2,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
@@ -47,6 +48,7 @@ export function DashboardPage() {
   const [projects, setProjects] = useState([]);
   const [services, setServices] = useState([]);
   const [myInquiries, setMyInquiries] = useState([]);
+  const [myInquiriesTotal, setMyInquiriesTotal] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const loadDashboard = useCallback(() => {
@@ -74,7 +76,9 @@ export function DashboardPage() {
           setServices(sortServicesList(Array.isArray(svcList) ? svcList : []));
         }
         if (inqRes) {
-          setMyInquiries(Array.isArray(inqRes?.data?.inquiries) ? inqRes.data.inquiries : []);
+          const inqList = Array.isArray(inqRes?.data?.inquiries) ? inqRes.data.inquiries : [];
+          setMyInquiries(inqList);
+          setMyInquiriesTotal(typeof inqRes?.meta?.total === 'number' ? inqRes.meta.total : inqList.length);
         }
       })
       .catch((err) => toast.error('Dashboard sync warning', extractApiError(err)))
@@ -272,6 +276,7 @@ export function DashboardPage() {
               {[
                 { label: 'User Lifecycle', desc: 'Roles & 360° profiles', to: '/app/admin/users', icon: Users },
                 { label: 'Career Management', desc: 'Openings & applications', to: '/app/admin/career', icon: Briefcase },
+                { label: 'Social Media', desc: 'Channels & links', to: '/app/admin/social-media', icon: Share2 },
                 { label: 'Site Settings & CMS', desc: 'Copy, SEO & branding', to: '/app/admin/settings', icon: Settings },
                 { label: 'Audit Logs', desc: 'Compliance trail', to: '/app/admin/audit-logs', icon: ShieldAlert },
                 { label: 'Inquiries CRM', desc: 'Leads & intake queue', to: '/app/inquiries', icon: Inbox },
@@ -515,7 +520,7 @@ export function DashboardPage() {
                   <div className="flex items-center justify-between py-2 border-b border-surface-border dark:border-white/10">
                     <span className="text-slate-500 dark:text-slate-400">My Inquiries</span>
                     <Link to="/app/conversation" className="font-semibold tabular-nums text-obsidian-900 dark:text-white hover:text-brand-cyan">
-                      {myInquiries.length}
+                      {myInquiriesTotal ?? myInquiries.length}
                     </Link>
                   </div>
                   <div className="flex items-center justify-between py-2 border-b border-surface-border dark:border-white/10">

@@ -1,7 +1,7 @@
 import { env } from '../config/env';
 
 const CONTROL_CHARS_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
-const HTML_TAG_REGEX = /<[^>]*>/g;
+const HTML_TAG_REGEX = /<\/?[a-zA-Z!/?][^>]*>/g;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_ALLOWED_CHARS_REGEX = /^\+?[0-9\s\-()]+$/;
 const INDIA_LOCAL_MOBILE_REGEX = /^[6-9]\d{9}$/;

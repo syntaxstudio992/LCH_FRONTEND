@@ -39,6 +39,7 @@ export function CommandPalette({ variant = 'default', className = '' }) {
   }, []);
 
   const isAdmin = user?.role === ROLES.ADMIN;
+  const isDeliveryOrAdmin = isAdmin || user?.role === ROLES.DELIVERY_LEAD;
   const canSeeInvoices = user && (isAdmin || user.role === ROLES.CLIENT || user.role === ROLES.USER);
 
   const actions = [
@@ -49,12 +50,18 @@ export function CommandPalette({ variant = 'default', className = '' }) {
     ...(user
       ? [
           { label: 'Open Executive Dashboard', group: 'Workspace', icon: LayoutDashboard, run: () => navigate('/app') },
-          ...(isAdmin
+          ...(isDeliveryOrAdmin
             ? [
                 { label: 'Inquiries CRM', group: 'Operations', icon: Compass, run: () => navigate('/app/inquiries') },
                 { label: 'Client Organisations', group: 'Operations', icon: Layers, run: () => navigate('/app/clients') },
+                { label: 'Reports & CSV Export', group: 'Operations', icon: Compass, run: () => navigate('/app/reports') },
+              ]
+            : []),
+          ...(isAdmin
+            ? [
                 { label: 'User Lifecycle & Invites', group: 'Admin', icon: UserCircle, run: () => navigate('/app/admin/users') },
                 { label: 'Career Management', group: 'Admin', icon: Layers, run: () => navigate('/app/admin/career') },
+                { label: 'Social Media Management', group: 'Admin', icon: ArrowRight, run: () => navigate('/app/admin/social-media') },
                 { label: 'Site Settings & CMS', group: 'Admin', icon: Info, run: () => navigate('/app/admin/settings') },
                 { label: 'Audit Logs', group: 'Admin', icon: Bell, run: () => navigate('/app/admin/audit-logs') },
               ]

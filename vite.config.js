@@ -15,8 +15,10 @@ function configureCookieProxy(proxy) {
   });
 }
 
+const DEV_PROXY_TARGET = process.env.VITE_DEV_API_PROXY || 'https://lch-backend.onrender.com';
+
 const apiProxyConfig = {
-  target: 'https://lch-backend.onrender.com',
+  target: DEV_PROXY_TARGET,
   changeOrigin: true,
   secure: true,
   cookieDomainRewrite: '',
@@ -24,7 +26,7 @@ const apiProxyConfig = {
 };
 
 const healthProxyConfig = {
-  target: 'https://lch-backend.onrender.com',
+  target: DEV_PROXY_TARGET,
   changeOrigin: true,
   secure: true,
 };

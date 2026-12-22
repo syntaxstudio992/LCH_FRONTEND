@@ -7,6 +7,7 @@ import { Avatar, Button } from '../ui/Primitives';
 import { OfflineBanner } from './OfflineBanner';
 import { FullscreenMenu, HamburgerButton } from './FullscreenMenu';
 import { SiteFooter } from './SiteFooter';
+import { SocialLinksGroup } from '../public/SocialLinksGroup';
 import { useAuth } from '../../hooks/useAuth';
 import { ThemeToggle, useTheme } from '../../hooks/useTheme';
 import { CommandPalette } from './CommandPalette';
@@ -28,6 +29,7 @@ export function PublicLayout() {
   const [scrolled, setScrolled] = useState(false);
   const [services, setServices] = useState([]);
   const [company, setCompany] = useState(null);
+  const [socialChannels, setSocialChannels] = useState([]);
   const [hasPortfolio, setHasPortfolio] = useState(false);
   const { user, logout } = useAuth();
   const { theme } = useTheme();
@@ -48,20 +50,32 @@ export function PublicLayout() {
   }, [location.pathname, location.hash]);
 
   useEffect(() => {
-    publicApi
-      .getServices()
-      .then((res) => setServices(sortServicesList(res?.data?.services || [])))
-      .catch(() => {});
-    publicApi
-      .getOverview()
-      .then((res) => {
-        setCompany(res?.data?.company || null);
-        const portfolioItems = (res?.data?.websiteContent?.portfolio || []).filter(
-          (p) => !(p.thumbnail && p.thumbnail.sizeBytes != null && Number(p.thumbnail.sizeBytes) < 256)
-        );
-        setHasPortfolio(portfolioItems.length > 0);
-      })
-      .catch(() => {});
+    const loadPublicData = (event) => {
+      if (Array.isArray(event?.detail?.channels)) {
+        setSocialChannels(event.detail.channels);
+      }
+      publicApi
+        .getServices()
+        .then((res) => setServices(sortServicesList(res?.data?.services || [])))
+        .catch(() => {});
+      publicApi
+        .getOverview(event ? { _v: Date.now() } : undefined)
+        .then((res) => {
+          const comp = res?.data?.company || null;
+          const wc = res?.data?.websiteContent || {};
+          setCompany(comp ? { ...comp, socialLinks: wc.socialLinks } : null);
+          setSocialChannels(wc.socialChannels || []);
+          const portfolioItems = (wc.portfolio || []).filter(
+            (p) => !(p.thumbnail && p.thumbnail.sizeBytes != null && Number(p.thumbnail.sizeBytes) < 256)
+          );
+          setHasPortfolio(portfolioItems.length > 0);
+        })
+        .catch(() => {});
+    };
+
+    loadPublicData();
+    window.addEventListener('lch:social-updated', loadPublicData);
+    return () => window.removeEventListener('lch:social-updated', loadPublicData);
   }, []);
 
   const handleSignOut = async () => {
@@ -117,6 +131,13 @@ export function PublicLayout() {
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <SocialLinksGroup
+              channels={socialChannels}
+              fallbackLinks={company?.socialLinks}
+              variant="compact"
+              tone={isDark ? 'dark' : 'light'}
+              className="hidden 2xl:flex mr-1"
+            />
             <div className="hidden lg:flex items-center gap-2">
               <div className="hidden xl:block">
                 <CommandPalette />
@@ -165,6 +186,8 @@ export function PublicLayout() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         services={services}
+        company={company}
+        socialChannels={socialChannels}
         user={user}
         onSignOut={handleSignOut}
         hasPortfolio={hasPortfolio}
@@ -176,7 +199,12 @@ export function PublicLayout() {
         </PageTransition>
       </main>
 
-      <SiteFooter services={services} company={company} user={user} />
+      <SiteFooter
+        services={services}
+        company={company}
+        socialChannels={socialChannels}
+        user={user}
+      />
     </div>
   );
 }
