@@ -318,6 +318,15 @@ export function WorkspaceServiceDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
+          {isRenderableMedia(service.image) && (
+            <div className="overflow-hidden rounded-xl border border-surface-border bg-surface-canvas dark:border-white/10 dark:bg-obsidian-950/60">
+              <img
+                src={service.image.url}
+                alt={service.name}
+                className="mx-auto block h-auto max-h-[520px] w-full object-contain"
+              />
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             {rich.areas.map((area) => (
               <Card key={area.title} className="p-4">

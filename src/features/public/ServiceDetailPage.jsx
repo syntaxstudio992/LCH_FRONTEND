@@ -73,11 +73,13 @@ export function ServiceDetailPage() {
               </p>
             )}
             {showImage && (
-              <img
-                src={service.image.url}
-                alt={service.name}
-                className="mt-5 h-56 w-full rounded-xl object-cover border border-surface-border dark:border-white/10"
-              />
+              <div className="mt-5 overflow-hidden rounded-xl border border-surface-border bg-surface-canvas dark:border-white/10 dark:bg-obsidian-950/60">
+                <img
+                  src={service.image.url}
+                  alt={service.name}
+                  className="mx-auto block h-auto max-h-[520px] w-full object-contain"
+                />
+              </div>
             )}
           </FadeInUp>
 
