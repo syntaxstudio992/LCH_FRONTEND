@@ -7,6 +7,7 @@ import { ThemeProvider } from './hooks/useTheme';
 import { PublicLayout } from './components/layout/PublicLayout';
 import { AppShell } from './components/layout/AppShell';
 import { LandingPage } from './features/public/LandingPage';
+import { SeoHead } from './components/seo/SeoHead';
 import { Skeleton } from './components/ui/Primitives';
 import { INTERNAL_ROLES, ROLES, STAFF_ROLES } from './utils/constants';
 
@@ -19,6 +20,9 @@ const CareerPage = lazyNamed(() => import('./features/public/CareerPage'), 'Care
 const ContactPage = lazyNamed(() => import('./features/public/ContactPage'), 'ContactPage');
 const PrivacyPolicyPage = lazyNamed(() => import('./features/public/LegalPages'), 'PrivacyPolicyPage');
 const TermsPage = lazyNamed(() => import('./features/public/LegalPages'), 'TermsPage');
+const NotFoundPage = lazyNamed(() => import('./features/public/NotFoundPage'), 'NotFoundPage');
+const LocalServicePage = lazyNamed(() => import('./features/public/LocalServicePage'), 'LocalServicePage');
+const InsightGuidePage = lazyNamed(() => import('./features/public/InsightGuidePage'), 'InsightGuidePage');
 
 const WorkspaceOverviewPage = lazyNamed(() => import('./features/portal/WorkspacePages'), 'WorkspaceOverviewPage');
 const WorkspaceServicesPage = lazyNamed(() => import('./features/portal/WorkspacePages'), 'WorkspaceServicesPage');
@@ -126,6 +130,15 @@ function ProtectedRoute({ children, allowedRoles = null }) {
   return children;
 }
 
+function NoIndexRoute({ children }) {
+  return (
+    <>
+      <SeoHead noindex />
+      {children}
+    </>
+  );
+}
+
 function RoleServicesRoute() {
   const { user } = useAuth();
   if (INTERNAL_ROLES.includes(user?.role)) {
@@ -148,7 +161,35 @@ export default function App() {
                     <Route element={<PublicLayout />}>
                       <Route path="/" element={<LandingPage />} />
                       <Route path="/services" element={<ServicesPage />} />
+                      <Route
+                        path="/services/website-development"
+                        element={<LocalServicePage slug="website-development" />}
+                      />
                       <Route path="/services/:slug" element={<ServiceDetailPage />} />
+                      <Route
+                        path="/hr-consultancy-meerut"
+                        element={<LocalServicePage slug="hr-consultancy-meerut" />}
+                      />
+                      <Route
+                        path="/recruitment-agency-meerut"
+                        element={<LocalServicePage slug="recruitment-agency-meerut" />}
+                      />
+                      <Route
+                        path="/website-development-meerut"
+                        element={<LocalServicePage slug="website-development-meerut" />}
+                      />
+                      <Route
+                        path="/it-company-meerut"
+                        element={<LocalServicePage slug="it-company-meerut" />}
+                      />
+                      <Route
+                        path="/insights/affordable-hr-recruitment-services-india"
+                        element={<InsightGuidePage slug="affordable-hr-recruitment-services-india" />}
+                      />
+                      <Route
+                        path="/insights/business-it-solutions-small-businesses-india"
+                        element={<InsightGuidePage slug="business-it-solutions-small-businesses-india" />}
+                      />
                       <Route path="/about" element={<AboutPage />} />
                       <Route path="/career" element={<CareerPage />} />
                       <Route path="/contact" element={<ContactPage />} />
@@ -156,20 +197,22 @@ export default function App() {
                       <Route path="/terms-and-conditions" element={<TermsPage />} />
                     </Route>
 
-                    <Route path="/login" element={<LoginPage />} />
-                    <Route path="/admin/login" element={<AdminLoginPage />} />
-                    <Route path="/signup" element={<SignupPage />} />
-                    <Route path="/verify-email" element={<VerifyEmailPage />} />
-                    <Route path="/accept-invite" element={<AcceptInvitePage />} />
-                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                    <Route path="/reset-password" element={<ResetPasswordPage />} />
+                    <Route path="/login" element={<NoIndexRoute><LoginPage /></NoIndexRoute>} />
+                    <Route path="/admin/login" element={<NoIndexRoute><AdminLoginPage /></NoIndexRoute>} />
+                    <Route path="/signup" element={<NoIndexRoute><SignupPage /></NoIndexRoute>} />
+                    <Route path="/verify-email" element={<NoIndexRoute><VerifyEmailPage /></NoIndexRoute>} />
+                    <Route path="/accept-invite" element={<NoIndexRoute><AcceptInvitePage /></NoIndexRoute>} />
+                    <Route path="/forgot-password" element={<NoIndexRoute><ForgotPasswordPage /></NoIndexRoute>} />
+                    <Route path="/reset-password" element={<NoIndexRoute><ResetPasswordPage /></NoIndexRoute>} />
 
                     <Route
                       path="/app"
                       element={
-                        <ProtectedRoute>
-                          <AppShell />
-                        </ProtectedRoute>
+                        <NoIndexRoute>
+                          <ProtectedRoute>
+                            <AppShell />
+                          </ProtectedRoute>
+                        </NoIndexRoute>
                       }
                     >
                       <Route index element={<DashboardPage />} />
@@ -273,7 +316,7 @@ export default function App() {
                       />
                     </Route>
 
-                    <Route path="*" element={<Navigate to="/" replace />} />
+                    <Route path="*" element={<NotFoundPage />} />
                   </Routes>
                 </Suspense>
               </BrowserRouter>

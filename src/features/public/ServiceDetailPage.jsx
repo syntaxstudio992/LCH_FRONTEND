@@ -6,6 +6,9 @@ import { isRenderableMedia } from '../../utils/security';
 import { Button, Card, Skeleton } from '../../components/ui/Primitives';
 import { ENGAGEMENT_CHECKPOINTS, VERTICALS } from '../../utils/constants';
 import { SERVICE_CATALOG_META } from '../../data/serviceCatalogMeta';
+import { ROUTE_SEO_CONFIG, SITE_NAME, SITE_URL } from '../../data/seoConfig';
+import { SeoHead } from '../../components/seo/SeoHead';
+import { FALLBACK_SERVICES } from './ServicesPage';
 import { FadeInUp, SpotlightCard, StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
 
 export function ServiceDetailPage() {
@@ -15,10 +18,16 @@ export function ServiceDetailPage() {
 
   useEffect(() => {
     setLoading(true);
+    const fallbackMatch = FALLBACK_SERVICES.find((s) => s.slug === slug) || null;
     publicApi
       .getServiceBySlug(slug)
-      .then((res) => setService(res.data?.service || res.data))
-      .catch(() => {})
+      .then((res) => {
+        const fetched = res.data?.service || res.data;
+        setService(fetched || fallbackMatch);
+      })
+      .catch(() => {
+        setService(fallbackMatch);
+      })
       .finally(() => setLoading(false));
   }, [slug]);
 
@@ -45,9 +54,44 @@ export function ServiceDetailPage() {
   const meta = VERTICALS[service.vertical] || VERTICALS.it;
   const rich = SERVICE_CATALOG_META[service.vertical] || SERVICE_CATALOG_META.it;
   const showImage = isRenderableMedia(service.image);
+  const routePath = `/services/${service.slug || slug}`;
+  const presetSeo = ROUTE_SEO_CONFIG[routePath];
+  const seoProps = presetSeo || {
+    title: `${service.name} | ${SITE_NAME}`,
+    description: service.shortDescription || service.description || rich.subtitle,
+    canonical: `${SITE_URL}${routePath}`,
+    ogType: 'website',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Service',
+        name: service.name,
+        description: service.description || service.shortDescription || rich.subtitle,
+        url: `${SITE_URL}${routePath}`,
+        serviceType: meta.label,
+        provider: {
+          '@type': 'Organization',
+          '@id': `${SITE_URL}/#organization`,
+          name: SITE_NAME,
+          url: SITE_URL,
+        },
+        areaServed: 'India',
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+          { '@type': 'ListItem', position: 2, name: 'Services', item: `${SITE_URL}/services` },
+          { '@type': 'ListItem', position: 3, name: service.name, item: `${SITE_URL}${routePath}` },
+        ],
+      },
+    ],
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+      <SeoHead {...seoProps} />
       <Link
         to="/services"
         className="group inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-obsidian-900 dark:text-slate-400 dark:hover:text-white transition-colors"
@@ -73,11 +117,14 @@ export function ServiceDetailPage() {
               </p>
             )}
             {showImage && (
-              <div className="mt-5 overflow-hidden rounded-xl border border-surface-border bg-surface-canvas dark:border-white/10 dark:bg-obsidian-950/60">
+              <div className="mt-5 aspect-video overflow-hidden rounded-xl border border-surface-border bg-surface-canvas dark:border-white/10 dark:bg-obsidian-950/60">
                 <img
                   src={service.image.url}
                   alt={service.name}
-                  className="mx-auto block h-auto max-h-[520px] w-full object-contain"
+                  width={1200}
+                  height={675}
+                  loading="lazy"
+                  className="mx-auto block h-full w-full object-contain"
                 />
               </div>
             )}
@@ -157,7 +204,7 @@ export function ServiceDetailPage() {
               <p className="font-mono text-[11px] uppercase tracking-wider text-sky-300">
                 Engagement Brief
               </p>
-              <h3 className="mt-2 font-display text-xl font-bold">Ready to scope this service?</h3>
+              <h2 className="mt-2 font-display text-xl font-bold">Ready to scope this service?</h2>
               <p className="mt-2 text-xs text-slate-300 leading-relaxed">
                 Every assignment begins with a written brief, agreed exclusions, named point of contact, and milestone schedule.
               </p>

@@ -5,7 +5,9 @@ import { ArrowRight } from 'lucide-react';
 import { LchLogo } from '../brand/LchLogo';
 import { Avatar, Button } from '../ui/Primitives';
 import { OfflineBanner } from './OfflineBanner';
+import { ErrorBoundary } from './ErrorBoundary';
 import { FullscreenMenu, HamburgerButton } from './FullscreenMenu';
+import { MobileQuickCta } from './MobileQuickCta';
 import { SiteFooter } from './SiteFooter';
 import { useAuth } from '../../hooks/useAuth';
 import { ThemeToggle, useTheme } from '../../hooks/useTheme';
@@ -46,6 +48,9 @@ export function PublicLayout() {
 
   useEffect(() => {
     setMenuOpen(false);
+    if (!location.hash) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, [location.pathname, location.hash]);
 
   useEffect(() => {
@@ -85,6 +90,12 @@ export function PublicLayout() {
 
   return (
     <div className="min-h-dvh flex flex-col overflow-x-clip bg-surface-canvas dark:bg-obsidian-950 transition-colors duration-300">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand-navy focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <ScrollProgressBar />
       <OfflineBanner />
 
@@ -130,10 +141,10 @@ export function PublicLayout() {
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="hidden sm:block">
+              <CommandPalette />
+            </div>
             <div className="hidden lg:flex items-center gap-2">
-              <div className="hidden xl:block">
-                <CommandPalette />
-              </div>
               {user ? (
                 <div className="flex items-center gap-1.5 xl:gap-2 pl-1">
                   <Link
@@ -185,10 +196,12 @@ export function PublicLayout() {
         hasPortfolio={hasPortfolio}
       />
 
-      <main className="flex-1">
-        <PageTransition key={location.pathname}>
-          <Outlet />
-        </PageTransition>
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        <ErrorBoundary>
+          <PageTransition key={location.pathname}>
+            <Outlet />
+          </PageTransition>
+        </ErrorBoundary>
       </main>
 
       <SiteFooter
@@ -197,6 +210,7 @@ export function PublicLayout() {
         socialChannels={socialChannels}
         user={user}
       />
+      <MobileQuickCta phone={company?.contact?.phone} />
     </div>
   );
 }

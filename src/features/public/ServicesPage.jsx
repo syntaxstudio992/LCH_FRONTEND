@@ -7,7 +7,68 @@ import { isRenderableMedia } from '../../utils/security';
 import { Skeleton, Button } from '../../components/ui/Primitives';
 import { ENGAGEMENT_CHECKPOINTS, VERTICALS } from '../../utils/constants';
 import { SERVICE_CATALOG_META, sortServicesList } from '../../data/serviceCatalogMeta';
+import { ROUTE_SEO_CONFIG } from '../../data/seoConfig';
+import { SeoHead } from '../../components/seo/SeoHead';
 import { EASE_OUT_EXPO, FadeInUp } from '../../components/motion/MotionPrimitives';
+
+export const FALLBACK_SERVICES = [
+  {
+    _id: 'hr',
+    slug: 'hr-recruitment-solutions',
+    vertical: 'hr',
+    name: 'HR & Recruitment Solutions',
+    shortDescription:
+      'Helping organisations connect with suitable talent and manage recruitment activities in a structured way.',
+    deliverables: [
+      'Role-aligned candidate sourcing',
+      'Resume screening & shortlisting',
+      'Interview scheduling & follow-ups',
+      'Recruitment pipeline reporting',
+    ],
+  },
+  {
+    _id: 'it',
+    slug: 'it-software-development',
+    vertical: 'it',
+    name: 'IT & Software Development',
+    shortDescription:
+      'Technology services designed to help businesses establish, improve and maintain their digital systems.',
+    deliverables: [
+      'Responsive corporate websites',
+      'Requirement-led web applications',
+      'Custom software coordination',
+      'Ongoing maintenance & support',
+    ],
+  },
+  {
+    _id: 'digital_marketing',
+    slug: 'digital-marketing-creative',
+    vertical: 'digital_marketing',
+    name: 'Digital Marketing & Creative',
+    shortDescription:
+      'Helping businesses communicate clearly, reach relevant audiences and build a consistent digital presence.',
+    deliverables: [
+      'Social media page management',
+      'Content calendars & creatives',
+      'On-page SEO improvements',
+      'Campaign setup & landing pages',
+    ],
+  },
+  {
+    _id: 'ecommerce',
+    slug: 'ecommerce-solutions',
+    vertical: 'ecommerce',
+    name: 'E-Commerce Solutions',
+    shortDescription:
+      'Operational and digital support for businesses looking to sell products through online channels.',
+    deliverables: [
+      'Storefront structure & setup',
+      'Product catalogue management',
+      'Marketplace workflow support',
+      'Order & growth coordination',
+    ],
+  },
+];
 
 export function ServicesPage() {
   const [services, setServices] = useState([]);
@@ -16,18 +77,27 @@ export function ServicesPage() {
 
   useEffect(() => {
     setLoading(true);
+    const fallbackList = sortServicesList(
+      vertical
+        ? FALLBACK_SERVICES.filter((s) => s.vertical === vertical)
+        : FALLBACK_SERVICES
+    );
     publicApi
       .getServices(vertical || undefined)
       .then((res) => {
         const list = res.data?.services ?? res.data;
-        setServices(sortServicesList(Array.isArray(list) ? list : []));
+        const normalized = Array.isArray(list) && list.length > 0 ? list : fallbackList;
+        setServices(sortServicesList(normalized));
       })
-      .catch(() => {})
+      .catch(() => {
+        setServices(fallbackList);
+      })
       .finally(() => setLoading(false));
   }, [vertical]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-14 sm:py-18 sm:px-6 lg:px-8">
+      <SeoHead {...ROUTE_SEO_CONFIG['/services']} />
       <FadeInUp className="max-w-3xl border-b border-surface-border pb-8 dark:border-white/10">
         <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
           03 | SERVICE PORTFOLIO
@@ -127,6 +197,9 @@ export function ServicesPage() {
                             <img
                               src={s.image.url}
                               alt={s.name}
+                              width={56}
+                              height={56}
+                              loading="lazy"
                               className="h-14 w-14 shrink-0 rounded-xl object-cover border border-surface-border transition-transform duration-300 group-hover:scale-105 dark:border-white/10"
                             />
                           )}

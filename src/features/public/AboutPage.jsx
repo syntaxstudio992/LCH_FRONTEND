@@ -6,6 +6,8 @@ import { publicApi } from '../../services/endpoints';
 import { isRenderableMedia } from '../../utils/security';
 import { DELIVERY_STEPS } from '../../utils/constants';
 import { STRATEGIC_OBJECTIVES } from '../../data/serviceCatalogMeta';
+import { ROUTE_SEO_CONFIG } from '../../data/seoConfig';
+import { SeoHead } from '../../components/seo/SeoHead';
 import { FadeInUp, SpotlightCard, StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
 
 const PRINCIPLES = [
@@ -37,13 +39,14 @@ export function AboutPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 space-y-16">
+      <SeoHead {...ROUTE_SEO_CONFIG['/about']} />
       <FadeInUp className="grid gap-8 lg:grid-cols-12 lg:items-end border-b border-surface-border pb-10 dark:border-white/10">
         <div className="lg:col-span-8">
           <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-brand-cyan dark:text-brand-sky">
             01 &amp; 02 | ABOUT LCH &amp; DIRECTION
           </span>
           <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold text-obsidian-900 dark:text-white leading-tight">
-            One hub. Multiple business solutions.
+            About Lakshya Corporate Hub
           </h1>
           <p className="mt-4 text-base text-slate-600 dark:text-slate-300 leading-relaxed">
             {company?.name || 'LCH – Lakshya Corporate Hub'} is a corporate-solutions hub designed around one coordinated point of contact across HR &amp; Recruitment, IT &amp; Software Development, Digital Marketing, and E-Commerce support, starting with focused scope and scaling with verified domain teams.
@@ -55,6 +58,9 @@ export function AboutPage() {
             <img
               src={about.image.url}
               alt="Lakshya Corporate Hub Workspace"
+              width={400}
+              height={176}
+              loading="lazy"
               className="h-44 w-full rounded-xl object-cover border border-surface-border dark:border-white/10"
             />
           </div>

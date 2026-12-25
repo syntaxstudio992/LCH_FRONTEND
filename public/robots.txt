@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin/
+Disallow: /app/
+Disallow: /login
+Disallow: /signup
+Disallow: /verify-email
+Disallow: /accept-invite
+Disallow: /forgot-password
+Disallow: /reset-password
+
+Sitemap: https://www.lakshyacorporatehub.in/sitemap.xml

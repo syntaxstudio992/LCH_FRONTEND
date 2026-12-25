@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { ArrowRight, Check, ChevronDown, Pause, Play } from 'lucide-react';
@@ -7,6 +7,8 @@ import { Button } from '../../components/ui/Primitives';
 import { DELIVERY_STEPS, ENGAGEMENT_CHECKPOINTS } from '../../utils/constants';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
 import { stripProfileYear } from '../../data/companyInfo';
+import { ROUTE_SEO_CONFIG } from '../../data/seoConfig';
+import { SeoHead } from '../../components/seo/SeoHead';
 import { WhyChooseLchSection } from '../../components/public/WhyChooseLchSection';
 import { ServiceTabsShowcase } from '../../components/public/ServiceTabsShowcase';
 import { SectorsShowcase } from '../../components/public/SectorsShowcase';
@@ -87,8 +89,36 @@ export function LandingPage() {
     (p) => !(p.thumbnail && p.thumbnail.sizeBytes != null && Number(p.thumbnail.sizeBytes) < 256)
   );
 
+  const landingSeo = ROUTE_SEO_CONFIG['/'];
+  const landingJsonLd = useMemo(() => {
+    const base = Array.isArray(landingSeo.jsonLd) ? landingSeo.jsonLd : [landingSeo.jsonLd];
+    if (!faqs.length) return base;
+    const faqSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqs
+        .filter((f) => (f.question || f.q) && (f.answer || f.a))
+        .map((f) => ({
+          '@type': 'Question',
+          name: f.question || f.q,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: f.answer || f.a,
+          },
+        })),
+    };
+    return faqSchema.mainEntity.length > 0 ? [...base, faqSchema] : base;
+  }, [faqs, landingSeo.jsonLd]);
+
   return (
     <div>
+      <SeoHead
+        title={landingSeo.title}
+        description={landingSeo.description}
+        canonical={landingSeo.canonical}
+        ogType={landingSeo.ogType}
+        jsonLd={landingJsonLd}
+      />
       <section ref={heroSectionRef} className="relative overflow-hidden border-b border-obsidian-800 bg-obsidian-950 text-white">
         {/* Full-bleed atmospheric background video with subtle scroll-linked zoom */}
         <motion.video
@@ -99,6 +129,7 @@ export function LandingPage() {
           loop
           playsInline
           preload="metadata"
+          poster="/og-image.png"
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover will-change-transform"
         >
@@ -474,9 +505,9 @@ export function LandingPage() {
           <FadeInUp delay={0.08}>
             <div className="mt-16 flex flex-col items-start justify-between gap-6 rounded-xl border border-surface-border bg-surface-muted/70 p-8 sm:flex-row sm:items-center sm:p-10 dark:border-white/10 dark:bg-obsidian-950">
               <div className="max-w-xl">
-                <h3 className="font-display text-2xl font-bold text-obsidian-900 dark:text-white">
+                <h2 className="font-display text-2xl font-bold text-obsidian-900 dark:text-white">
                   Let’s build something that works.
-                </h3>
+                </h2>
                 <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                   Share your business requirement and receive a structured proposal with clear scope, exclusions, and payment milestones.
                 </p>

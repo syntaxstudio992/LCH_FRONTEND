@@ -10,6 +10,8 @@ import { BUDGET_RANGES, SEGMENTS, VERTICALS } from '../../utils/constants';
 import { isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
+import { ROUTE_SEO_CONFIG } from '../../data/seoConfig';
+import { SeoHead } from '../../components/seo/SeoHead';
 import { Button, Card, Input, PhoneInput, Select, ServiceVerticalsDropdown, Textarea } from '../../components/ui/Primitives';
 import { SocialLinksGroup } from '../../components/public/SocialLinksGroup';
 import { EASE_OUT_EXPO, FadeInUp } from '../../components/motion/MotionPrimitives';
@@ -26,6 +28,7 @@ export function ContactPage() {
   const toast = useToast();
   const [searchParams] = useSearchParams();
   const preselectedService = searchParams.get('service');
+  const preselectedTopic = searchParams.get('topic');
   const [services, setServices] = useState([]);
   const [companyInfo, setCompanyInfo] = useState(null);
   const [socialChannels, setSocialChannels] = useState([]);
@@ -63,7 +66,7 @@ export function ContactPage() {
     budgetRange: 'undecided',
     expectedTimeline: '',
     location: userLocation,
-    message: '',
+    message: preselectedTopic ? `Interested in: ${sanitizeText(preselectedTopic, 160)}\n\n` : '',
     consent: false,
   });
 
@@ -161,6 +164,7 @@ export function ContactPage() {
 
   const { errors: validationErrors } = resolveValues();
   const fieldError = (field) => (submitAttempted || touched[field] ? validationErrors[field] : undefined);
+  const errorEntries = Object.entries(validationErrors);
 
   const resetFormForNewInquiry = () => {
     setSubmittedInquiry(null);
@@ -244,6 +248,7 @@ export function ContactPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+      <SeoHead {...ROUTE_SEO_CONFIG['/contact']} />
       <div className="grid gap-10 lg:grid-cols-5">
         <FadeInUp className="lg:col-span-2 space-y-6">
           <div>
@@ -259,6 +264,9 @@ export function ContactPage() {
           </div>
 
           <div className="rounded-xl bg-brand-navy p-6 text-white space-y-4 text-sm shadow-elevated dark:bg-obsidian-900 dark:border dark:border-white/10">
+            <h2 className="font-display text-base font-bold text-white">
+              Direct Contact Channels
+            </h2>
             <div>
               <p className="font-mono text-[10px] uppercase tracking-wider text-sky-300">Email</p>
               <a
@@ -344,6 +352,20 @@ export function ContactPage() {
                   noValidate
                   className="space-y-5"
                 >
+                {submitAttempted && errorEntries.length > 0 && (
+                  <div
+                    role="alert"
+                    aria-live="polite"
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200"
+                  >
+                    <p className="font-semibold">Please complete the following required fields:</p>
+                    <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                      {errorEntries.map(([key, msg]) => (
+                        <li key={key}>{msg}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <div className="sr-only" aria-hidden="true">
                   <label htmlFor="inquiry-company-website">Leave this field blank</label>
                   <input

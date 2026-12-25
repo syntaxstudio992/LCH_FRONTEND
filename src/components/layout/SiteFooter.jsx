@@ -4,7 +4,6 @@ import {
   ArrowUp,
   Mail,
   Phone,
-  ShieldCheck,
 } from 'lucide-react';
 import { LchLogo } from '../brand/LchLogo';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
@@ -28,7 +27,7 @@ export function SiteFooter({ services = [], company = null, socialChannels = [],
 
   return (
     <footer className="border-t border-slate-200 bg-obsidian-950 text-slate-300 dark:border-white/10">
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
+      <div className="mx-auto max-w-7xl px-4 py-14 pb-24 sm:px-6 lg:px-8 lg:py-16 lg:pb-16">
         <FadeInUp className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* Brand & Description */}
           <div className="sm:col-span-2 lg:col-span-4 space-y-5">
@@ -48,9 +47,9 @@ export function SiteFooter({ services = [], company = null, socialChannels = [],
 
           {/* Quick Links */}
           <div className="lg:col-span-2">
-            <h3 className="font-display text-xs font-bold uppercase tracking-[0.14em] text-white">
+            <p className="font-display text-xs font-bold uppercase tracking-[0.14em] text-white">
               Quick Links
-            </h3>
+            </p>
             <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
               <li>
                 <Link to={inWorkspace ? '/app/overview' : '/'} className="inline-block transition-all duration-200 hover:translate-x-0.5 hover:text-brand-sky">
@@ -85,23 +84,14 @@ export function SiteFooter({ services = [], company = null, socialChannels = [],
                   {user ? 'Executive Dashboard' : 'Client & Staff Portal'}
                 </Link>
               </li>
-              <li>
-                <Link
-                  to="/admin/login"
-                  className="inline-flex items-center gap-1.5 transition-all duration-200 hover:translate-x-0.5 hover:text-brand-sky"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 text-brand-cyan" aria-hidden="true" />
-                  Admin Console
-                </Link>
-              </li>
             </ul>
           </div>
 
           {/* Services Links */}
           <div className="lg:col-span-3">
-            <h3 className="font-display text-xs font-bold uppercase tracking-[0.14em] text-white">
+            <p className="font-display text-xs font-bold uppercase tracking-[0.14em] text-white">
               Services
-            </h3>
+            </p>
             <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
               {services.length > 0 ? (
                 services.slice(0, 6).map((svc, idx) => (
@@ -170,9 +160,9 @@ export function SiteFooter({ services = [], company = null, socialChannels = [],
 
           {/* Contact Information */}
           <div className="lg:col-span-3">
-            <h3 className="font-display text-xs font-bold uppercase tracking-[0.14em] text-white">
+            <p className="font-display text-xs font-bold uppercase tracking-[0.14em] text-white">
               Contact
-            </h3>
+            </p>
             <ul className="mt-4 space-y-3.5 text-sm text-slate-400">
               <li>
                 <a
@@ -196,8 +186,36 @@ export function SiteFooter({ services = [], company = null, socialChannels = [],
           </div>
         </FadeInUp>
 
+        {/* Regional & Resource Links */}
+        <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-6 text-xs text-slate-400">
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">
+            Regional &amp; Guides:
+          </span>
+          <Link to="/services/website-development" className="transition-colors hover:text-brand-sky">
+            Website Development India
+          </Link>
+          <Link to="/hr-consultancy-meerut" className="transition-colors hover:text-brand-sky">
+            HR Consultancy Meerut
+          </Link>
+          <Link to="/recruitment-agency-meerut" className="transition-colors hover:text-brand-sky">
+            Recruitment Agency Meerut
+          </Link>
+          <Link to="/website-development-meerut" className="transition-colors hover:text-brand-sky">
+            Website Development Meerut
+          </Link>
+          <Link to="/it-company-meerut" className="transition-colors hover:text-brand-sky">
+            IT Company Meerut
+          </Link>
+          <Link to="/insights/affordable-hr-recruitment-services-india" className="transition-colors hover:text-brand-sky">
+            SME HR Pricing Guide
+          </Link>
+          <Link to="/insights/business-it-solutions-small-businesses-india" className="transition-colors hover:text-brand-sky">
+            SME IT Solutions Guide
+          </Link>
+        </div>
+
         {/* Bottom Legal & Copyright Bar */}
-        <div className="mt-12 flex flex-col gap-4 border-t border-white/10 pt-7 text-xs text-slate-500 md:flex-row md:items-center md:justify-between">
+        <div className="mt-6 flex flex-col gap-4 border-t border-white/10 pt-6 text-xs text-slate-500 md:flex-row md:items-center md:justify-between">
           <p>© {new Date().getFullYear()} Lakshya Corporate Hub (LCH). All rights reserved.</p>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">

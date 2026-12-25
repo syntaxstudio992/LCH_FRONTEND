@@ -21,6 +21,8 @@ import { careerApi } from '../../services/endpoints';
 import { extractApiError } from '../../services/api';
 import { useToast } from '../../hooks/useToast';
 import { isSafeHttpUrl, isValidEmail, sanitizeText, validatePhoneNumber } from '../../utils/security';
+import { ROUTE_SEO_CONFIG, SITE_NAME, SITE_URL } from '../../data/seoConfig';
+import { SeoHead } from '../../components/seo/SeoHead';
 import {
   Button,
   Card,
@@ -162,6 +164,36 @@ export function CareerPage() {
     [domains]
   );
 
+  const careerSeo = ROUTE_SEO_CONFIG['/career'];
+  const careerJsonLd = useMemo(() => {
+    const base = Array.isArray(careerSeo.jsonLd) ? careerSeo.jsonLd : [careerSeo.jsonLd];
+    if (!openDomains.length) return base;
+    const jobSchemas = openDomains.map((domain) => {
+      const meta = getDomainMeta(domain.name);
+      return {
+        '@context': 'https://schema.org',
+        '@type': 'JobPosting',
+        title: domain.name,
+        description: meta.description,
+        datePosted: domain.updatedAt ? String(domain.updatedAt).slice(0, 10) : '2026-12-01',
+        employmentType: String(domain.name || '').toLowerCase().includes('freelancer')
+          ? 'CONTRACTOR'
+          : 'FULL_TIME',
+        hiringOrganization: {
+          '@type': 'Organization',
+          name: SITE_NAME,
+          sameAs: SITE_URL,
+        },
+        jobLocationType: 'TELECOMMUTE',
+        applicantLocationRequirements: {
+          '@type': 'Country',
+          name: 'India',
+        },
+      };
+    });
+    return [...base, ...jobSchemas];
+  }, [openDomains, careerSeo.jsonLd]);
+
   const handleOpenApply = async (domain) => {
     if (!domain || Number(domain.openingCount) <= 0) return;
 
@@ -259,6 +291,13 @@ export function CareerPage() {
 
   return (
     <div>
+      <SeoHead
+        title={careerSeo.title}
+        description={careerSeo.description}
+        canonical={careerSeo.canonical}
+        ogType={careerSeo.ogType}
+        jsonLd={careerJsonLd}
+      />
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-obsidian-800 bg-brand-navy bg-architectural-grid text-white dark:bg-obsidian-950">
         <div

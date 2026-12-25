@@ -2,11 +2,14 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Mail, Phone } from 'lucide-react';
 import { Card } from '../../components/ui/Primitives';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
+import { ROUTE_SEO_CONFIG } from '../../data/seoConfig';
+import { SeoHead } from '../../components/seo/SeoHead';
 import { FadeInUp } from '../../components/motion/MotionPrimitives';
 
 export function PrivacyPolicyPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8 space-y-8">
+      <SeoHead {...ROUTE_SEO_CONFIG['/privacy-policy']} />
       <FadeInUp>
         <Link
           to="/"
@@ -21,7 +24,7 @@ export function PrivacyPolicyPage() {
           Privacy Policy
         </h1>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Lakshya Corporate Hub (LCH)
+          Lakshya Corporate Hub (LCH) • Last Updated: December 2026
         </p>
       </FadeInUp>
 
@@ -85,6 +88,7 @@ export function PrivacyPolicyPage() {
 export function TermsPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8 space-y-8">
+      <SeoHead {...ROUTE_SEO_CONFIG['/terms-and-conditions']} />
       <FadeInUp>
         <Link
           to="/"
@@ -99,7 +103,7 @@ export function TermsPage() {
           Terms &amp; Conditions
         </h1>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Lakshya Corporate Hub (LCH)
+          Lakshya Corporate Hub (LCH) • Last Updated: December 2026
         </p>
       </FadeInUp>
 
