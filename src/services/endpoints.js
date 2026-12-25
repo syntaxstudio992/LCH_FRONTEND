@@ -19,6 +19,8 @@ export const publicApi = {
   getActivePromotion: (params) => api.get('/public/promotions/active', { params }).then((r) => r.data),
   trackPromotion: (id, action) =>
     api.post(`/public/promotions/${encodeURIComponent(id)}/track`, { action }).then((r) => r.data),
+  submitPromoCallback: (id, payload) =>
+    api.post(`/public/promotions/${encodeURIComponent(id)}/callback`, payload).then((r) => r.data),
   submitInquiry: (payload, config = {}) => api.post('/public/inquiries', payload, config).then((r) => r.data),
   getSitemap: () => api.get('/public/sitemap.xml', { responseType: 'text' }).then((r) => r.data),
   getRobots: () => api.get('/public/robots.txt', { responseType: 'text' }).then((r) => r.data),

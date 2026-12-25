@@ -44,11 +44,21 @@ export const OFFICIAL_SOCIAL_CHANNELS = [
     enabled: true,
     displayOrder: 4,
   },
+  {
+    platform: 'whatsapp',
+    label: 'WhatsApp',
+    handle: '+91 8448030449',
+    url: 'https://wa.me/918448030449?text=Hello%20Lakshya%20Corporate%20Hub%2C%20I%20would%20like%20to%20inquire%20about%20your%20services.',
+    contentReference: 'Direct WhatsApp business desk for quick inquiries',
+    enabled: true,
+    displayOrder: 5,
+  },
 ];
 
 export const OFFICIAL_CONTACT = {
   phone: '8448030449',
   email: 'lakshyacorporatehub@gmail.com',
+  whatsapp: 'https://wa.me/918448030449?text=Hello%20Lakshya%20Corporate%20Hub%2C%20I%20would%20like%20to%20inquire%20about%20your%20services.',
   instagram: 'https://www.instagram.com/lakshyacorporatehub/',
   facebook: 'https://www.facebook.com/people/Lakshya-Corporate-Hub/61596838243703/',
   linkedin: 'https://www.linkedin.com/company/lakshya-corporate-hub/',

@@ -168,6 +168,54 @@ dialog::backdrop {
   }
 }
 
+.lch-promo-ribbon-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lch-promo-ribbon-shine::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-120%);
+    background: linear-gradient(
+      105deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.38) 50%,
+      transparent 80%
+    );
+    animation: lch-shimmer-sweep 3.4s ease-in-out infinite;
+    pointer-events: none;
+  }
+}
+
+.lch-promo-divider-glow {
+  filter: drop-shadow(0 0 6px rgba(245, 196, 81, 0.45));
+}
+
+.lch-promo-filigree {
+  opacity: 0.72;
+  transition: opacity 0.2s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lch-promo-countdown-dot {
+    animation: lch-promo-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+}
+
+@keyframes lch-promo-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
 .lch-fullscreen-menu {
   opacity: 0;
   transition-property: opacity, transform, display, overlay;

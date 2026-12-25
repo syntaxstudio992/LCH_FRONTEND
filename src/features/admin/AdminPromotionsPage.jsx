@@ -3,9 +3,12 @@ import {
   ArrowLeft,
   BarChart3,
   Calendar,
+  Copy,
+  Download,
   Eye,
   Image as ImageIcon,
   Layers,
+  Monitor,
   MousePointerClick,
   Palette,
   Pause,
@@ -13,6 +16,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Smartphone,
   Sparkles,
   Tag,
   Trash2,
@@ -141,6 +145,51 @@ const FESTIVAL_THEME_PRESETS = {
     buttonTextColor: '#FFFFFF',
     borderColor: '#F97316',
   },
+  eid: {
+    backgroundColor: '#062C22',
+    secondaryBgColor: '#0C4A38',
+    textColor: '#ECFDF5',
+    accentColor: '#F5C451',
+    buttonBgColor: '#D97706',
+    buttonTextColor: '#FFFFFF',
+    borderColor: '#FBBF24',
+  },
+  raksha_bandhan: {
+    backgroundColor: '#3B0A2A',
+    secondaryBgColor: '#5C1442',
+    textColor: '#FFF5F7',
+    accentColor: '#FBBF24',
+    buttonBgColor: '#E11D48',
+    buttonTextColor: '#FFFFFF',
+    borderColor: '#F59E0B',
+  },
+  navratri: {
+    backgroundColor: '#22093B',
+    secondaryBgColor: '#43126B',
+    textColor: '#FFFFFF',
+    accentColor: '#FB923C',
+    buttonBgColor: '#EA580C',
+    buttonTextColor: '#FFFFFF',
+    borderColor: '#FACC15',
+  },
+  dussehra: {
+    backgroundColor: '#2B0D0D',
+    secondaryBgColor: '#4C1616',
+    textColor: '#FFFBEB',
+    accentColor: '#FBBF24',
+    buttonBgColor: '#D97706',
+    buttonTextColor: '#FFFFFF',
+    borderColor: '#F59E0B',
+  },
+  custom: {
+    backgroundColor: '#0F172A',
+    secondaryBgColor: '#1E293B',
+    textColor: '#F8FAFC',
+    accentColor: '#38BDF8',
+    buttonBgColor: '#0284C7',
+    buttonTextColor: '#FFFFFF',
+    borderColor: '#38BDF8',
+  },
 };
 
 const DEFAULT_THEME = {
@@ -154,6 +203,240 @@ const DEFAULT_THEME = {
   fontFamily: 'display',
   layoutAlignment: 'center',
   overlayOpacity: 0.62,
+};
+
+const FESTIVAL_STARTER_COPY = {
+  diwali: {
+    highlightText: 'Happy Diwali',
+    title: 'Festival of Lights Business Growth Offer',
+    subtitle: 'Illuminate your brand with exclusive festive savings across HR, IT, Marketing & E-Commerce.',
+    discountType: 'percentage',
+    discountValue: 15,
+    discountLabel: 'Up to 15% OFF',
+    promoCode: 'DIWALI15',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Free Hiring Strategy & Talent Audit', highlight: 'FREE' },
+      { icon: 'code', label: 'IT & Software', detail: 'Up to 15% OFF on Web & App Development', highlight: '15% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Complimentary SEO & Ad Account Review', highlight: 'BONUS' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'Fast-Track Store Launch & Optimization', highlight: 'SPECIAL' },
+    ],
+    urgencyText: 'Limited-Time Diwali Slots — First 15 Businesses Only',
+    validityLabel: 'Valid throughout the Diwali festive week',
+    ctaText: 'Claim Diwali Offer',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
+  holi: {
+    highlightText: 'Happy Holi',
+    title: 'Splash of Growth Festive Campaign',
+    subtitle: 'Add vibrant momentum to your hiring, tech stack, and digital presence this Holi.',
+    discountType: 'percentage',
+    discountValue: 15,
+    discountLabel: 'Flat 15% OFF',
+    promoCode: 'HOLI15',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Zero-Cost Initial Candidate Screening', highlight: 'FREE' },
+      { icon: 'code', label: 'IT & Software', detail: '15% OFF on Custom Portals & Websites', highlight: '15% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Festive Social & Performance Ad Setup', highlight: '15% OFF' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'Catalog & Conversion Rate Tune-Up', highlight: 'BONUS' },
+    ],
+    urgencyText: 'Colorful Savings — Offer Ends Soon',
+    validityLabel: 'Valid for a limited Holi celebration window',
+    ctaText: 'Grab Holi Deal',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
+  christmas: {
+    highlightText: 'Merry Christmas',
+    title: 'Year-End Business Acceleration Offer',
+    subtitle: 'Wrap up the year strong with special festive pricing on all LCH growth services.',
+    discountType: 'percentage',
+    discountValue: 20,
+    discountLabel: 'Up to 20% OFF',
+    promoCode: 'XMAS20',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Complimentary Q1 Workforce Planning', highlight: 'FREE' },
+      { icon: 'code', label: 'IT & Software', detail: '20% OFF on Website & Cloud Modernization', highlight: '20% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Holiday Campaign & Lead Gen Funnel', highlight: '20% OFF' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'End-to-End Storefront & Checkout Upgrade', highlight: 'PRIORITY' },
+    ],
+    urgencyText: 'Holiday Exclusive — Limited Year-End Slots',
+    validityLabel: 'Valid until 31st December',
+    ctaText: 'Unlock Christmas Offer',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
+  new_year: {
+    highlightText: 'Happy New Year',
+    title: 'Kickstart Your Growth Journey',
+    subtitle: 'Launch your New Year goals with dedicated HR, IT, Marketing & E-Commerce experts.',
+    discountType: 'percentage',
+    discountValue: 20,
+    discountLabel: '20% OFF New Projects',
+    promoCode: 'NEWYEAR20',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Priority Talent Pipeline Setup', highlight: 'BONUS' },
+      { icon: 'code', label: 'IT & Software', detail: '20% OFF on New Web & SaaS Builds', highlight: '20% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Full-Funnel Growth Roadmap & Audit', highlight: 'FREE' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'Omnichannel Store Scaling Package', highlight: '20% OFF' },
+    ],
+    urgencyText: 'New Year Kickoff — Book Before Slots Fill',
+    validityLabel: 'Valid for Q1 kickoff bookings',
+    ctaText: 'Start New Year Strong',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
+  independence_day: {
+    highlightText: 'Independence Day',
+    title: 'Empower Your Business Freedom',
+    subtitle: 'Celebrate self-reliance with special savings across our core enterprise services.',
+    discountType: 'percentage',
+    discountValue: 15,
+    discountLabel: '15% OFF',
+    promoCode: 'FREEDOM15',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Free Hiring Consultation for Growing Teams', highlight: 'FREE' },
+      { icon: 'code', label: 'IT & Software', detail: '15% OFF on Custom Web Applications', highlight: '15% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Local & National SEO Boost Package', highlight: '15% OFF' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'Made-for-India D2C Store Launch', highlight: 'SPECIAL' },
+    ],
+    urgencyText: 'Limited-Time Independence Week Benefit',
+    validityLabel: 'Valid during Independence Week',
+    ctaText: 'Claim Festive Benefit',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
+  republic_day: {
+    highlightText: 'Republic Day',
+    title: 'Build With Pride & Precision',
+    subtitle: 'Special Republic Day corporate packages for ambitious Indian businesses.',
+    discountType: 'percentage',
+    discountValue: 15,
+    discountLabel: '15% OFF',
+    promoCode: 'REPUBLIC15',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Dedicated Recruitment Discovery Call', highlight: 'FREE' },
+      { icon: 'code', label: 'IT & Software', detail: '15% OFF on Enterprise Web & CRM', highlight: '15% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Brand Visibility & Performance Audit', highlight: 'FREE' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'High-Speed Storefront Optimization', highlight: '15% OFF' },
+    ],
+    urgencyText: 'Republic Day Special — Limited Business Slots',
+    validityLabel: 'Valid through Republic Day week',
+    ctaText: 'Book Consultation',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
+  eid: {
+    highlightText: 'Eid Mubarak',
+    title: 'Festive Prosperity & Growth Offer',
+    subtitle: 'Share the joy of progress with exclusive Eid savings on digital and talent solutions.',
+    discountType: 'percentage',
+    discountValue: 15,
+    discountLabel: 'Up to 15% OFF',
+    promoCode: 'EID15',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Complimentary Role Scoping & Sourcing Plan', highlight: 'FREE' },
+      { icon: 'code', label: 'IT & Software', detail: '15% OFF on Website & Portal Projects', highlight: '15% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Festive Campaign Strategy & Creative Kit', highlight: 'BONUS' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'Mobile-First Storefront & Payment Setup', highlight: '15% OFF' },
+    ],
+    urgencyText: 'Eid Special — Limited New Client Slots',
+    validityLabel: 'Valid during the Eid festive window',
+    ctaText: 'Claim Eid Offer',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
+  raksha_bandhan: {
+    highlightText: 'Raksha Bandhan',
+    title: 'Stronger Partnerships, Faster Growth',
+    subtitle: 'Trusted HR, IT, Marketing & E-Commerce support with special festive benefits.',
+    discountType: 'percentage',
+    discountValue: 15,
+    discountLabel: '15% OFF',
+    promoCode: 'RAKHI15',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Free Talent Pipeline & Retention Review', highlight: 'FREE' },
+      { icon: 'code', label: 'IT & Software', detail: '15% OFF on Website Redesign & Speed', highlight: '15% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Targeted Lead Gen Campaign Setup', highlight: '15% OFF' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'Festive Gift & Bundle Store Setup', highlight: 'BONUS' },
+    ],
+    urgencyText: 'Limited Rakhi Week Offer for New Partners',
+    validityLabel: 'Valid through Raksha Bandhan week',
+    ctaText: 'Claim Partner Offer',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
+  navratri: {
+    highlightText: 'Shubh Navratri',
+    title: 'Nine Nights of Business Momentum',
+    subtitle: 'Power up your brand before peak festive demand with LCH growth solutions.',
+    discountType: 'percentage',
+    discountValue: 15,
+    discountLabel: 'Up to 15% OFF',
+    promoCode: 'NAVRATRI15',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Fast-Track Festive & Core Hiring Support', highlight: 'PRIORITY' },
+      { icon: 'code', label: 'IT & Software', detail: '15% OFF on High-Converting Websites', highlight: '15% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Peak-Season Paid Ads & SEO Sprint', highlight: '15% OFF' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'Festive Checkout & Catalog Readiness', highlight: 'BONUS' },
+    ],
+    urgencyText: 'Navratri Special — Book Early for Peak Season',
+    validityLabel: 'Valid across all 9 days of Navratri',
+    ctaText: 'Book Festive Slot',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
+  dussehra: {
+    highlightText: 'Happy Dussehra',
+    title: 'Victory Over Growth Bottlenecks',
+    subtitle: 'Conquer hiring, tech, and marketing hurdles with special Dussehra benefits.',
+    discountType: 'percentage',
+    discountValue: 15,
+    discountLabel: '15% OFF',
+    promoCode: 'DUSSEHRA15',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Free Hiring Strategy & JD Optimization', highlight: 'FREE' },
+      { icon: 'code', label: 'IT & Software', detail: '15% OFF on Custom Software & Web', highlight: '15% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Conversion Funnel & Analytics Audit', highlight: 'FREE' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'Scalable D2C Storefront Launch', highlight: '15% OFF' },
+    ],
+    urgencyText: 'Dussehra Exclusive — Limited Slots Remaining',
+    validityLabel: 'Valid during Dussehra celebrations',
+    ctaText: 'Claim Dussehra Offer',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
+  custom: {
+    highlightText: 'Special Offer',
+    title: 'Business Growth Campaign',
+    subtitle: 'Accelerate your business with tailored HR, IT, Digital Marketing & E-Commerce solutions.',
+    discountType: 'percentage',
+    discountValue: 15,
+    discountLabel: 'Up to 15% OFF',
+    promoCode: 'LCHGROW15',
+    offerItems: [
+      { icon: 'users', label: 'HR & Recruitment', detail: 'Free Hiring Requirement Discussion', highlight: 'FREE' },
+      { icon: 'code', label: 'IT & Software', detail: 'Up to 15% OFF on Website Development', highlight: '15% OFF' },
+      { icon: 'megaphone', label: 'Digital Marketing', detail: 'Complimentary Growth & SEO Audit', highlight: 'BONUS' },
+      { icon: 'shopping-cart', label: 'E-Commerce', detail: 'End-to-End Online Store Launch', highlight: 'SPECIAL' },
+    ],
+    urgencyText: 'Limited-Time Growth Benefits for New Clients',
+    validityLabel: 'Valid for a limited promotional window',
+    ctaText: 'Book Your Slot Now',
+    ctaUrl: '/contact',
+    secondaryCtaText: 'Call Now',
+    secondaryCtaUrl: 'tel:+919258847990',
+  },
 };
 
 function toLocalInputValue(isoOrDate) {
@@ -178,6 +461,7 @@ function createEmptyForm() {
     discountType: 'percentage',
     discountValue: 15,
     discountLabel: '',
+    promoCode: '',
     offerItems: [
       {
         icon: 'users',
@@ -205,7 +489,10 @@ function createEmptyForm() {
     cooldownDays: 7,
     delaySeconds: 1.5,
     targetAudience: 'all',
-    theme: { ...DEFAULT_THEME },
+    showCountdown: true,
+    showRemindLater: true,
+    enableQuickCallback: false,
+    theme: { ...DEFAULT_THEME, ...FESTIVAL_THEME_PRESETS.diwali },
   };
 }
 
@@ -246,6 +533,7 @@ export function AdminPromotionsPage() {
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [generatingBanner, setGeneratingBanner] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
+  const [previewMode, setPreviewMode] = useState('desktop');
 
   const loadPromotions = useCallback(() => {
     setLoading(true);
@@ -312,6 +600,7 @@ export function AdminPromotionsPage() {
       discountType: promo.discountType || 'none',
       discountValue: promo.discountValue ?? 0,
       discountLabel: promo.discountLabel || '',
+      promoCode: promo.promoCode || '',
       offerItems: Array.isArray(promo.offerItems) ? promo.offerItems.map((i) => ({ ...i })) : [],
       urgencyText: promo.urgencyText || '',
       validityLabel: promo.validityLabel || '',
@@ -326,11 +615,56 @@ export function AdminPromotionsPage() {
       cooldownDays: promo.cooldownDays ?? 7,
       delaySeconds: promo.delaySeconds ?? 1.5,
       targetAudience: promo.targetAudience || 'all',
+      showCountdown: promo.showCountdown ?? true,
+      showRemindLater: promo.showRemindLater ?? true,
+      enableQuickCallback: promo.enableQuickCallback ?? false,
       theme: { ...DEFAULT_THEME, ...(promo.theme || {}) },
     });
     setFormErrors({});
     setAiPrompt('');
     setEditorOpen(true);
+  };
+
+  const openDuplicate = (promo) => {
+    const now = new Date();
+    const nextWeek = new Date(now.getTime() + 7 * 86400000);
+    setEditingId(null);
+    setForm({
+      festivalType: promo.festivalType || 'custom',
+      template: promo.template || 'festive_spotlight',
+      status: 'draft',
+      priority: promo.priority ?? 0,
+      title: promo.title ? `${promo.title} (Copy)` : '',
+      highlightText: promo.highlightText || '',
+      subtitle: promo.subtitle || '',
+      description: promo.description || '',
+      discountType: promo.discountType || 'none',
+      discountValue: promo.discountValue ?? 0,
+      discountLabel: promo.discountLabel || '',
+      promoCode: promo.promoCode || '',
+      offerItems: Array.isArray(promo.offerItems) ? promo.offerItems.map((i) => ({ ...i })) : [],
+      urgencyText: promo.urgencyText || '',
+      validityLabel: promo.validityLabel || '',
+      ctaText: promo.ctaText || '',
+      ctaUrl: promo.ctaUrl || '',
+      secondaryCtaText: promo.secondaryCtaText || '',
+      secondaryCtaUrl: promo.secondaryCtaUrl || '',
+      bannerImage: promo.bannerImage ? { ...promo.bannerImage } : null,
+      startsAt: toLocalInputValue(now),
+      expiresAt: toLocalInputValue(nextWeek),
+      displayFrequency: promo.displayFrequency || 'once_per_campaign',
+      cooldownDays: promo.cooldownDays ?? 7,
+      delaySeconds: promo.delaySeconds ?? 1.5,
+      targetAudience: promo.targetAudience || 'all',
+      showCountdown: promo.showCountdown ?? true,
+      showRemindLater: promo.showRemindLater ?? true,
+      enableQuickCallback: promo.enableQuickCallback ?? false,
+      theme: { ...DEFAULT_THEME, ...(promo.theme || {}) },
+    });
+    setFormErrors({});
+    setAiPrompt('');
+    setEditorOpen(true);
+    toast.success('Campaign cloned into new draft');
   };
 
   const updateField = (key, value) => {
@@ -355,6 +689,304 @@ export function AdminPromotionsPage() {
         theme: { ...prev.theme, ...preset },
       }));
       toast.success('Theme preset applied');
+    }
+  };
+
+  const loadStarterCopy = () => {
+    const copy = FESTIVAL_STARTER_COPY[form.festivalType] || FESTIVAL_STARTER_COPY.custom;
+    const preset = FESTIVAL_THEME_PRESETS[form.festivalType];
+    setForm((prev) => ({
+      ...prev,
+      title: copy.title,
+      highlightText: copy.highlightText,
+      subtitle: copy.subtitle,
+      discountType: copy.discountType,
+      discountValue: copy.discountValue,
+      discountLabel: copy.discountLabel,
+      promoCode: copy.promoCode,
+      offerItems: copy.offerItems.map((item) => ({ ...item })),
+      urgencyText: copy.urgencyText,
+      validityLabel: copy.validityLabel,
+      ctaText: copy.ctaText,
+      ctaUrl: copy.ctaUrl,
+      secondaryCtaText: copy.secondaryCtaText,
+      secondaryCtaUrl: copy.secondaryCtaUrl,
+      theme: preset ? { ...prev.theme, ...preset } : prev.theme,
+    }));
+    setFormErrors((prev) => ({
+      ...prev,
+      title: undefined,
+      ctaText: undefined,
+      ctaUrl: undefined,
+      secondaryCtaUrl: undefined,
+    }));
+    toast.success(`Loaded starter copy for ${form.festivalType.replace('_', ' ')}`);
+  };
+
+  const handleDownloadPoster = () => {
+    try {
+      const width = 1200;
+      const height = 900;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        toast.error('Canvas is not supported in this browser');
+        return;
+      }
+
+      const theme = { ...DEFAULT_THEME, ...(form.theme || {}) };
+      const roundRectPath = (x, y, w, h, r) => {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      };
+
+      const wrapLines = (text, maxWidth, font, maxLines = 3) => {
+        if (!text) return [];
+        ctx.font = font;
+        const words = String(text).trim().split(/\s+/);
+        const lines = [];
+        let current = '';
+        for (const word of words) {
+          const test = current ? `${current} ${word}` : word;
+          if (ctx.measureText(test).width <= maxWidth) {
+            current = test;
+          } else {
+            if (current) lines.push(current);
+            current = word;
+            if (lines.length >= maxLines) break;
+          }
+        }
+        if (current && lines.length < maxLines) lines.push(current);
+        return lines;
+      };
+
+      // Background gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+      bgGrad.addColorStop(0, theme.backgroundColor);
+      bgGrad.addColorStop(1, theme.secondaryBgColor);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle radial glow
+      const glow = ctx.createRadialGradient(width * 0.5, height * 0.25, 40, width * 0.5, height * 0.25, 580);
+      glow.addColorStop(0, `${theme.accentColor}28`);
+      glow.addColorStop(1, 'transparent');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+
+      // Outer border frame
+      roundRectPath(28, 28, width - 56, height - 56, 28);
+      ctx.strokeStyle = theme.borderColor;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      roundRectPath(40, 40, width - 80, height - 80, 20);
+      ctx.strokeStyle = `${theme.borderColor}44`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // LCH Header bar
+      ctx.fillStyle = theme.accentColor;
+      ctx.font = '700 20px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('LEADING CAREERS HUB (LCH)', 72, 84);
+
+      const festivalLabel = String(form.festivalType || 'custom').replace(/_/g, ' ').toUpperCase();
+      ctx.font = '600 15px Inter, system-ui, sans-serif';
+      const festTextWidth = ctx.measureText(festivalLabel).width;
+      roundRectPath(72, 108, festTextWidth + 28, 30, 15);
+      ctx.fillStyle = `${theme.accentColor}24`;
+      ctx.fill();
+      ctx.strokeStyle = `${theme.accentColor}88`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = theme.accentColor;
+      ctx.fillText(festivalLabel, 86, 123);
+
+      // Discount badge top-right
+      let discountText = (form.discountLabel || '').trim();
+      if (!discountText && form.discountType !== 'none' && Number(form.discountValue) > 0) {
+        discountText =
+          form.discountType === 'percentage'
+            ? `${form.discountValue}% OFF`
+            : `₹${form.discountValue} OFF`;
+      }
+      if (discountText) {
+        ctx.font = '800 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        const badgeW = Math.max(170, ctx.measureText(discountText).width + 44);
+        const badgeX = width - 72 - badgeW;
+        roundRectPath(badgeX, 68, badgeW, 54, 14);
+        ctx.fillStyle = theme.buttonBgColor;
+        ctx.fill();
+        ctx.strokeStyle = theme.accentColor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = theme.buttonTextColor;
+        ctx.textAlign = 'center';
+        ctx.fillText(discountText, badgeX + badgeW / 2, 95);
+        ctx.textAlign = 'left';
+      }
+
+      // Highlight + Title + Subtitle
+      let cursorY = 185;
+      if (form.highlightText) {
+        ctx.fillStyle = theme.accentColor;
+        ctx.font = '700 28px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.fillText(form.highlightText.toUpperCase(), 72, cursorY);
+        cursorY += 48;
+      }
+
+      const titleFont = '800 46px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+      const titleLines = wrapLines(form.title || 'Promotional Campaign', width - 144, titleFont, 2);
+      ctx.fillStyle = theme.textColor;
+      ctx.font = titleFont;
+      for (const line of titleLines) {
+        ctx.fillText(line, 72, cursorY);
+        cursorY += 54;
+      }
+
+      if (form.subtitle) {
+        const subFont = '500 22px Inter, system-ui, sans-serif';
+        const subLines = wrapLines(form.subtitle, width - 144, subFont, 2);
+        ctx.fillStyle = `${theme.textColor}CC`;
+        ctx.font = subFont;
+        cursorY += 4;
+        for (const line of subLines) {
+          ctx.fillText(line, 72, cursorY);
+          cursorY += 30;
+        }
+      }
+
+      // Promo Code pill
+      if (form.promoCode) {
+        cursorY += 10;
+        const codeText = `USE CODE: ${String(form.promoCode).toUpperCase()}`;
+        ctx.font = '700 19px monospace';
+        const pillW = ctx.measureText(codeText).width + 44;
+        roundRectPath(72, cursorY, pillW, 42, 10);
+        ctx.fillStyle = `${theme.accentColor}1E`;
+        ctx.fill();
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = theme.accentColor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = theme.accentColor;
+        ctx.fillText(codeText, 94, cursorY + 21);
+        cursorY += 58;
+      } else {
+        cursorY += 16;
+      }
+
+      // Offer items (up to 4 in 2x2 grid)
+      const items = (form.offerItems || []).filter((i) => i.label).slice(0, 4);
+      if (items.length > 0) {
+        const gridTop = Math.max(cursorY + 6, 390);
+        const cardW = (width - 144 - 24) / 2;
+        const cardH = 140;
+        items.forEach((item, idx) => {
+          const col = idx % 2;
+          const row = Math.floor(idx / 2);
+          const x = 72 + col * (cardW + 24);
+          const y = gridTop + row * (cardH + 20);
+
+          roundRectPath(x, y, cardW, cardH, 16);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+          ctx.fill();
+          ctx.strokeStyle = `${theme.borderColor}66`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = theme.accentColor;
+          ctx.font = '700 21px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+          ctx.fillText(item.label, x + 22, y + 36);
+
+          if (item.highlight) {
+            ctx.font = '700 13px Inter, system-ui, sans-serif';
+            const hw = ctx.measureText(item.highlight).width + 20;
+            roundRectPath(x + cardW - hw - 18, y + 20, hw, 26, 13);
+            ctx.fillStyle = theme.buttonBgColor;
+            ctx.fill();
+            ctx.fillStyle = theme.buttonTextColor;
+            ctx.textAlign = 'center';
+            ctx.fillText(item.highlight, x + cardW - hw / 2 - 18, y + 33);
+            ctx.textAlign = 'left';
+          }
+
+          const detailFont = '400 17px Inter, system-ui, sans-serif';
+          const detailLines = wrapLines(item.detail || '', cardW - 44, detailFont, 2);
+          ctx.fillStyle = `${theme.textColor}DD`;
+          ctx.font = detailFont;
+          detailLines.forEach((dl, dIdx) => {
+            ctx.fillText(dl, x + 22, y + 76 + dIdx * 24);
+          });
+        });
+      }
+
+      // Footer bar (urgency, validity, CTA)
+      const footerY = height - 122;
+      if (form.urgencyText) {
+        ctx.fillStyle = theme.accentColor;
+        ctx.font = '700 19px Inter, system-ui, sans-serif';
+        ctx.fillText(form.urgencyText, 72, footerY);
+      }
+      if (form.validityLabel) {
+        ctx.fillStyle = `${theme.textColor}B3`;
+        ctx.font = '400 16px Inter, system-ui, sans-serif';
+        ctx.fillText(form.validityLabel, 72, footerY + 32);
+      }
+
+      const ctaLabel = form.ctaText || 'Book Your Slot Now';
+      ctx.font = '700 20px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+      const ctaW = Math.max(220, ctx.measureText(ctaLabel).width + 56);
+      const ctaX = width - 72 - ctaW;
+      roundRectPath(ctaX, footerY - 12, ctaW, 56, 14);
+      ctx.fillStyle = theme.buttonBgColor;
+      ctx.fill();
+      ctx.fillStyle = theme.buttonTextColor;
+      ctx.textAlign = 'center';
+      ctx.fillText(ctaLabel, ctaX + ctaW / 2, footerY + 16);
+      ctx.textAlign = 'left';
+
+      const filename = `${String(form.festivalType || 'campaign').toLowerCase()}-poster.png`;
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          toast.error('Could not generate poster PNG');
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        toast.success(`Downloaded ${filename}`);
+      }, 'image/png');
+    } catch (err) {
+      toast.error('Poster download failed', err?.message || 'Unexpected canvas error');
+    }
+  };
+
+  const handleFestivalChange = (nextFestival) => {
+    const preset = FESTIVAL_THEME_PRESETS[nextFestival];
+    setForm((prev) => ({
+      ...prev,
+      festivalType: nextFestival,
+      theme: !editingId && preset ? { ...prev.theme, ...preset } : prev.theme,
+    }));
+    if (formErrors.festivalType) {
+      setFormErrors((prev) => ({ ...prev, festivalType: undefined }));
     }
   };
 
@@ -482,6 +1114,7 @@ export function AdminPromotionsPage() {
       discountType: form.discountType,
       discountValue: Number(form.discountValue || 0),
       discountLabel: sanitizeText(form.discountLabel, 60),
+      promoCode: sanitizeText(form.promoCode, 40).toUpperCase(),
       offerItems: form.offerItems
         .filter((i) => sanitizeText(i.label, 80))
         .map((i) => ({
@@ -503,6 +1136,9 @@ export function AdminPromotionsPage() {
       cooldownDays: Number(form.cooldownDays || 7),
       delaySeconds: Number(form.delaySeconds ?? 1.5),
       targetAudience: form.targetAudience,
+      showCountdown: Boolean(form.showCountdown),
+      showRemindLater: Boolean(form.showRemindLater),
+      enableQuickCallback: Boolean(form.enableQuickCallback),
       theme: {
         ...form.theme,
         overlayOpacity: Number(form.theme.overlayOpacity ?? 0.62),
@@ -607,17 +1243,60 @@ export function AdminPromotionsPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Select
-                  label="Festival / Occasion"
-                  value={form.festivalType}
-                  onChange={(e) => updateField('festivalType', e.target.value)}
-                >
-                  {FESTIVAL_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </Select>
+                <div className="space-y-1.5">
+                  <div className="flex items-end gap-2">
+                    <div className="flex-1">
+                      <Select
+                        label="Festival / Occasion"
+                        value={form.festivalType}
+                        onChange={(e) => handleFestivalChange(e.target.value)}
+                      >
+                        {FESTIVAL_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={loadStarterCopy}
+                      title="Populate authentic LCH starter copy for the selected festival"
+                      className="shrink-0"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" /> Load Starter Copy
+                    </Button>
+                  </div>
+                  {FESTIVAL_THEME_PRESETS[form.festivalType] && (
+                    <div
+                      className="flex items-center gap-1.5 pt-0.5"
+                      title="Festival theme palette preview"
+                    >
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        Palette:
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[
+                          ['Background', FESTIVAL_THEME_PRESETS[form.festivalType].backgroundColor],
+                          ['Secondary', FESTIVAL_THEME_PRESETS[form.festivalType].secondaryBgColor],
+                          ['Accent', FESTIVAL_THEME_PRESETS[form.festivalType].accentColor],
+                          ['Button', FESTIVAL_THEME_PRESETS[form.festivalType].buttonBgColor],
+                          ['Text', FESTIVAL_THEME_PRESETS[form.festivalType].textColor],
+                          ['Border', FESTIVAL_THEME_PRESETS[form.festivalType].borderColor],
+                        ].map(([name, color]) => (
+                          <span
+                            key={name}
+                            title={`${name}: ${color}`}
+                            className="h-3.5 w-3.5 rounded-full border border-black/15 dark:border-white/25"
+                            style={{ backgroundColor: color }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 <Select
                   label="Popup Template"
@@ -678,7 +1357,7 @@ export function AdminPromotionsPage() {
                 </Button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <Select
                   label="Discount Type"
                   value={form.discountType}
@@ -700,6 +1379,13 @@ export function AdminPromotionsPage() {
                   placeholder="e.g. Up to 15% OFF"
                   value={form.discountLabel}
                   onChange={(e) => updateField('discountLabel', e.target.value)}
+                />
+                <Input
+                  label="Promo Code"
+                  placeholder="e.g. FESTIVE15"
+                  value={form.promoCode}
+                  onChange={(e) => updateField('promoCode', e.target.value.toUpperCase())}
+                  className="font-mono uppercase"
                 />
               </div>
 
@@ -933,6 +1619,7 @@ export function AdminPromotionsPage() {
                   <option value="once_per_campaign">Once per Campaign</option>
                   <option value="once_per_session">Once per Session</option>
                   <option value="cooldown_days">Cooldown Days</option>
+                  <option value="every_refresh">Every Page Refresh (Always Show)</option>
                 </Select>
                 <Input
                   label="Cooldown Days"
@@ -952,15 +1639,48 @@ export function AdminPromotionsPage() {
                   onChange={(e) => updateField('delaySeconds', e.target.value)}
                 />
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                {[
+                  ['showCountdown', 'Show Live Countdown Timer'],
+                  ['showRemindLater', "Show 'Remind me later' Link"],
+                  ['enableQuickCallback', 'Enable Inline Quick Callback Form'],
+                ].map(([key, label]) => (
+                  <label
+                    key={key}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-surface-border bg-surface-canvas/60 px-3 py-2.5 text-xs font-medium text-obsidian-800 transition hover:border-brand-cyan/50 dark:border-white/10 dark:bg-obsidian-950/60 dark:text-slate-200"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form[key])}
+                      onChange={(e) => updateField(key, e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-brand-cyan focus:ring-brand-cyan"
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
             </Card>
 
             {/* Theme & Layout Customization */}
             <Card className="p-5 space-y-4">
-              <div className="flex items-center gap-2 border-b border-surface-border dark:border-white/10 pb-3">
-                <Palette className="h-4 w-4 text-brand-azure dark:text-brand-sky" />
-                <h2 className="font-display text-sm font-semibold text-obsidian-900 dark:text-white">
-                  Theme, Typography & Layout
-                </h2>
+              <div className="flex items-center justify-between gap-2 border-b border-surface-border dark:border-white/10 pb-3">
+                <div className="flex items-center gap-2">
+                  <Palette className="h-4 w-4 text-brand-azure dark:text-brand-sky" />
+                  <h2 className="font-display text-sm font-semibold text-obsidian-900 dark:text-white">
+                    Theme, Typography & Layout
+                  </h2>
+                </div>
+                {editingId && FESTIVAL_THEME_PRESETS[form.festivalType] && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => applyFestivalPreset(form.festivalType)}
+                  >
+                    <Palette className="h-3.5 w-3.5" /> Apply Festival Theme
+                  </Button>
+                )}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1040,19 +1760,53 @@ export function AdminPromotionsPage() {
           {/* Right: Live Side-by-Side Preview */}
           <div className="lg:col-span-5 lg:sticky lg:top-6 space-y-3">
             <Card className="p-4 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-obsidian-900 dark:text-white">
                   <Eye className="h-3.5 w-3.5 text-brand-cyan" /> Live Popup Preview
                 </span>
-                <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-slate-600 dark:bg-obsidian-800 dark:text-slate-300">
-                  {form.template.replace('_', ' ')}
-                </span>
+                <div className="flex items-center gap-2">
+                  <div className="inline-flex rounded-lg border border-surface-border bg-surface-canvas p-0.5 dark:border-white/10 dark:bg-obsidian-950">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode('desktop')}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                        previewMode === 'desktop'
+                          ? 'bg-brand-navy text-white dark:bg-brand-cyan'
+                          : 'text-slate-600 hover:text-obsidian-900 dark:text-slate-300 dark:hover:text-white'
+                      }`}
+                    >
+                      <Monitor className="h-3 w-3" /> Desktop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode('mobile')}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                        previewMode === 'mobile'
+                          ? 'bg-brand-navy text-white dark:bg-brand-cyan'
+                          : 'text-slate-600 hover:text-obsidian-900 dark:text-slate-300 dark:hover:text-white'
+                      }`}
+                    >
+                      <Smartphone className="h-3 w-3" /> Mobile (375px)
+                    </button>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleDownloadPoster}
+                    title="Download 1200x900 high-resolution PNG poster"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download Poster PNG
+                  </Button>
+                </div>
               </div>
               <div className="rounded-xl bg-slate-950/90 p-3 sm:p-4">
-                <PromotionalPopupCard campaign={previewCampaign} isPreview />
+                <div className={previewMode === 'mobile' ? 'max-w-[375px] mx-auto' : 'w-full'}>
+                  <PromotionalPopupCard campaign={previewCampaign} isPreview />
+                </div>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Exact rendering of the public modal card. CTAs are disabled in preview mode.
+                Exact rendering of the public modal card ({previewMode === 'mobile' ? '375px Mobile' : 'Desktop'}). CTAs are disabled in preview mode.
               </p>
             </Card>
           </div>
@@ -1244,6 +1998,16 @@ export function AdminPromotionsPage() {
                         title="Preview popup"
                       >
                         <Eye className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={isBusy}
+                        onClick={() => openDuplicate(promo)}
+                        aria-label={`Duplicate ${promo.title}`}
+                        title="Duplicate / Clone campaign"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         size="sm"

@@ -12,10 +12,18 @@ export function isSafeHttpUrl(url) {
 }
 
 export function normalizeSocialChannels(channels, fallbackLinks = null) {
+  const whatsappDefault = OFFICIAL_SOCIAL_CHANNELS.find((ch) => ch.platform === 'whatsapp');
+  const ensureWhatsApp = (list) => {
+    if (!whatsappDefault) return list;
+    const hasWhatsApp = list.some((ch) => String(ch.platform || '').toLowerCase() === 'whatsapp');
+    return hasWhatsApp ? list : [...list, whatsappDefault];
+  };
+
   if (Array.isArray(channels) && channels.length > 0) {
-    return [...channels]
+    const filtered = [...channels]
       .filter((ch) => ch && ch.enabled !== false && isSafeHttpUrl(ch.url))
       .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+    return ensureWhatsApp(filtered);
   }
 
   if (fallbackLinks && typeof fallbackLinks === 'object') {
@@ -28,7 +36,7 @@ export function normalizeSocialChannels(channels, fallbackLinks = null) {
         displayOrder: idx,
       };
     }).filter(Boolean);
-    if (mapped.length > 0) return mapped;
+    if (mapped.length > 0) return ensureWhatsApp(mapped);
   }
 
   return OFFICIAL_SOCIAL_CHANNELS.filter((ch) => ch.enabled !== false && isSafeHttpUrl(ch.url));
@@ -68,6 +76,12 @@ export function SocialPlatformIcon({ platform = 'website', className = 'h-4 w-4'
       return (
         <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
           <path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.54 12 3.54 12 3.54s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81ZM9.54 15.57V8.43L15.82 12l-6.28 3.57Z" />
+        </svg>
+      );
+    case 'whatsapp':
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+          <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2Zm5.76 14.12c-.24.68-1.39 1.3-1.93 1.38-.5.07-1.13.1-1.82-.12-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.02-2.42.27-.29.59-.36.79-.36.2 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.15.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.12.59.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.14.27.1 1.71.81 2 .95.29.15.49.22.56.34.07.12.07.69-.17 1.37Z" />
         </svg>
       );
     case 'threads':
