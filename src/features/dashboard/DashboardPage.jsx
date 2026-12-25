@@ -23,16 +23,20 @@ import {
   Building2,
   Briefcase,
   Share2,
+  Sparkles,
+  TrendingUp,
+  Eye,
+  MousePointerClick,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { extractApiError } from '../../services/api';
-import { adminApi, projectsApi, publicApi, reportsApi, usersApi } from '../../services/endpoints';
+import { adminApi, projectsApi, promotionsApi, publicApi, reportsApi, usersApi } from '../../services/endpoints';
 import { INTERNAL_ROLES, ROLES, VERTICALS } from '../../utils/constants';
 import { formatCurrency, formatDate, formatDateTime, getAvatarUrl } from '../../utils/formatters';
 import { sortServicesList } from '../../data/serviceCatalogMeta';
 import { Avatar, Button, Card, CodeBadge, PageHeader, Skeleton, StatusBadge } from '../../components/ui/Primitives';
-import { AnimatedNumber, EASE_OUT_EXPO, SpotlightCard, StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
+import { AnimatedNumber, EASE_OUT_EXPO, RadialProgressRing, SpotlightCard, StaggerContainer, StaggerItem } from '../../components/motion/MotionPrimitives';
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -44,6 +48,8 @@ export function DashboardPage() {
   const isClientOrUser = isClient || user?.role === ROLES.USER;
 
   const [adminData, setAdminData] = useState(null);
+  const [promotions, setPromotions] = useState([]);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [summary, setSummary] = useState(null);
   const [projects, setProjects] = useState([]);
   const [services, setServices] = useState([]);
@@ -55,15 +61,19 @@ export function DashboardPage() {
     setLoading(true);
     const reqs = [
       isAdmin ? adminApi.dashboard() : reportsApi.mySummary(),
+      isAdmin ? promotionsApi.list().catch(() => null) : Promise.resolve(null),
       !isAdmin ? projectsApi.list({ limit: 5 }).catch(() => null) : Promise.resolve(null),
       isClientOrUser ? publicApi.getServices().catch(() => null) : Promise.resolve(null),
       isClientOrUser ? usersApi.getMyInquiries({ limit: 5 }).catch(() => null) : Promise.resolve(null),
     ];
 
     Promise.all(reqs)
-      .then(([firstRes, projRes, svcRes, inqRes]) => {
+      .then(([firstRes, promoRes, projRes, svcRes, inqRes]) => {
         if (isAdmin) {
           setAdminData(firstRes?.data || null);
+          const promoList = promoRes?.data?.promotions ?? promoRes?.data?.campaigns ?? promoRes?.data;
+          setPromotions(Array.isArray(promoList) ? promoList : []);
+          setLastSyncedAt(new Date());
         } else {
           setSummary(firstRes?.data || null);
         }
@@ -171,62 +181,126 @@ export function DashboardPage() {
         { label: 'Unpaid Invoices', value: summary?.unpaidInvoices ?? 0, icon: Receipt, to: '/app/invoices', accent: 'text-indigo-400' },
       ];
 
+  const adminPromoStats = isAdmin
+    ? (() => {
+        const active = promotions.filter((p) => p.lifecycleStatus === 'active');
+        const scheduled = promotions.filter((p) => p.lifecycleStatus === 'scheduled');
+        const impressions = promotions.reduce((acc, p) => acc + (p.metrics?.impressions || 0), 0);
+        const clicks = promotions.reduce((acc, p) => acc + (p.metrics?.clicks || 0), 0);
+        const ctr = impressions > 0 ? Math.round((clicks / impressions) * 1000) / 10 : 0;
+        return {
+          total: promotions.length,
+          activeCount: active.length,
+          scheduledCount: scheduled.length,
+          impressions,
+          clicks,
+          ctr,
+          topActive: active[0] || scheduled[0] || null,
+        };
+      })()
+    : null;
+
   return (
     <div>
-      <PageHeader
-        badge={`SIGNED IN AS ${(user?.role || 'user').replace(/_/g, ' ').toUpperCase()}`}
-        title={`Welcome back, ${user?.name?.split(' ')[0] || 'Partner'}`}
-        description={
-          isAdmin
-            ? 'Live administrative overview of users, client accounts, inquiries, and governance logs across Lakshya Corporate Hub.'
-            : 'Real-time overview of milestones, projects, and engagement activity across Lakshya Corporate Hub.'
-        }
-        actions={
-          isClientOrUser ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Link to="/app/explore-services">
-                <Button variant="secondary" size="sm">
-                  <Layers className="h-4 w-4" /> Explore Services
-                </Button>
-              </Link>
-              <Link to="/app/conversation">
-                <Button variant="primary" size="sm">
-                  <MessageSquarePlus className="h-4 w-4" /> Start a Conversation
-                </Button>
-              </Link>
+      {isAdmin ? (
+        <section className="relative mb-6 overflow-hidden rounded-2xl border border-brand-navy/20 bg-gradient-to-br from-brand-navy via-obsidian-900 to-obsidian-950 p-6 sm:p-7 text-white shadow-elevated dark:border-white/10">
+          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-brand-cyan/15 blur-3xl" aria-hidden="true" />
+          <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-indigo-500/10 blur-3xl" aria-hidden="true" />
+          <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  Admin Command Center
+                </span>
+                <span className="font-mono text-[11px] text-slate-300/80">
+                  {adminPromoStats?.activeCount || 0} active promo{adminPromoStats?.activeCount === 1 ? '' : 's'}
+                </span>
+                {lastSyncedAt && (
+                  <span className="font-mono text-[11px] text-slate-400">
+                    • Synced {lastSyncedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                Welcome back, {user?.name?.split(' ')[0] || 'Admin'}
+              </h1>
+              <p className="max-w-2xl text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Unified governance across users, client accounts, CRM inquiries, festival promotions, and audit logs.
+              </p>
             </div>
-          ) : isAdmin ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" size="sm" onClick={loadDashboard} disabled={loading}>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={loadDashboard}
+                disabled={loading}
+                className="!border-white/20 !bg-white/10 !text-white hover:!bg-white/20"
+              >
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
               </Button>
+              <Link to="/app/admin/promotions">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="!border-amber-400/40 !bg-amber-400/15 !text-amber-200 hover:!bg-amber-400/25"
+                >
+                  <Sparkles className="h-4 w-4" /> Promotions
+                </Button>
+              </Link>
               <Link to="/app/admin/settings">
-                <Button variant="secondary" size="sm">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="!border-white/20 !bg-white/10 !text-white hover:!bg-white/20"
+                >
                   <Settings className="h-4 w-4" /> CMS &amp; Settings
                 </Button>
               </Link>
               <Link to="/app/admin/users">
-                <Button variant="primary" size="sm">
+                <Button variant="primary" size="sm" className="!bg-brand-cyan !text-obsidian-950 hover:!bg-brand-sky">
                   <Users className="h-4 w-4" /> Manage Users
                 </Button>
               </Link>
             </div>
-          ) : (
-            <Button variant="secondary" size="sm" onClick={loadDashboard} disabled={loading}>
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
-            </Button>
-          )
-        }
-      />
+          </div>
+        </section>
+      ) : (
+        <PageHeader
+          badge={`SIGNED IN AS ${(user?.role || 'user').replace(/_/g, ' ').toUpperCase()}`}
+          title={`Welcome back, ${user?.name?.split(' ')[0] || 'Partner'}`}
+          description="Real-time overview of milestones, projects, and engagement activity across Lakshya Corporate Hub."
+          actions={
+            isClientOrUser ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to="/app/explore-services">
+                  <Button variant="secondary" size="sm">
+                    <Layers className="h-4 w-4" /> Explore Services
+                  </Button>
+                </Link>
+                <Link to="/app/conversation">
+                  <Button variant="primary" size="sm">
+                    <MessageSquarePlus className="h-4 w-4" /> Start a Conversation
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={loadDashboard} disabled={loading}>
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+            )
+          }
+        />
+      )}
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
           {[1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-32 w-full" />
           ))}
         </div>
       ) : (
-        <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StaggerContainer className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
           {kpis.map((kpi) => {
             const Icon = kpi.icon;
             return (
@@ -263,17 +337,18 @@ export function DashboardPage() {
       {isAdmin && (
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <Card className="p-5 lg:col-span-2">
-            <div className="flex items-center justify-between mb-3.5">
+            <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-brand-cyan" />
                 <h2 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
-                  Administration &amp; Operations Quick Access
+                  Administration &amp; Operations Command Grid
                 </h2>
               </div>
               <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Governance</span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5">
               {[
+                { label: 'Promotional Popups', desc: 'Festival offers & banners', to: '/app/admin/promotions', icon: Sparkles },
                 { label: 'User Lifecycle', desc: 'Roles & 360° profiles', to: '/app/admin/users', icon: Users },
                 { label: 'Career Management', desc: 'Openings & applications', to: '/app/admin/career', icon: Briefcase },
                 { label: 'Social Media', desc: 'Channels & links', to: '/app/admin/social-media', icon: Share2 },
@@ -288,7 +363,7 @@ export function DashboardPage() {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className="group flex items-start gap-2.5 rounded-xl border border-surface-border bg-surface-canvas/60 p-3 transition hover:border-brand-cyan/40 hover:bg-white dark:border-white/10 dark:bg-obsidian-950/60 dark:hover:bg-obsidian-800/70"
+                    className="group flex items-start gap-2.5 rounded-xl border border-surface-border bg-surface-canvas/60 p-3 transition hover:border-brand-cyan/40 hover:bg-white hover:shadow-sm dark:border-white/10 dark:bg-obsidian-950/60 dark:hover:bg-obsidian-800/70"
                   >
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-cyan/10 text-brand-cyan transition-transform duration-200 group-hover:scale-105">
                       <QIcon className="h-4 w-4" />
@@ -305,52 +380,171 @@ export function DashboardPage() {
             </div>
           </Card>
 
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-3.5">
-              <div className="flex items-center gap-2">
-                <Inbox className="h-4 w-4 text-amber-500" />
-                <h2 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
-                  Inquiry Status Breakdown
-                </h2>
+          <div className="space-y-6">
+            <Card className="p-5">
+              <div className="flex items-center justify-between mb-3.5">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-amber-500" />
+                  <h2 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
+                    Promotional Campaigns
+                  </h2>
+                </div>
+                <Link to="/app/admin/promotions" className="text-[11px] font-semibold text-brand-azure dark:text-brand-sky hover:underline">
+                  Manage →
+                </Link>
               </div>
-              <Link to="/app/inquiries" className="text-[11px] font-semibold text-brand-azure dark:text-brand-sky hover:underline">
-                CRM →
-              </Link>
-            </div>
-            {loading ? (
-              <Skeleton className="h-28 w-full" />
-            ) : !(adminData?.inquiries?.byStatus?.length) ? (
-              <p className="py-6 text-center text-xs text-slate-400">No inquiry status distribution available yet.</p>
-            ) : (
-              <div className="space-y-3">
-                {(() => {
-                  const list = adminData.inquiries.byStatus;
-                  const total = Math.max(1, sumByStatus(list));
-                  return list.map((row) => {
-                    const pct = Math.round(((row.count || 0) / total) * 100);
+              {loading ? (
+                <Skeleton className="h-24 w-full" />
+              ) : (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl border border-surface-border bg-surface-canvas/70 p-2.5 dark:border-white/10 dark:bg-obsidian-950/60">
+                      <p className="inline-flex items-center gap-1 text-[10px] font-mono uppercase text-slate-400">
+                        <Eye className="h-3 w-3 text-brand-cyan" /> Views
+                      </p>
+                      <p className="mt-1 font-display text-base font-bold text-obsidian-900 dark:text-white tabular-nums">
+                        {adminPromoStats?.impressions ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-surface-border bg-surface-canvas/70 p-2.5 dark:border-white/10 dark:bg-obsidian-950/60">
+                      <p className="inline-flex items-center gap-1 text-[10px] font-mono uppercase text-slate-400">
+                        <MousePointerClick className="h-3 w-3 text-emerald-500" /> Clicks
+                      </p>
+                      <p className="mt-1 font-display text-base font-bold text-obsidian-900 dark:text-white tabular-nums">
+                        {adminPromoStats?.clicks ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-surface-border bg-surface-canvas/70 p-2.5 dark:border-white/10 dark:bg-obsidian-950/60">
+                      <p className="inline-flex items-center gap-1 text-[10px] font-mono uppercase text-slate-400">
+                        <TrendingUp className="h-3 w-3 text-amber-500" /> CTR
+                      </p>
+                      <p className="mt-1 font-display text-base font-bold text-obsidian-900 dark:text-white tabular-nums">
+                        {adminPromoStats?.ctr ?? 0}%
+                      </p>
+                    </div>
+                  </div>
+                  {adminPromoStats?.topActive ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs">
+                      <span className="font-semibold text-obsidian-900 dark:text-white truncate">
+                        {adminPromoStats.topActive.title}
+                      </span>
+                      <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-emerald-600 dark:text-emerald-300">
+                        {adminPromoStats.topActive.lifecycleStatus}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-center text-xs text-slate-400 py-1">
+                      No active festival campaign right now.
+                    </p>
+                  )}
+                </div>
+              )}
+            </Card>
+
+            <Card className="p-5">
+              <div className="flex items-center justify-between mb-3.5">
+                <div className="flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-brand-cyan" />
+                  <h2 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
+                    Platform Catalogue &amp; User Mix
+                  </h2>
+                </div>
+                <Link to="/app/services" className="text-[11px] font-semibold text-brand-azure dark:text-brand-sky hover:underline">
+                  Catalogue →
+                </Link>
+              </div>
+              {loading ? (
+                <Skeleton className="h-24 w-full" />
+              ) : (
+                <div className="flex items-center gap-4">
+                  {(() => {
+                    const activeSvc = adminData?.services?.byActiveState?.find((s) => s._id === true)?.count ?? 0;
+                    const inactiveSvc = adminData?.services?.byActiveState?.find((s) => s._id === false)?.count ?? 0;
+                    const totalSvc = activeSvc + inactiveSvc;
+                    const pct = totalSvc > 0 ? Math.round((activeSvc / totalSvc) * 100) : 0;
+                    const roles = adminData?.users?.byRole || [];
                     return (
-                      <div key={row._id || 'unknown'} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <StatusBadge status={row._id || 'new'} />
-                          <span className="font-mono text-[11px] font-semibold text-obsidian-900 dark:text-white tabular-nums">
-                            {row.count || 0} ({pct}%)
-                          </span>
+                      <>
+                        <div className="shrink-0">
+                          <RadialProgressRing percent={pct} size={68} strokeWidth={6} label={`${pct}%`} />
+                          <p className="mt-1 text-center font-mono text-[10px] text-slate-400">Services Live</p>
                         </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted dark:bg-obsidian-800">
-                          <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: `${pct}%` }}
-                            transition={{ duration: 0.65, ease: EASE_OUT_EXPO }}
-                            className="h-full rounded-full bg-brand-cyan"
-                          />
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                            Users by Role
+                          </p>
+                          {roles.length === 0 ? (
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {adminData?.users?.total ?? 0} total platform accounts
+                            </p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {roles.slice(0, 5).map((r) => (
+                                <span
+                                  key={r._id || 'unknown'}
+                                  className="inline-flex items-center gap-1 rounded-md border border-surface-border bg-surface-canvas px-2 py-0.5 text-[11px] font-medium text-obsidian-800 dark:border-white/10 dark:bg-obsidian-800 dark:text-slate-200"
+                                >
+                                  <span className="capitalize">{String(r._id || 'user').replace('_', ' ')}</span>
+                                  <span className="font-mono font-bold text-brand-cyan">{r.count}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      </div>
+                      </>
                     );
-                  });
-                })()}
+                  })()}
+                </div>
+              )}
+            </Card>
+
+            <Card className="p-5">
+              <div className="flex items-center justify-between mb-3.5">
+                <div className="flex items-center gap-2">
+                  <Inbox className="h-4 w-4 text-amber-500" />
+                  <h2 className="font-display text-sm font-bold text-obsidian-900 dark:text-white">
+                    Inquiry Status Breakdown
+                  </h2>
+                </div>
+                <Link to="/app/inquiries" className="text-[11px] font-semibold text-brand-azure dark:text-brand-sky hover:underline">
+                  CRM →
+                </Link>
               </div>
-            )}
-          </Card>
+              {loading ? (
+                <Skeleton className="h-28 w-full" />
+              ) : !(adminData?.inquiries?.byStatus?.length) ? (
+                <p className="py-6 text-center text-xs text-slate-400">No inquiry status distribution available yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {(() => {
+                    const list = adminData.inquiries.byStatus;
+                    const total = Math.max(1, sumByStatus(list));
+                    return list.map((row) => {
+                      const pct = Math.round(((row.count || 0) / total) * 100);
+                      return (
+                        <div key={row._id || 'unknown'} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <StatusBadge status={row._id || 'new'} />
+                            <span className="font-mono text-[11px] font-semibold text-obsidian-900 dark:text-white tabular-nums">
+                              {row.count || 0} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted dark:bg-obsidian-800">
+                            <motion.div
+                              initial={{ width: 0 }}
+                              animate={{ width: `${pct}%` }}
+                              transition={{ duration: 0.65, ease: EASE_OUT_EXPO }}
+                              className="h-full rounded-full bg-brand-cyan"
+                            />
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              )}
+            </Card>
+          </div>
         </div>
       )}
 

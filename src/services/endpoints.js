@@ -16,6 +16,9 @@ export const publicApi = {
   getServices: (vertical) =>
     api.get('/public/services', { params: vertical ? { vertical } : {} }).then((r) => r.data),
   getServiceBySlug: (slug) => api.get(`/public/services/${encodeURIComponent(slug)}`).then((r) => r.data),
+  getActivePromotion: (params) => api.get('/public/promotions/active', { params }).then((r) => r.data),
+  trackPromotion: (id, action) =>
+    api.post(`/public/promotions/${encodeURIComponent(id)}/track`, { action }).then((r) => r.data),
   submitInquiry: (payload, config = {}) => api.post('/public/inquiries', payload, config).then((r) => r.data),
   getSitemap: () => api.get('/public/sitemap.xml', { responseType: 'text' }).then((r) => r.data),
   getRobots: () => api.get('/public/robots.txt', { responseType: 'text' }).then((r) => r.data),
@@ -302,4 +305,21 @@ export const careerApi = {
   getApplication: (id) => api.get(`/career/applications/${id}`).then((r) => r.data),
   updateApplicationStatus: (id, status) =>
     api.patch(`/career/applications/${id}/status`, { status }).then((r) => r.data),
+};
+
+export const promotionsApi = {
+  list: (params) => api.get('/admin/promotions', { params }).then((r) => r.data),
+  create: (payload) => api.post('/admin/promotions', payload).then((r) => r.data),
+  update: (id, payload) =>
+    api.patch(`/admin/promotions/${encodeURIComponent(id)}`, payload).then((r) => r.data),
+  updateStatus: (id, status) =>
+    api.patch(`/admin/promotions/${encodeURIComponent(id)}/status`, { status }).then((r) => r.data),
+  remove: (id) => api.delete(`/admin/promotions/${encodeURIComponent(id)}`).then((r) => r.data),
+  uploadBanner: (file) => {
+    const fd = new FormData();
+    fd.append('image', file);
+    return api.post('/admin/promotions/upload-banner', fd, multipartHeaders).then((r) => r.data);
+  },
+  generateBanner: (payload) =>
+    api.post('/admin/promotions/generate-banner', payload).then((r) => r.data),
 };

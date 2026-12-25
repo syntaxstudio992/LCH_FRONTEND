@@ -117,7 +117,7 @@ export function LandingPage() {
           alt=""
           width={1200}
           height={630}
-          fetchPriority="high"
+          fetchpriority="high"
           decoding="async"
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover"

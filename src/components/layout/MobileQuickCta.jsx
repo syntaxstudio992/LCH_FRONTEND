@@ -2,9 +2,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Phone } from 'lucide-react';
 import { OFFICIAL_CONTACT } from '../../data/companyInfo';
 
-export function MobileQuickCta({ phone = OFFICIAL_CONTACT.phone }) {
+export function MobileQuickCta({ phone }) {
   const location = useLocation();
   if (location.pathname === '/contact') return null;
+  const resolvedPhone = phone || OFFICIAL_CONTACT.phone;
 
   return (
     <div
@@ -14,7 +15,7 @@ export function MobileQuickCta({ phone = OFFICIAL_CONTACT.phone }) {
     >
       <div className="mx-auto flex max-w-md items-center gap-2.5">
         <a
-          href={`tel:${phone}`}
+          href={`tel:${resolvedPhone}`}
           className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-surface-border bg-surface-canvas px-3 py-2.5 text-xs font-semibold text-obsidian-900 transition hover:border-brand-cyan/50 dark:border-white/15 dark:bg-obsidian-800 dark:text-white"
         >
           <Phone className="h-3.5 w-3.5 text-brand-cyan" />

@@ -13,6 +13,9 @@ import { SiteFooter } from './SiteFooter';
 const FullscreenMenu = lazy(() =>
   import('./FullscreenMenu').then((m) => ({ default: m.FullscreenMenu }))
 );
+const PromotionalPopup = lazy(() =>
+  import('../public/PromotionalPopup').then((m) => ({ default: m.PromotionalPopup }))
+);
 import { useAuth } from '../../hooks/useAuth';
 import { ThemeToggle, useTheme } from '../../hooks/useTheme';
 import { CommandPalette } from './CommandPalette';
@@ -236,6 +239,9 @@ export function PublicLayout() {
         user={user}
       />
       <MobileQuickCta phone={company?.contact?.phone} />
+      <Suspense fallback={null}>
+        <PromotionalPopup />
+      </Suspense>
     </div>
   );
 }

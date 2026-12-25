@@ -51,6 +51,7 @@ const TicketsPage = lazyNamed(() => import('./features/billing/BillingAndTickets
 const AdminAuditLogsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminAuditLogsPage');
 const AdminCareerPage = lazyNamed(() => import('./features/admin/AdminCareerPage'), 'AdminCareerPage');
 const AdminSocialMediaPage = lazyNamed(() => import('./features/admin/AdminSocialMediaPage'), 'AdminSocialMediaPage');
+const AdminPromotionsPage = lazyNamed(() => import('./features/admin/AdminPromotionsPage'), 'AdminPromotionsPage');
 const AdminSettingsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminSettingsPage');
 const AdminUsersPage = lazyNamed(() => import('./features/admin/AdminPages'), 'AdminUsersPage');
 const NotificationsPage = lazyNamed(() => import('./features/admin/AdminPages'), 'NotificationsPage');
@@ -68,10 +69,13 @@ function RouteLoader() {
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, errorMessage: '' };
   }
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return { hasError: true, errorMessage: error?.message || '' };
+  }
+  componentDidCatch(error, info) {
+    console.error('[App ErrorBoundary]', error, info);
   }
   render() {
     if (this.state.hasError) {
@@ -84,6 +88,11 @@ class ErrorBoundary extends Component {
             <p className="text-xs text-slate-500 dark:text-slate-400">
               An unexpected error occurred. Reload the page to restore your session.
             </p>
+            {import.meta.env.DEV && this.state.errorMessage && (
+              <p className="rounded-lg bg-rose-50 dark:bg-rose-950/40 p-2.5 font-mono text-[11px] text-rose-700 dark:text-rose-300 break-words">
+                {this.state.errorMessage}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => window.location.reload()}
@@ -311,6 +320,14 @@ export default function App() {
                         element={
                           <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
                             <AdminSocialMediaPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="admin/promotions"
+                        element={
+                          <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                            <AdminPromotionsPage />
                           </ProtectedRoute>
                         }
                       />
