@@ -33,7 +33,12 @@ const healthProxyConfig = {
 
 export default defineConfig({
   plugins: [react()],
+  esbuild: {
+    drop: ['console', 'debugger'],
+    legalComments: 'none',
+  },
   build: {
+    target: 'es2020',
     sourcemap: false,
     minify: 'esbuild',
     rollupOptions: {

@@ -78,17 +78,11 @@ export function HamburgerButton({ open, onClick, className = '' }) {
 }
 
 function supportsTopLayerExit() {
-  if (typeof window === 'undefined' || !document.body) return false;
-  if (!window.CSS?.supports?.('overlay', 'auto')) return false;
-  if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete')) return false;
-  const probe = document.createElement('div');
-  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
-  document.body.appendChild(probe);
-  getComputedStyle(probe).display;
-  probe.style.display = 'none';
-  const supported = getComputedStyle(probe).display === 'block';
-  probe.remove();
-  return supported;
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    window.CSS?.supports?.('overlay', 'auto') &&
+    window.CSS?.supports?.('transition-behavior', 'allow-discrete')
+  );
 }
 
 export function FullscreenMenu({

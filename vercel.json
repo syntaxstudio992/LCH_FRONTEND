@@ -94,7 +94,7 @@
       "destination": "https://lch-backend.onrender.com/health"
     },
     {
-      "source": "/((?!robots\\.txt|sitemap\\.xml|og-image\\.png|favicon\\.svg|assets/|videos/).*)",
+      "source": "/((?!robots\\.txt|sitemap\\.xml|og-image\\.png|hero-poster\\.png|favicon\\.svg|assets/|videos/).*)",
       "destination": "/index.html"
     }
   ]

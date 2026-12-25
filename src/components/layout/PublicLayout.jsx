@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
@@ -6,9 +6,13 @@ import { LchLogo } from '../brand/LchLogo';
 import { Avatar, Button } from '../ui/Primitives';
 import { OfflineBanner } from './OfflineBanner';
 import { ErrorBoundary } from './ErrorBoundary';
-import { FullscreenMenu, HamburgerButton } from './FullscreenMenu';
+import { HamburgerButton } from './FullscreenMenu';
 import { MobileQuickCta } from './MobileQuickCta';
 import { SiteFooter } from './SiteFooter';
+
+const FullscreenMenu = lazy(() =>
+  import('./FullscreenMenu').then((m) => ({ default: m.FullscreenMenu }))
+);
 import { useAuth } from '../../hooks/useAuth';
 import { ThemeToggle, useTheme } from '../../hooks/useTheme';
 import { CommandPalette } from './CommandPalette';
@@ -27,6 +31,7 @@ const NAV_LINKS = [
 
 export function PublicLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuMounted, setMenuMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [services, setServices] = useState([]);
   const [company, setCompany] = useState(null);
@@ -40,10 +45,20 @@ export function PublicLayout() {
   const avatarSrc = getAvatarUrl(user);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10);
-    onScroll();
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const next = window.scrollY > 10;
+        setScrolled((prev) => (prev === next ? prev : next));
+      });
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   useEffect(() => {
@@ -180,21 +195,31 @@ export function PublicLayout() {
 
             <ThemeToggle />
 
-            <HamburgerButton open={menuOpen} onClick={() => setMenuOpen((v) => !v)} />
+            <HamburgerButton
+              open={menuOpen}
+              onClick={() => {
+                setMenuMounted(true);
+                setMenuOpen((v) => !v);
+              }}
+            />
           </div>
         </div>
       </header>
 
-      <FullscreenMenu
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        services={services}
-        company={company}
-        socialChannels={socialChannels}
-        user={user}
-        onSignOut={handleSignOut}
-        hasPortfolio={hasPortfolio}
-      />
+      {menuMounted && (
+        <Suspense fallback={null}>
+          <FullscreenMenu
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            services={services}
+            company={company}
+            socialChannels={socialChannels}
+            user={user}
+            onSignOut={handleSignOut}
+            hasPortfolio={hasPortfolio}
+          />
+        </Suspense>
+      )}
 
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         <ErrorBoundary>

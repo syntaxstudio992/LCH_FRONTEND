@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, ChevronDown, Pause, Play } from 'lucide-react';
 import { publicApi } from '../../services/endpoints';
 import { Button } from '../../components/ui/Primitives';
@@ -28,15 +28,6 @@ export function LandingPage() {
   const [openFaq, setOpenFaq] = useState(0);
   const [videoPaused, setVideoPaused] = useState(false);
   const heroVideoRef = useRef(null);
-  const heroSectionRef = useRef(null);
-  const shouldReduceMotion = useReducedMotion();
-  const { scrollYProgress: heroScroll } = useScroll({
-    target: heroSectionRef,
-    offset: ['start start', 'end start'],
-  });
-  const heroVideoScale = useTransform(heroScroll, [0, 1], [1, shouldReduceMotion ? 1 : 1.07]);
-  const heroContentY = useTransform(heroScroll, [0, 1], [0, shouldReduceMotion ? 0 : 28]);
-  const heroContentOpacity = useTransform(heroScroll, [0, 0.85], [1, shouldReduceMotion ? 1 : 0.35]);
 
   useEffect(() => {
     const video = heroVideoRef.current;
@@ -119,22 +110,31 @@ export function LandingPage() {
         ogType={landingSeo.ogType}
         jsonLd={landingJsonLd}
       />
-      <section ref={heroSectionRef} className="relative overflow-hidden border-b border-obsidian-800 bg-obsidian-950 text-white">
-        {/* Full-bleed atmospheric background video with subtle scroll-linked zoom */}
-        <motion.video
+      <section className="relative overflow-hidden border-b border-obsidian-800 bg-obsidian-950 text-white">
+        {/* Lightweight preloaded LCP poster + non-blocking atmospheric video */}
+        <img
+          src="/hero-poster.png"
+          alt=""
+          width={1200}
+          height={630}
+          fetchPriority="high"
+          decoding="async"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        />
+        <video
           ref={heroVideoRef}
-          style={{ scale: heroVideoScale }}
           autoPlay
           muted
           loop
           playsInline
-          preload="metadata"
-          poster="/og-image.png"
+          preload="none"
+          poster="/hero-poster.png"
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover will-change-transform"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         >
           <source src="/videos/hero-bg.mp4" type="video/mp4" />
-        </motion.video>
+        </video>
 
         {/* Directional dark corporate scrim for readable contrast across all video frames */}
         <div
@@ -146,16 +146,9 @@ export function LandingPage() {
           className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian-950/85 via-transparent to-obsidian-950/40"
         />
 
-        <motion.div
-          style={{ y: heroContentY, opacity: heroContentOpacity }}
-          className="hero-viewport-pad relative z-10 mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
-        >
+        <div className="hero-viewport-pad relative z-10 mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
           <div className="max-w-3xl">
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
-            >
+            <div>
               <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-sky-300">
                 {stripProfileYear(hero?.announcementBanner) || 'COMPANY PROFILE'}
               </p>
@@ -190,7 +183,7 @@ export function LandingPage() {
                   </Button>
                 </Link>
               </div>
-            </motion.div>
+            </div>
           </div>
 
           <div className="hero-viewport-meta mt-12 flex flex-col gap-6 border-t border-white/15 pt-6 sm:flex-row sm:items-end sm:justify-between">
@@ -223,7 +216,7 @@ export function LandingPage() {
               {videoPaused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
             </button>
           </div>
-        </motion.div>
+        </div>
       </section>
 
       <section className="border-b border-surface-border bg-surface-muted/60 dark:border-white/10 dark:bg-obsidian-900/50">
